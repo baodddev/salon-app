@@ -1,0 +1,44 @@
+# Dependencies
+node_modules/
+
+# Production build outputs
+dist/
+build/
+*.tsbuildinfo
+
+# Environment variables & local secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Test coverage, logs & generated screenshots
+coverage/
+logs/
+docs/screenshots/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pids.txt
+
+# Local databases & dumps
+backups/
+*.dump
+*.sql
+*.sqlite
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Agent & local scratch artifacts
+.pi/
+.commandcode/
+.claude/
+.taste-skill/
+salon-app-handoff/
