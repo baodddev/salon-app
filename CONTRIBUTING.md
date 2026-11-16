@@ -110,13 +110,13 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 
 ## 5. Phân công và phạm vi công việc
 
-Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có nhãn người phụ trách (`tv1-hatang`, `tv2-hoadon`, `tv3-letan`, `tv4-backend`, `tv5-khach-docs`), ngày bắt đầu (`Start`), hạn (`Due`) và sprint.
+Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có **mã công việc** (`SL-22`, ở đầu tiêu đề), người phụ trách (Assignee), ngày bắt đầu (`Start`), hạn (`Due`) và sprint. Lọc việc của mình bằng `assignee:@me`.
 
 1. **Chỉ làm issue của mình.** Muốn nhận thêm việc hoặc đổi việc thì trao đổi trong nhóm và để nhóm trưởng gán lại.
 2. **Không sửa phần việc của người khác.** Mỗi issue có mục *Phạm vi được sửa*. Chỉ sửa trong phạm vi đó.
 3. **Cần thay đổi ngoài phạm vi** (ví dụ thêm một trường vào module người khác): comment vào issue của người phụ trách hoặc nhắn nhóm trước. Người đó tự sửa, hoặc đồng ý cho bạn sửa và **phải được tag review PR**.
 4. **File dùng chung** (`apps/api/src/app.module.ts`, `apps/api/src/entities.ts`, `apps/api/src/migrations/`, `apps/web-staff/src/App.tsx`, `apps/web-staff/src/lib/nav.ts`, `apps/web-staff/src/lib/types.ts`, `packages/shared/`): chỉ **thêm** dòng mới, không sửa hay xóa phần người khác đã viết. Pull `main` ngay trước khi sửa.
-5. **Phụ thuộc:** mục *Phụ thuộc* trong issue (và mục *Blocked by* của GitHub) cho biết issue nào phải xong trước. Chưa merge issue chặn thì làm các phần không phụ thuộc trước. Issue của mình đang chặn người khác thì ưu tiên làm đúng hạn.
+5. **Công việc tiên quyết:** mục *Công việc tiên quyết (cần hoàn thành trước)* trong issue liệt kê mã các việc phải merge vào `dev` trước (GitHub cũng hiện ở mục *Blocked by*). Chưa xong thì làm phần không phụ thuộc trước. Mục *Công việc đang chờ việc này* cho biết ai đang đợi mình, nên ưu tiên làm đúng hạn.
 6. **Cập nhật trạng thái** trên project: kéo sang *In Progress* khi bắt đầu. Issue tự sang *Done* khi PR được merge. Trễ hạn thì báo nhóm trưởng sớm.
 7. **Commit bằng tài khoản của chính mình.** Đặt `git config user.name` và `git config user.email` trùng với tài khoản GitHub để commit được tính đúng người.
 
