@@ -32,6 +32,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Test kiểm tra phạm vi
+        run: node .github/scripts/scope-check.test.cjs
+
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -77,5 +80,6 @@ jobs:
     steps:
       - name: Approve
         run: gh pr review "$PR" --approve --body "CI xanh, tự động duyệt."
+      # Đủ điều kiện thì merge ngay; còn chờ "Kiểm tra phạm vi" (ví dụ chờ người phụ trách approve) thì bật auto-merge.
       - name: Squash and merge vào dev
-        run: gh pr merge "$PR" --squash --delete-branch
+        run: gh pr merge "$PR" --squash --delete-branch || gh pr merge "$PR" --squash --auto
