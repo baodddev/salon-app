@@ -47,8 +47,15 @@ npm run stop   # hoặc ./scripts/stop.sh — Dừng tất cả tiến trình
 ## 2. Quy trình làm việc với Git (Git Workflow)
 
 1. **Nhánh chính:**
-   - `main`: Nhánh ổn định, luôn sẵn sàng chạy demo. `main` đã được khóa: **không push trực tiếp, không merge tay**. Mọi thay đổi vào `main` phải qua Pull Request.
-   - Tạo branch từ `main` mới nhất cho mỗi issue.
+   - `main`: Nhánh ổn định để demo và nộp bài. **Chỉ nhóm trưởng merge**, bằng Pull Request từ `dev` sang `main`.
+   - `dev`: Nhánh phát triển chung (nhánh mặc định của repo). Mọi PR của thành viên đều nhắm vào `dev`.
+   - Cả hai nhánh đều bị khóa: **không push trực tiếp**, không force-push, không xóa.
+   - Tạo branch từ `dev` mới nhất cho mỗi issue: `git checkout dev && git pull && git checkout -b feat/22-chi-nhanh`.
+
+   ```
+   feat/22-chi-nhanh ──PR──▶ dev ──PR (nhóm trưởng merge)──▶ main
+                       CI xanh → tự duyệt + tự merge
+   ```
 
 2. **Đặt tên nhánh (Branch Naming):** `<loại>/<số-issue>-<mô-tả>`
    - Tính năng mới: `feat/22-chi-nhanh`, `feat/34-vietqr`
@@ -93,8 +100,10 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 - Đặt tiêu đề PR rõ ràng.
 - Ghi chú các thay đổi chính, lý do thay đổi và ảnh chụp màn hình (nếu thay đổi giao diện).
 - Ghi `Closes #<số-issue>` trong mô tả PR để issue tự đóng khi merge.
-- PR cần **ít nhất 1 approve** của thành viên khác và **CI xanh** mới merge được. Không tự approve PR của mình.
-- Người viết PR tự bấm merge sau khi đủ điều kiện, chọn **Squash and merge**.
+- PR vào `dev`: khi **CI xanh** (quét bí mật, unit test, build API và 2 web), GitHub Actions **tự duyệt và tự Squash and merge**, rồi xóa nhánh. CI đỏ thì sửa và push tiếp, PR tự chạy lại.
+- Chưa muốn merge (đang làm dở): tạo PR ở dạng **Draft**. Bấm *Ready for review* khi xong thì CI mới tự merge.
+- Tự merge không thay cho việc review: PR chạm vào phạm vi người khác vẫn phải tag người đó xem trước khi bỏ Draft.
+- PR từ `dev` vào `main`: chỉ nhóm trưởng tạo và merge, thường vào cuối mỗi sprint.
 - Tuyệt đối **không commit file bí mật (`.env`), file `node_modules/`, file dump dữ liệu cá nhân hay file binary nặng**.
 
 ---
