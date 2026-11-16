@@ -18,24 +18,24 @@
         "apps/api/Dockerfile", "apps/web-customer/Dockerfile", "apps/web-staff/Dockerfile", "apps/web-customer/e2e/"]
     },
     {
-      "tv": "TV2", "label": "tv2-hoadon", "github": "",
+      "tv": "TV2", "label": "tv2-hoadon", "github": "CuongNguyen7983",
       "paths": ["apps/api/src/billing/", "apps/api/src/reports/",
         "apps/web-staff/src/pages/reception/InvoiceDetail.tsx", "apps/web-staff/src/pages/reception/InvoicesPage.tsx",
         "apps/web-staff/src/pages/owner/Dashboard.tsx", "apps/web-staff/src/pages/owner/PromotionsPage.tsx",
         "apps/web-staff/src/pages/owner/CommissionsPage.tsx", "apps/web-staff/src/pages/owner/ExpensesPage.tsx"]
     },
     {
-      "tv": "TV3", "label": "tv3-letan", "github": "",
+      "tv": "TV3", "label": "tv3-letan", "github": "north2k6",
       "paths": ["apps/web-staff/", "apps/api/src/payroll/", "apps/api/src/realtime/"]
     },
     {
-      "tv": "TV4", "label": "tv4-backend", "github": "",
+      "tv": "TV4", "label": "tv4-backend", "github": "huyhoang171106",
       "paths": ["apps/api/", "apps/api/src/appointments/", "apps/api/src/sessions/", "apps/api/src/operations/",
         "apps/api/src/inventory/", "apps/api/src/employees/", "apps/api/src/catalog/", "apps/api/src/customers/",
         "apps/api/src/branches/", "apps/api/src/loyalty/", "apps/api/src/seed/"]
     },
     {
-      "tv": "TV5", "label": "tv5-khach-docs", "github": "",
+      "tv": "TV5", "label": "tv5-khach-docs", "github": "HufaCung",
       "paths": ["apps/web-customer/", "docs/", "README.md", "apps/api/src/reviews/", "apps/api/src/portfolio/"]
     }
   ]
