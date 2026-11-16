@@ -154,3 +154,4 @@ Invoice: `{id,code,status:'DRAFT'|'PENDING'|'PAID'|'CANCELLED',subtotal,discount
 | GET/POST | /consultations, GET /consultations/mine | tư vấn; `?customerId=`; `/mine` cho khách |
 | GET | /notifications?since=ISO | popup: lịch mới / hủy / xác nhận, nhắc lịch (khách, FR-25), trạng thái giao dịch. Theo vai trò; trả `{now, items[]}`, lần sau gửi lại `now` |
 | GET | /audit-logs | OWNER |
+
