@@ -120,6 +120,18 @@ Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có n
 6. **Cập nhật trạng thái** trên project: kéo sang *In Progress* khi bắt đầu. Issue tự sang *Done* khi PR được merge. Trễ hạn thì báo nhóm trưởng sớm.
 7. **Commit bằng tài khoản của chính mình.** Đặt `git config user.name` và `git config user.email` trùng với tài khoản GitHub để commit được tính đúng người.
 
+### Kiểm tra tự động (bắt buộc để merge vào `dev`)
+
+Mỗi PR vào `dev` phải qua bước **Kiểm tra phạm vi** (`.github/workflows/scope.yml`). PR bị chặn khi:
+
+- Tài khoản GitHub của bạn chưa có trong `.github/team.json`.
+- Tên nhánh không có số issue (`feat/22-chi-nhanh`).
+- Issue đó không mang nhãn của bạn, hoặc đã được giao cho người khác.
+- PR sửa file thuộc phạm vi người khác (theo `.github/team.json`). Muốn qua thì người phụ trách phạm vi đó phải **approve** PR. Bước kiểm tra tự chạy lại khi họ approve, rồi PR tự merge.
+- PR xóa hoặc sửa dòng có sẵn trong file dùng chung. Chỉ được thêm dòng; muốn sửa thì nhóm trưởng approve.
+
+`package.json`, `package-lock.json`, `.env.example` của các app thì ai cũng sửa được. `.github/` và `CONTRIBUTING.md` chỉ nhóm trưởng duyệt (`CODEOWNERS`). Xem lý do bị chặn: mở PR → mục Checks → *Kiểm tra phạm vi* → Details.
+
 | Người | Phạm vi chính |
 |---|---|
 | TV1 (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
