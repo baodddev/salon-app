@@ -47,14 +47,15 @@ npm run stop   # hoặc ./scripts/stop.sh — Dừng tất cả tiến trình
 ## 2. Quy trình làm việc với Git (Git Workflow)
 
 1. **Nhánh chính:**
-   - `main`: Nhánh ổn định, luôn sẵn sàng chạy production/demo. **Không push trực tiếp lên `main`**.
-   - `develop` (hoặc tạo branch tính năng trực tiếp từ `main`).
+   - `main`: Nhánh ổn định, luôn sẵn sàng chạy demo. `main` đã được khóa: **không push trực tiếp, không merge tay**. Mọi thay đổi vào `main` phải qua Pull Request.
+   - Tạo branch từ `main` mới nhất cho mỗi issue.
 
-2. **Đặt tên nhánh (Branch Naming):**
-   - Tính năng mới: `feature/<ten-tinh-nang>` hoặc `feat/<mo-ta>` (ví dụ: `feat/payment-vnpay`, `feat/export-excel`)
-   - Sửa lỗi: `fix/<loi-can-sua>` (ví dụ: `fix/overlap-booking`, `fix/login-token-expired`)
-   - Tối ưu / Refactor: `refactor/<mo-ta>`
-   - Tài liệu: `docs/<mo-ta>`
+2. **Đặt tên nhánh (Branch Naming):** `<loại>/<số-issue>-<mô-tả>`
+   - Tính năng mới: `feat/22-chi-nhanh`, `feat/34-vietqr`
+   - Sửa lỗi: `fix/13-mo-lai-hoa-don`
+   - Tối ưu / Refactor: `refactor/<số-issue>-<mô-tả>`
+   - Tài liệu: `docs/<số-issue>-<mô-tả>`
+   - Kiểm thử: `test/<số-issue>-<mô-tả>`
 
 3. **Quy tắc Commit (Conventional Commits):**
    - Format: `<type>(<scope>): <mô tả ngắn bằng tiếng Việt hoặc tiếng Anh>`
@@ -91,5 +92,29 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 
 - Đặt tiêu đề PR rõ ràng.
 - Ghi chú các thay đổi chính, lý do thay đổi và ảnh chụp màn hình (nếu thay đổi giao diện).
-- Tag ít nhất 1 thành viên trong nhóm để review trước khi bấm `Merge`.
+- Ghi `Closes #<số-issue>` trong mô tả PR để issue tự đóng khi merge.
+- PR cần **ít nhất 1 approve** của thành viên khác và **CI xanh** mới merge được. Không tự approve PR của mình.
+- Người viết PR tự bấm merge sau khi đủ điều kiện, chọn **Squash and merge**.
 - Tuyệt đối **không commit file bí mật (`.env`), file `node_modules/`, file dump dữ liệu cá nhân hay file binary nặng**.
+
+---
+
+## 5. Phân công và phạm vi công việc
+
+Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có nhãn người phụ trách (`tv1-hatang`, `tv2-hoadon`, `tv3-letan`, `tv4-backend`, `tv5-khach-docs`), ngày bắt đầu (`Start`), hạn (`Due`) và sprint.
+
+1. **Chỉ làm issue của mình.** Muốn nhận thêm việc hoặc đổi việc thì trao đổi trong nhóm và để nhóm trưởng gán lại.
+2. **Không sửa phần việc của người khác.** Mỗi issue có mục *Phạm vi được sửa*. Chỉ sửa trong phạm vi đó.
+3. **Cần thay đổi ngoài phạm vi** (ví dụ thêm một trường vào module người khác): comment vào issue của người phụ trách hoặc nhắn nhóm trước. Người đó tự sửa, hoặc đồng ý cho bạn sửa và **phải được tag review PR**.
+4. **File dùng chung** (`apps/api/src/app.module.ts`, `apps/api/src/entities.ts`, `apps/api/src/migrations/`, `apps/web-staff/src/App.tsx`, `apps/web-staff/src/lib/nav.ts`, `apps/web-staff/src/lib/types.ts`, `packages/shared/`): chỉ **thêm** dòng mới, không sửa hay xóa phần người khác đã viết. Pull `main` ngay trước khi sửa.
+5. **Phụ thuộc:** mục *Phụ thuộc* trong issue (và mục *Blocked by* của GitHub) cho biết issue nào phải xong trước. Chưa merge issue chặn thì làm các phần không phụ thuộc trước. Issue của mình đang chặn người khác thì ưu tiên làm đúng hạn.
+6. **Cập nhật trạng thái** trên project: kéo sang *In Progress* khi bắt đầu. Issue tự sang *Done* khi PR được merge. Trễ hạn thì báo nhóm trưởng sớm.
+7. **Commit bằng tài khoản của chính mình.** Đặt `git config user.name` và `git config user.email` trùng với tài khoản GitHub để commit được tính đúng người.
+
+| Người | Phạm vi chính |
+|---|---|
+| TV1 (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
+| TV2 | `apps/api/src/billing/`, `apps/api/src/reports/`, trang hóa đơn và Dashboard ở web nhân viên |
+| TV3 | Các trang lễ tân của web nhân viên, `apps/api/src/payroll/`, `apps/api/src/realtime/` |
+| TV4 | `apps/api/src/` các module `appointments`, `sessions`, `operations`, `inventory`, `employees`, `catalog`, `customers`, `branches`, migration, seed |
+| TV5 | `apps/web-customer/`, `docs/`, `README.md`, các module mới `reviews`, `portfolio` |
