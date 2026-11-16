@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main, dev ]
   pull_request:
-    branches: [ main, master ]
+    branches: [ main, dev ]
+    types: [ opened, synchronize, reopened, ready_for_review ]
 
 # gitleaks-action cần đọc danh sách commit của PR
 permissions:
@@ -59,3 +60,22 @@ jobs:
           cd apps/web-staff
           npm ci --prefer-offline
           npm run build
+
+  # CD: PR vào dev, không phải bản nháp, CI xanh → tự duyệt và tự merge. PR vào main do nhóm trưởng tự merge.
+  auto-merge-dev:
+    name: Auto approve & merge vào dev
+    needs: check
+    if: github.event_name == 'pull_request' && github.base_ref == 'dev' && !github.event.pull_request.draft && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      PR: ${{ github.event.pull_request.html_url }}
+    steps:
+      - name: Approve
+        run: gh pr review "$PR" --approve --body "CI xanh, tự động duyệt."
+      - name: Squash and merge vào dev
+        run: gh pr merge "$PR" --squash --delete-branch
