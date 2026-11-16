@@ -134,8 +134,8 @@ Mỗi PR vào `dev` phải qua bước **Kiểm tra phạm vi** (`.github/workfl
 
 | Người | Phạm vi chính |
 |---|---|
-| TV1 (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
-| TV2 | `apps/api/src/billing/`, `apps/api/src/reports/`, trang hóa đơn và Dashboard ở web nhân viên |
-| TV3 | Các trang lễ tân của web nhân viên, `apps/api/src/payroll/`, `apps/api/src/realtime/` |
-| TV4 | `apps/api/src/` các module `appointments`, `sessions`, `operations`, `inventory`, `employees`, `catalog`, `customers`, `branches`, migration, seed |
-| TV5 | `apps/web-customer/`, `docs/`, `README.md`, các module mới `reviews`, `portfolio` |
+| TV1 `@baodddev` (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
+| TV2 `@CuongNguyen7983` | `apps/api/src/billing/`, `apps/api/src/reports/`, trang hóa đơn và Dashboard ở web nhân viên |
+| TV3 `@north2k6` | Các trang lễ tân của web nhân viên, `apps/api/src/payroll/`, `apps/api/src/realtime/` |
+| TV4 `@huyhoang171106` | `apps/api/src/` các module `appointments`, `sessions`, `operations`, `inventory`, `employees`, `catalog`, `customers`, `branches`, migration, seed |
+| TV5 `@HufaCung` | `apps/web-customer/`, `docs/`, `README.md`, các module mới `reviews`, `portfolio` |
