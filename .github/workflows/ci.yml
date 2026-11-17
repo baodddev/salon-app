@@ -122,6 +122,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
+      issues: write
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       PR: ${{ github.event.pull_request.html_url }}
@@ -131,3 +132,11 @@ jobs:
       # Đủ điều kiện thì merge ngay; còn chờ "Kiểm tra phạm vi" (ví dụ chờ người phụ trách approve) thì bật auto-merge.
       - name: Squash and merge vào dev
         run: gh pr merge "$PR" --squash --delete-branch || gh pr merge "$PR" --squash --auto
+      # Merge bằng GITHUB_TOKEN thì GitHub không tự đóng issue "Closes #N"; đóng ở đây, project tự chuyển Done (workflow "Item closed").
+      # shortcut: nhánh --auto (merge sau khi người phụ trách approve) không qua bước này, issue phải đóng tay; cần thì dùng PAT để merge.
+      - name: Đóng issue liên kết
+        run: |
+          [ "$(gh pr view "$PR" --json state --jq .state)" = MERGED ] || exit 0
+          for n in $(gh pr view "$PR" --json closingIssuesReferences --jq '.closingIssuesReferences[].number'); do
+            gh issue close "$n" --repo "$GITHUB_REPOSITORY" --comment "Hoàn thành trong $PR."
+          done
