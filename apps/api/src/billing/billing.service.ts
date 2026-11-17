@@ -126,6 +126,7 @@ export class BillingService {
 
   async addProduct(invoiceId: number, productId: number, quantity: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
       const p = await m.findOneBy(Product, { id: productId });
@@ -145,6 +146,8 @@ export class BillingService {
 
   async removeItem(invoiceId: number, itemId: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      // Khóa hóa đơn trước khi đọc: hai request xóa cùng lúc không được hoàn điểm hai lần.
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
       const item = inv.items.find((i) => i.id === itemId);
@@ -224,6 +227,8 @@ export class BillingService {
       await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
     }
     if (inv.customer) {
+      // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
+      await this.loyalty.lockCustomer(m, inv.customer.id);
       const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
       c.visitCount = Math.max(0, c.visitCount - 1);
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = false;
@@ -401,6 +406,8 @@ export class BillingService {
     }
     // Khách hàng
     if (inv.customer) {
+      // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
+      await this.loyalty.lockCustomer(m, inv.customer.id);
       const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
       c.recordVisit(now);
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = true;

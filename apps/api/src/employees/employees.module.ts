@@ -173,7 +173,17 @@ export class EmployeesService {
       const before = { position: e.position, status: e.status, branchId: e.branch?.id ?? null, commissionRate: e.commissionRate, baseSalary: e.baseSalary };
       const { skillIds, password, branchId, ...rest } = dto;
       Object.assign(e, rest);
-      if (branchId) e.branch = await this.branches.get(branchId, m);
+      if (branchId && branchId !== before.branchId) {
+        // Lịch đã đặt vẫn thuộc chi nhánh cũ; engine chi nhánh mới không thấy nên có thể xếp trùng giờ.
+        const open = await m.count(AppointmentItem, {
+          where: [
+            { leadStylist: { id }, startAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
+            { assistant: { id }, startAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
+          ],
+        });
+        if (open) throw new BusinessRuleError('BRANCH', `Nhân viên còn ${open} lịch chưa phục vụ ở chi nhánh cũ — dời hoặc hủy trước khi chuyển chi nhánh`);
+        e.branch = await this.branches.get(branchId, m);
+      }
       // Ca làm việc đi theo chi nhánh của nhân viên: khung giờ trống đọc ca theo chi nhánh (SL-07).
       if (branchId && branchId !== before.branchId) await m.query('UPDATE work_shifts SET "branchId" = $1 WHERE "employeeId" = $2', [branchId, id]);
       if (skillIds) e.skills = skillIds.length ? await m.findBy(SalonService, { id: In(skillIds) }) : [];

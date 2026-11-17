@@ -255,7 +255,9 @@ export async function runHistory() {
     if (chance(0.22)) {
       try {
         const p = weighted([['SP-001', 4], ['SP-002', 3], ['SP-003', 3], ['SP-004', 3]] as const);
-        inv = await billing.addProduct(inv.id, (await m.findOneByOrFail(Product, { sku: p, branch: { id: inv.branch.id } })).id, chance(0.2) ? 2 : 1, reception);
+        // Chi nhánh chưa có dòng tồn cho SKU này thì không bán được (chưa nhập/chuyển hàng về).
+        const retail = await m.findOne(Product, { where: { sku: p, branch: { id: inv.branch.id } } });
+        if (retail) inv = await billing.addProduct(inv.id, retail.id, chance(0.2) ? 2 : 1, reception);
       } catch (e) { note(e); }
     }
     try {

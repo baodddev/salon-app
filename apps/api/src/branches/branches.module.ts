@@ -50,6 +50,11 @@ export class BranchesService {
     return b;
   }
 
+  /** Chi nhánh ngừng hoạt động thì không nhận lịch mới hay báo khung giờ trống. */
+  assertOpen(branch: Branch): void {
+    if (!branch.isOpen()) throw new BusinessRuleError('BRANCH', `Chi nhánh ${branch.name} đã ngừng hoạt động — không nhận lịch`);
+  }
+
   /** Chi nhánh theo id truyền vào → chi nhánh của nhân viên đang thao tác → chi nhánh mặc định. */
   async resolve(id?: number | null, employeeId?: number | null, m: EntityManager = this.ds.manager): Promise<Branch> {
     if (id) return this.get(id, m);

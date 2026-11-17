@@ -231,6 +231,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async availability(q: AvailabilityQuery, excludeAppointmentId?: number) {
     const { engine, services, branch } = await this.buildEngine(q, this.ds.manager, excludeAppointmentId);
+    this.branches.assertOpen(branch);
     const totalDuration = engine.totalDuration();
     return {
       date: q.date,
@@ -282,6 +283,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       }
 
       const { engine, services, branch } = await this.buildEngine(input, m);
+      this.branches.assertOpen(branch);
       const result = engine.check(input.time);
       if (!result.available) throw new BusinessRuleError(result.rule ?? 'BOOKING', result.reason ?? 'Khung giờ không khả dụng');
 
@@ -691,6 +693,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       const rounded = Math.ceil(mins / 5) * 5;
       const time = `${String(Math.floor(rounded / 60)).padStart(2, '0')}:${String(rounded % 60).padStart(2, '0')}`;
       const { engine, services, branch } = await this.buildEngine({ date, serviceIds: input.serviceIds, stylistId: input.stylistId ?? null, branchId: input.branchId ?? null }, m, undefined, addMinutes(now, -1));
+      this.branches.assertOpen(branch);
       const r = engine.check(time);
       if (!r.available) {
         const next = engine.slots().filter((s) => s.available).slice(0, 4).map((s) => s.time);

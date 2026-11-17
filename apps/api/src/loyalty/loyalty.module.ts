@@ -33,8 +33,8 @@ function summary(c: Customer) {
 export class LoyaltyService {
   constructor(@InjectDataSource() private readonly ds: DataSource, private readonly audit: AuditService) {}
 
-  /** Khóa hồ sơ khách trong giao dịch hiện tại trước khi đọc/ghi số dư điểm. */
-  private async lockCustomer(m: EntityManager, customerId: number) {
+  /** Khóa hồ sơ khách trong giao dịch hiện tại trước khi đọc/ghi số dư điểm (dùng chung với module hóa đơn). */
+  async lockCustomer(m: EntityManager, customerId: number) {
     await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [customerId]);
   }
 
