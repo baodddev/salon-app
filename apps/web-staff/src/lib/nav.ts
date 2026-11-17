@@ -18,6 +18,7 @@ export const NAV: NavItem[] = [
   { to: '/tong-quan', label: 'Tổng quan', roles: OWNER },
   { to: '/lich-hom-nay', label: 'Lịch hôm nay', roles: DESK },
   { to: '/phuc-vu', label: 'Đang phục vụ', roles: DESK },
+  { to: '/hang-cho-walk-in', label: 'Hàng chờ walk-in', roles: DESK },
   { to: '/hoa-don', label: 'Hóa đơn', roles: DESK },
   { to: '/khach-hang', label: 'Khách hàng', roles: DESK },
   { to: '/nhan-vien', label: 'Nhân viên', roles: OWNER },

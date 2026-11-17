@@ -33,6 +33,7 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { app
   const [panel, setPanel] = useState<'none' | 'reschedule' | 'cancel' | 'checkin'>('none');
   const [options, setOptions] = useState<StylistOption[] | null>(null);
   const [reason, setReason] = useState('');
+  const [refundDeposit, setRefundDeposit] = useState<boolean | null>(null);
   const [rDate, setRDate] = useState(appt.startAt ? new Date(new Date(appt.startAt).getTime() + 7 * 3600000).toISOString().slice(0, 10) : todayVN());
   const [rStylist, setRStylist] = useState<number | null>(null);
   const [rTime, setRTime] = useState<string | null>(null);
@@ -91,7 +92,9 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { app
 
   async function cancel() {
     if (!reason.trim()) return act.setError('Cần ghi lý do hủy lịch');
-    const r = await post('cancel', { reason: reason.trim() }, 'Đã hủy lịch hẹn');
+    const paid = appt.depositStatus === 'PAID';
+    if (paid && refundDeposit === null) return act.setError('Chọn hoàn cọc hoặc giữ cọc');
+    const r = await post('cancel', { reason: reason.trim(), refundDeposit: paid ? refundDeposit : undefined }, 'Đã hủy lịch hẹn');
     if (r) setPanel('none');
   }
 
@@ -196,7 +199,7 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { app
             <button type="button" className="btn btn-outline btn-sm" onClick={() => { act.reset(); setPanel('reschedule'); }}>
               Đổi giờ
             </button>
-            <button type="button" className="btn btn-danger btn-sm" onClick={() => { act.reset(); setPanel('cancel'); }}>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => { act.reset(); setReason(''); setRefundDeposit(null); setPanel('cancel'); }}>
               Hủy lịch
             </button>
           </div>
@@ -275,6 +278,13 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { app
               <span>Lý do hủy (bắt buộc)</span>
               <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="VD: Khách gọi báo bận" />
             </label>
+            {appt.depositStatus === 'PAID' && (
+              <fieldset className="plain-fieldset" disabled={act.busy}>
+                <legend className="lbl">Xử lý tiền cọc</legend>
+                <label className="check"><input type="radio" name="refund-deposit" checked={refundDeposit === true} onChange={() => setRefundDeposit(true)} /> Hoàn cọc</label>
+                <label className="check"><input type="radio" name="refund-deposit" checked={refundDeposit === false} onChange={() => setRefundDeposit(false)} /> Giữ cọc</label>
+              </fieldset>
+            )}
             <div className="row">
               <button type="button" className="btn btn-danger btn-sm" disabled={act.busy} onClick={cancel}>
                 Xác nhận hủy
