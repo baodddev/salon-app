@@ -1,5 +1,5 @@
 {
-  "_ghi_chu": "Phạm vi file của từng thành viên. Đường dẫn kết thúc bằng / là cả thư mục; file khớp nhiều người thì thuộc người có đường dẫn dài (cụ thể) nhất. CI đọc file này từ nhánh dev.",
+  "_ghi_chu": "Phạm vi chính của từng thành viên (để biết ai phụ trách phần nào; sửa phạm vi người khác không bị chặn). Nhãn (label) dùng để kiểm tra đúng người làm issue. Đường dẫn kết thúc bằng / là cả thư mục; file khớp nhiều người thì thuộc người có đường dẫn dài (cụ thể) nhất. CI đọc file này từ nhánh dev.",
   "free": [
     "apps/api/package.json", "apps/api/package-lock.json", "apps/api/.env.example",
     "apps/web-customer/package.json", "apps/web-customer/package-lock.json", "apps/web-customer/.env.example",
