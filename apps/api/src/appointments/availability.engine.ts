@@ -155,8 +155,10 @@ export class AvailabilityEngine {
   /**
    * BR-14: thiết bị hỏng/bảo trì không tính là khả dụng. Các dịch vụ làm nối tiếp nên khung giờ
    * của từng dịch vụ không phụ thuộc thợ; mỗi khung cần số lịch khác đang dùng cùng loại < số máy.
+   * Trả về lý do thiếu máy (kèm tên thiết bị) hoặc null. Dùng cả cho dịch vụ phát sinh giữa phiên
+   * bằng cách dựng engine chỉ với dịch vụ đó (SL-12).
    */
-  private equipmentShortage(start: Date): string | null {
+  equipmentShortage(start: Date): string | null {
     let cursor = start;
     for (const sv of this.input.services) {
       const end = addMinutes(cursor, sv.durationMinutes);

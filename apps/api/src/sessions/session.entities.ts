@@ -2,6 +2,7 @@ import { Column, Entity, ManyToOne, OneToMany, OneToOne, JoinColumn } from 'type
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { AssignmentRole, CommissionMode, SessionItemStatus, SessionStatus } from '../common/enums';
 import { Appointment } from '../appointments/appointment.entities';
+import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { SalonService } from '../catalog/service.entity';
@@ -15,6 +16,10 @@ export class ServiceSession extends BaseEntity {
   @OneToOne(() => Appointment, { nullable: true, eager: true })
   @JoinColumn()
   appointment: Appointment | null;
+
+  /** Chi nhánh phục vụ (theo lịch hẹn, hoặc chi nhánh tiếp nhận với khách walk-in). */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   /** Có thể null với khách walk-in chưa cung cấp thông tin. */
   @ManyToOne(() => Customer, { nullable: true, eager: true })

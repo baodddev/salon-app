@@ -2,6 +2,7 @@ import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } fr
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { EmployeePosition, EmployeeStatus, LeaveRequestStatus, ShiftStatus } from '../common/enums';
 import { SalonService } from '../catalog/service.entity';
+import { Branch } from '../branches/branch.entity';
 import { minutesOf, vnDateString, vnTimeString } from '../common/time';
 
 /** Nhân viên (mục 2.2): chủ, lễ tân, thợ chính, thợ phụ. */
@@ -28,6 +29,10 @@ export class Employee extends BaseEntity {
 
   @Column({ type: 'enum', enum: EmployeeStatus, default: EmployeeStatus.ACTIVE })
   status: EmployeeStatus;
+
+  /** Nhân viên làm việc tại một chi nhánh; khung giờ trống và lịch hẹn tính theo chi nhánh này. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   /**
    * Chính sách hoa hồng riêng (0..1 trên giá dịch vụ). null = theo cấu hình từng dịch vụ.
@@ -76,6 +81,9 @@ export class WorkShift extends BaseEntity {
 
   @Column({ length: 5 })
   endTime: string;
+
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @Column({ type: 'enum', enum: ShiftStatus, default: ShiftStatus.SCHEDULED })
   status: ShiftStatus;

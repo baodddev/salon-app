@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import 'dotenv/config';
 import { dbOptions } from '../entities';
 import { SalonService } from '../catalog/service.entity';
+import { Branch } from '../branches/branch.entity';
 import { Employee, WorkShift } from '../employees/employee.entities';
 import { UserAccount } from '../auth/user-account.entity';
 import { Customer } from '../customers/customer.entity';
@@ -28,6 +29,12 @@ async function main() {
     return;
   }
   const hash = await bcrypt.hash('123456', 10);
+
+  // --- Chi nhánh (SL-02): 2 chi nhánh, mỗi chi nhánh có nhân viên, thiết bị và giờ mở cửa riêng
+  const [cn1, cn2] = await m.save([
+    m.create(Branch, { code: 'CN-01', name: 'Atelier Quận 1', address: '12 Nguyễn Huệ, Quận 1, TP.HCM', phone: '02838221111', openTime: '08:00', closeTime: '20:00' }),
+    m.create(Branch, { code: 'CN-02', name: 'Atelier Thảo Điền', address: '45 Nguyễn Văn Hưởng, Thảo Điền, TP.HCM', phone: '02838223333', openTime: '09:00', closeTime: '21:00' }),
+  ]);
 
   // --- Dịch vụ (Bảng 4: tóc dài/nữ, Bảng 5: tóc ngắn/nam)
   const svc = (code: string, name: string, category: string, audience: string, basePrice: number, durationMinutes: number, extra: Partial<SalonService> = {}) =>
@@ -56,19 +63,19 @@ async function main() {
   await m.save(services);
 
   // --- Nhân viên
-  const emp = (code: string, fullName: string, position: EmployeePosition, level: string | null, skills: SalonService[], bio: string | null = null) =>
-    m.create(Employee, { code, fullName, position, level, skills, bio, baseSalary: position === EmployeePosition.OWNER ? 0 : ({ 'MASTER STYLIST': 6000000, 'SENIOR STYLIST': 5000000, 'LỄ TÂN': 6000000, 'THỢ PHỤ': 4000000 } as Record<string, number>)[level ?? ''] ?? 4500000, phone: '09' + Math.floor(10000000 + Math.random() * 89999999) });
+  const emp = (code: string, fullName: string, position: EmployeePosition, level: string | null, skills: SalonService[], bio: string | null = null, branch: Branch = cn1) =>
+    m.create(Employee, { code, fullName, position, level, skills, bio, branch, baseSalary: position === EmployeePosition.OWNER ? 0 : ({ 'MASTER STYLIST': 6000000, 'SENIOR STYLIST': 5000000, 'LỄ TÂN': 6000000, 'THỢ PHỤ': 4000000 } as Record<string, number>)[level ?? ''] ?? 4500000, phone: '09' + Math.floor(10000000 + Math.random() * 89999999) });
   const owner = emp('NV-001', 'Ngọc Hân', EmployeePosition.OWNER, 'CHỦ SALON', []);
   const reception = emp('NV-002', 'Thanh Mai', EmployeePosition.RECEPTIONIST, 'LỄ TÂN', []);
   const stylists = [
     emp('ST-001', 'Minh Anh', EmployeePosition.STYLIST, 'MASTER STYLIST', services, 'Chuyên màu nhuộm, balayage và tẩy.'),
     emp('ST-002', 'Quốc Thịnh', EmployeePosition.STYLIST, 'SENIOR STYLIST', byCat('CẮT', 'TẠO KIỂU', 'GỘI SẤY', 'HAIR SPA'), 'Cắt nam, fade và tạo kiểu.'),
     emp('ST-003', 'Thảo Linh', EmployeePosition.STYLIST, 'SENIOR STYLIST', byCat('HÓA CHẤT', 'HAIR SPA', 'CẮT', 'GỘI SẤY'), 'Uốn, duỗi và phục hồi tóc.'),
-    emp('ST-004', 'Hải Nam', EmployeePosition.STYLIST, 'STYLIST', byCat('CẮT', 'MÀU', 'GỘI SẤY'), 'Cắt và nhuộm cơ bản.'),
+    emp('ST-004', 'Hải Nam', EmployeePosition.STYLIST, 'STYLIST', byCat('CẮT', 'MÀU', 'GỘI SẤY'), 'Cắt và nhuộm cơ bản.', cn2),
   ];
   const assistants = [
     emp('TP-001', 'Bảo Ngọc', EmployeePosition.ASSISTANT, 'THỢ PHỤ', byCat('GỘI SẤY')),
-    emp('TP-002', 'Tuấn Kiệt', EmployeePosition.ASSISTANT, 'THỢ PHỤ', byCat('GỘI SẤY')),
+    emp('TP-002', 'Tuấn Kiệt', EmployeePosition.ASSISTANT, 'THỢ PHỤ', byCat('GỘI SẤY'), null, cn2),
   ];
   const all = await m.save([owner, reception, ...stylists, ...assistants]);
   await m.save(all.map((e) =>
@@ -82,6 +89,7 @@ async function main() {
   await m.save(m.create(CodeSequence, { prefix: 'ST', value: 4 }));
   await m.save(m.create(CodeSequence, { prefix: 'TP', value: 2 }));
   await m.save(m.create(CodeSequence, { prefix: 'NV', value: 2 }));
+  await m.save(m.create(CodeSequence, { prefix: 'CN', value: 2 }));
 
   // --- Ca làm việc 14 ngày tới: ca sáng 08–17, ca chiều 11–20
   const shifts: WorkShift[] = [];
@@ -90,28 +98,30 @@ async function main() {
   for (let i = 0; i < 14; i++) {
     const date = vnDateString(new Date(Date.now() + i * 86400000));
     const dow = new Date(date + 'T00:00:00Z').getUTCDay();
-    for (const e of morning) if (dow !== 0) shifts.push(m.create(WorkShift, { employee: e, date, startTime: '08:00', endTime: '17:00' }));
-    for (const e of evening) if (dow !== 1) shifts.push(m.create(WorkShift, { employee: e, date, startTime: '11:00', endTime: '20:00' }));
+    for (const e of morning) if (dow !== 0) shifts.push(m.create(WorkShift, { employee: e, branch: e.branch, date, startTime: '08:00', endTime: '17:00' }));
+    for (const e of evening) if (dow !== 1) shifts.push(m.create(WorkShift, { employee: e, branch: e.branch, date, startTime: '11:00', endTime: '20:00' }));
   }
   await m.save(shifts);
 
   // --- Khách hàng thành viên mẫu
-  const c = await m.save(m.create(Customer, { code: 'KH-00001', fullName: 'Lan Phương', phone: '0901234567', isMember: true, memberSince: new Date(), hairNotes: 'Lần trước: chân 6.1 + 7.0 (1:1), oxy 6%, 35 phút.' }));
+  const c = await m.save(m.create(Customer, { code: 'KH-00001', fullName: 'Lan Phương', phone: '0901234567', email: 'lanphuong@example.com', isMember: true, memberSince: new Date(), hairNotes: 'Lần trước: chân 6.1 + 7.0 (1:1), oxy 6%, 35 phút.' }));
   await m.save(m.create(UserAccount, { username: '0901234567', passwordHash: hash, role: Role.CUSTOMER, customer: c }));
   await m.save(m.create(CodeSequence, { prefix: 'KH', value: 1 }));
 
   // --- Kho
-  const p = (sku: string, name: string, kind: ProductKind, unit: string, price: number, stock: number, minStock: number) => m.create(Product, { sku, name, kind, unit, price, stock, minStock });
-  await m.save([
-    p('SP-001', 'Dầu gội phục hồi 500ml', ProductKind.RETAIL, 'chai', 320000, 12, 5),
-    p('SP-002', 'Dầu xả dưỡng ẩm 500ml', ProductKind.RETAIL, 'chai', 300000, 9, 5),
-    p('SP-003', 'Serum phục hồi 100ml', ProductKind.RETAIL, 'chai', 280000, 4, 6),
-    p('SP-004', 'Sáp tóc matte', ProductKind.RETAIL, 'hộp', 220000, 5, 8),
-    p('VT-001', 'Thuốc nhuộm nâu lạnh 6.1', ProductKind.MATERIAL, 'tuýp', 0, 3, 5),
-    p('VT-002', 'Oxy 6% (1L)', ProductKind.MATERIAL, 'chai', 0, 2, 4),
-    p('VT-003', 'Thuốc uốn lạnh', ProductKind.MATERIAL, 'bộ', 0, 10, 4),
-    p('VT-004', 'Dầu gội salon 5L', ProductKind.MATERIAL, 'can', 0, 3, 1),
-  ]);
+  // Tồn kho lưu theo cặp (sản phẩm, chi nhánh) — mỗi chi nhánh một dòng cùng mã SKU (SL-07)
+  const catalog: [string, string, ProductKind, string, number, number, number][] = [
+    ['SP-001', 'Dầu gội phục hồi 500ml', ProductKind.RETAIL, 'chai', 320000, 12, 5],
+    ['SP-002', 'Dầu xả dưỡng ẩm 500ml', ProductKind.RETAIL, 'chai', 300000, 9, 5],
+    ['SP-003', 'Serum phục hồi 100ml', ProductKind.RETAIL, 'chai', 280000, 4, 6],
+    ['SP-004', 'Sáp tóc matte', ProductKind.RETAIL, 'hộp', 220000, 5, 8],
+    ['VT-001', 'Thuốc nhuộm nâu lạnh 6.1', ProductKind.MATERIAL, 'tuýp', 0, 3, 5],
+    ['VT-002', 'Oxy 6% (1L)', ProductKind.MATERIAL, 'chai', 0, 2, 4],
+    ['VT-003', 'Thuốc uốn lạnh', ProductKind.MATERIAL, 'bộ', 0, 10, 4],
+    ['VT-004', 'Dầu gội salon 5L', ProductKind.MATERIAL, 'can', 0, 3, 1],
+  ];
+  // Chi nhánh 2 mở sau nên chưa có tồn: nhập hàng hoặc chuyển kho từ CN-01 sẽ tạo dòng tồn cùng mã SKU.
+  await m.save(catalog.map(([sku, name, kind, unit, price, stock, minStock]) => m.create(Product, { sku, name, kind, unit, price, stock, minStock, branch: cn1 })));
 
   // --- Khuyến mãi
   await m.save([
@@ -121,8 +131,8 @@ async function main() {
 
   // --- Thiết bị (Bảng 2)
   const eq: Equipment[] = [];
-  const add = (prefix: string, name: string, count: number, location: string) => {
-    for (let i = 1; i <= count; i++) eq.push(m.create(Equipment, { code: `${prefix}-${String(i).padStart(2, '0')}`, name: `${name} ${i}`, kind: prefix, location, cost: 0 }));
+  const add = (prefix: string, name: string, count: number, location: string, branch: Branch = cn1, suffix = '') => {
+    for (let i = 1; i <= count; i++) eq.push(m.create(Equipment, { code: `${prefix}${suffix}-${String(i).padStart(2, '0')}`, name: `${name} ${i}`, kind: prefix, location, cost: 0, branch }));
   };
   add('GHE', 'Ghế cắt tóc', 6, 'Khu cắt');
   add('GUONG', 'Gương / bàn làm tóc', 6, 'Khu cắt');
@@ -131,6 +141,11 @@ async function main() {
   add('HAP', 'Máy hấp tóc', 2, 'Khu hóa chất');
   add('UON', 'Máy uốn/duỗi chuyên dụng', 3, 'Khu hóa chất');
   add('XE', 'Xe đẩy dụng cụ', 4, 'Khu cắt');
+  // Chi nhánh 2: bộ thiết bị nhỏ hơn, mã riêng theo chi nhánh
+  add('GHE', 'Ghế cắt tóc', 3, 'Khu cắt', cn2, 'B2');
+  add('GIUONG', 'Giường gội đầu', 2, 'Khu gội', cn2, 'B2');
+  add('HAP', 'Máy hấp tóc', 1, 'Khu hóa chất', cn2, 'B2');
+  add('UON', 'Máy uốn/duỗi chuyên dụng', 2, 'Khu hóa chất', cn2, 'B2');
   eq.find((e) => e.code === 'HAP-02')!.status = EquipmentStatus.MAINTENANCE;
   await m.save(eq);
 

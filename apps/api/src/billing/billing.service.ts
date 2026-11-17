@@ -7,6 +7,8 @@ import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
 import { InvoiceRules } from './invoice.rules';
 import { ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
+import { LoyaltyService } from '../loyalty/loyalty.module';
+import { LoyaltyEngine } from '../loyalty/loyalty.engine';
 import { Appointment } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { InventoryTransaction, Product } from '../inventory/inventory.entities';
@@ -37,6 +39,7 @@ export class BillingService {
     private readonly codes: CodeService,
     private readonly audit: AuditService,
     private readonly rules: BusinessRulesConfig,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -70,6 +73,7 @@ export class BillingService {
       const inv = m.create(Invoice, {
         code: await this.codes.next('HD', m),
         session,
+        branch: session.branch,
         customer: session.customer,
         status: InvoiceStatus.DRAFT,
         createdBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
@@ -122,10 +126,12 @@ export class BillingService {
 
   async addProduct(invoiceId: number, productId: number, quantity: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
       const p = await m.findOneBy(Product, { id: productId });
       if (!p || p.kind !== ProductKind.RETAIL || !p.active) throw new BusinessRuleError('INVENTORY', 'Sản phẩm không bán lẻ');
+      if (inv.branch && p.branch?.id !== inv.branch.id) throw new BusinessRuleError('BR-09', `"${p.name}" thuộc kho chi nhánh khác`);
       const line = inv.items.find((i) => i.type === InvoiceItemType.PRODUCT && i.refId === p.id);
       const wanted = quantity + (line?.quantity ?? 0);
       if (!this.rules.allowNegativeStock && p.stock < wanted) throw new BusinessRuleError('BR-09', `Không đủ tồn kho "${p.name}" (còn ${p.stock})`);
@@ -140,11 +146,19 @@ export class BillingService {
 
   async removeItem(invoiceId: number, itemId: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      // Khóa hóa đơn trước khi đọc: hai request xóa cùng lúc không được hoàn điểm hai lần.
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
       const item = inv.items.find((i) => i.id === itemId);
       if (!item) throw new NotFoundException('Không có dòng này');
       if (item.type === InvoiceItemType.SERVICE) throw new BusinessRuleError('FR-09', 'Bỏ dịch vụ ở phiên phục vụ, không xóa trực tiếp trên hóa đơn');
+      // Xóa dòng đổi điểm thì phải trả lại điểm cho khách, nếu không khách mất điểm mà không được giảm giá (SL-16).
+      if (item.type === InvoiceItemType.ADJUSTMENT && inv.pointsAdjustmentItemId === item.id) {
+        await this.loyalty.refundRedeemed(m, inv);
+        inv.pointsRedeemed = 0;
+        inv.pointsAdjustmentItemId = null;
+      }
       await m.delete(InvoiceItem, { id: itemId });
       inv.items = inv.items.filter((i) => i.id !== itemId);
       inv.recalculate();
@@ -186,6 +200,8 @@ export class BillingService {
       // Giao dịch còn treo và khoản cọc đã trừ đều mất hiệu lực cùng hóa đơn.
       await m.query(`UPDATE payments SET status = 'CANCELLED' WHERE "invoiceId" = $1 AND (status IN ('PROCESSING', 'INITIATED') OR (method = 'DEPOSIT' AND status = 'SUCCEEDED'))`, [inv.id]);
       if (wasPaid) await this.reversePaid(inv, user, m);
+      // Điểm khách đã đổi trên hóa đơn này được trả lại dù hóa đơn đã thu tiền hay chưa (SL-16).
+      await this.loyalty.refundRedeemed(m, inv);
       await m.update(Invoice, inv.id, { status: InvoiceStatus.CANCELLED, cancelReason: reason });
       await this.audit.log(user, 'INVOICE_CANCEL', 'Invoice', invoiceId, `Hủy hóa đơn ${inv.code}${money > 0 ? `, hoàn ${money}` : ''}${wasPaid ? ' (đã thanh toán, đảo hoa hồng/kho)' : ''}: ${reason}`, { total: inv.total, status: inv.status }, null, m);
       return this.get(invoiceId, m);
@@ -211,10 +227,13 @@ export class BillingService {
       await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
     }
     if (inv.customer) {
+      // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
+      await this.loyalty.lockCustomer(m, inv.customer.id);
       const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
       c.visitCount = Math.max(0, c.visitCount - 1);
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = false;
       await m.save(c);
+      await this.loyalty.reverseForInvoice(m, inv);
     }
     if (inv.session) {
       // Phiên về chờ thanh toán, lịch hẹn thôi COMPLETED: mở lại phiên / lập hóa đơn mới được, thanh toán lại thì hoàn thành lần nữa.
@@ -238,6 +257,42 @@ export class BillingService {
       await this.audit.log(user, 'INVOICE_ADJUST', 'Invoice', invoiceId, `${dto.amount < 0 ? 'Giảm' : 'Phụ thu'} ${Math.abs(dto.amount)} trên ${inv.code}: ${item.description}`, { total: before }, { total: inv.total }, m);
       // Hóa đơn đang chờ thu mà giảm giá đúng bằng số đã thu thì hoàn tất luôn.
       return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
+    });
+  }
+
+  /**
+   * Đổi điểm tích lũy thành giảm giá trên hóa đơn chưa chốt (SL-16). Điểm trừ ngay và ghi thành dòng điều
+   * chỉnh âm để kế toán thấy rõ; hủy hóa đơn hoặc xóa dòng đổi điểm thì điểm được trả lại. Nếu hóa đơn đã
+   * thu đủ tiền (kể cả trường hợp đổi điểm làm tổng về 0) thì hoàn tất thanh toán ngay trong cùng giao dịch.
+   */
+  async redeemPoints(invoiceId: number, points: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
+      const inv = await this.get(invoiceId, m);
+      if (!inv.isEditable()) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã chốt hoặc đã hủy');
+      if (!inv.customer) throw new BusinessRuleError('LOYALTY', 'Hóa đơn không gắn khách hàng nên không đổi điểm được');
+      if (inv.pointsAdjustmentItemId) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã đổi điểm — xóa dòng đổi điểm nếu muốn đổi số điểm khác');
+      // Khóa hồ sơ khách: số dư điểm dùng chung mọi chi nhánh nên phải tuần tự hóa mọi lần đổi.
+      await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [inv.customer.id]);
+      const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
+      const plan = LoyaltyEngine.planRedeem(points, c.loyaltyPoints, inv.total);
+      c.loyaltyPoints -= plan.points;
+      await m.save(c);
+      inv.pointsRedeemed += plan.points;
+      const line = inv.addAdjustment(`Đổi ${plan.points} điểm tích lũy`, -plan.discount);
+      await m.save(inv);
+      if (line.id && !inv.pointsAdjustmentItemId) {
+        inv.pointsAdjustmentItemId = line.id;
+        await m.update(Invoice, inv.id, { pointsAdjustmentItemId: line.id });
+      }
+      await this.audit.log(
+        user, 'LOYALTY_REDEEM', 'Invoice', inv.id,
+        `Đổi ${plan.points} điểm giảm ${plan.discount} ₫ trên ${inv.code} (còn ${c.loyaltyPoints} điểm)`,
+        { points: c.loyaltyPoints + plan.points, total: inv.total + plan.discount }, { points: c.loyaltyPoints, total: inv.total }, m,
+      );
+      // Đổi điểm có thể làm tổng về 0: chốt thanh toán luôn (finalizeIfPaid tự bỏ qua khi còn phải thu).
+      const invoice = await this.finalizeIfPaid(invoiceId, m);
+      return { invoice, loyalty: await this.loyalty.ofCustomer(c.id, m), redeemed: plan };
     });
   }
 
@@ -337,7 +392,7 @@ export class BillingService {
             role: r.role, baseAmount: line.lineTotal(), formula: r.formula, amount: r.amount, earnedAt: now,
           }));
         }
-        await this.consumeMaterials(m, item.service.id, item.service.name, inv.code);
+        await this.consumeMaterials(m, item.service.id, item.service.name, inv);
       }
     }
     // Kho: trừ sản phẩm bán lẻ (BR-09)
@@ -351,11 +406,15 @@ export class BillingService {
     }
     // Khách hàng
     if (inv.customer) {
+      // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
+      await this.loyalty.lockCustomer(m, inv.customer.id);
       const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
       c.recordVisit(now);
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = true;
       await m.save(c);
     }
+    // Tích điểm + nâng hạng thành viên (SL-16)
+    await this.loyalty.earnForInvoice(m, inv);
     return this.get(invoiceId, m);
   }
 
@@ -363,11 +422,17 @@ export class BillingService {
    * Trừ vật tư theo định mức của dịch vụ đã làm (FR-18). Dịch vụ đã thực hiện nên không chặn thanh toán khi kho thiếu:
    * trừ đến hết tồn và ghi nhật ký phần thiếu để chủ salon kiểm kê.
    */
-  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, reference: string) {
+  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice) {
     const mats = await m.find(ServiceMaterial, { where: { service: { id: serviceId } } });
     for (const mat of mats) {
-      await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [mat.product.id]);
-      const p = await m.findOneByOrFail(Product, { id: mat.product.id });
+      // Định mức khai báo theo một dòng sản phẩm; chi nhánh khác thì trừ dòng cùng mã SKU của chi nhánh đó (SL-07).
+      const target = invoice.branch && mat.product.branch?.id !== invoice.branch.id
+        ? await m.findOne(Product, { where: { sku: mat.product.sku, branch: { id: invoice.branch.id } } })
+        : mat.product;
+      if (!target) continue;
+      await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [target.id]);
+      const p = await m.findOneByOrFail(Product, { id: target.id });
+      const reference = invoice.code;
       const use = this.rules.allowNegativeStock ? mat.quantity : Math.min(mat.quantity, Math.max(0, p.stock));
       if (use > 0) {
         p.stock -= use;

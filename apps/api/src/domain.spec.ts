@@ -315,3 +315,34 @@ describe('Sửa sai hóa đơn: hủy, hoàn tiền, điều chỉnh (#2)', () =
     });
   });
 });
+
+describe('BR-14 cho dịch vụ phát sinh giữa phiên (SL-12)', () => {
+  const date = '2026-10-23';
+  const now = vnDateTime(date, '09:00');
+  const spa = { id: 3, name: 'Hấp dầu', durationMinutes: 60, needsAssistant: false, assistantMinutes: 0, bookable: true, equipmentKind: 'HAP' };
+  const engine = (units: number, busy: { start: Date; end: Date }[] = []) =>
+    new AvailabilityEngine({
+      date,
+      services: [spa],
+      stylists: [],
+      assistants: [],
+      openTime: '08:00',
+      closeTime: '20:00',
+      slotMinutes: 30,
+      now,
+      equipment: { HAP: { name: 'Máy hấp', units, busy } },
+    });
+
+  it('máy hỏng hoặc bảo trì (0 máy) thì báo tên thiết bị', () => {
+    expect(engine(0).equipmentShortage(vnDateTime(date, '09:30'))).toMatch(/máy hấp/i);
+  });
+
+  it('giờ đang có lịch khác dùng hết máy thì không nhận dịch vụ phát sinh', () => {
+    const busy = [{ start: vnDateTime(date, '09:30'), end: vnDateTime(date, '10:30') }];
+    expect(engine(1, busy).equipmentShortage(vnDateTime(date, '09:30'))).toMatch(/máy hấp/i);
+    // Còn máy thứ hai thì nhận được
+    expect(engine(2, busy).equipmentShortage(vnDateTime(date, '09:30'))).toBeNull();
+    // Khung giờ sau khi lịch kia xong thì nhận được
+    expect(engine(1, busy).equipmentShortage(vnDateTime(date, '10:30'))).toBeNull();
+  });
+});

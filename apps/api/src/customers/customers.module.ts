@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
-import { IsInt, IsOptional, IsString, Matches } from 'class-validator';
+import { IsEmail, IsInt, IsOptional, IsString, Matches } from 'class-validator';
 import { DataSource, ILike, In, Repository } from 'typeorm';
 import { Customer } from './customer.entity';
 import { Appointment } from '../appointments/appointment.entities';
@@ -16,6 +16,7 @@ import { PHONE_MSG, PHONE_RE } from '../common/validation';
 export class CustomerDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
+  @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
@@ -23,6 +24,7 @@ export class CustomerDto {
 export class UpdateCustomerDto {
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
+  @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
@@ -34,6 +36,7 @@ export class MergeDto {
 
 export class UpdateMeDto {
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
+  @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
 }
 
@@ -167,6 +170,8 @@ export class CustomersService {
       dst.isMember = dst.isMember || src.isMember;
       dst.memberSince = [dst.memberSince, src.memberSince].filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
       dst.firstVisitPromoUsed = dst.firstVisitPromoUsed || src.firstVisitPromoUsed;
+      dst.loyaltyPoints += src.loyaltyPoints;
+      dst.totalSpend += src.totalSpend;
       dst.birthDate = dst.birthDate ?? src.birthDate;
       if (src.hairNotes && src.hairNotes !== dst.hairNotes) dst.hairNotes = [dst.hairNotes, src.hairNotes].filter(Boolean).join('\n---\n');
       await m.save(dst);
@@ -186,7 +191,7 @@ export class CustomersService {
       });
       if (open) throw new BusinessRuleError('IDENTITY', 'Khách còn lịch hẹn đang mở — hủy hoặc hoàn tất trước khi ẩn danh');
       const before = { code: c.code, fullName: c.fullName, phone: c.phone };
-      Object.assign(c, { fullName: 'Khách đã ẩn danh', phone: `DEL-${c.code}`, birthDate: null, hairNotes: null, isMember: false, anonymizedAt: new Date() });
+      Object.assign(c, { fullName: 'Khách đã ẩn danh', phone: `DEL-${c.code}`, email: null, birthDate: null, hairNotes: null, isMember: false, anonymizedAt: new Date() });
       await m.save(c);
       const acc = await m.findOneBy(UserAccount, { customer: { id } });
       if (acc) {

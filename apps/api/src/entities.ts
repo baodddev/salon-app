@@ -1,4 +1,5 @@
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
+import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
 import { Employee, LeaveRequest, PayrollAdjustment, WorkShift } from './employees/employee.entities';
 import { SalonService } from './catalog/service.entity';
@@ -17,6 +18,7 @@ export const ENTITIES = [
   Invoice, InvoiceItem, Payment, Promotion, CommissionLine,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,
   Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog, CodeSequence,
+  Branch,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {

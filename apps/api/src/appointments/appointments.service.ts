@@ -2,7 +2,11 @@ import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDest
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Between, DataSource, EntityManager, In, LessThan, MoreThan, Not } from 'typeorm';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
+import { Branch } from '../branches/branch.entity';
+import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
+import { ReminderMailer } from './mailer';
+import { ConfigService } from '@nestjs/config';
 import { SalonService } from '../catalog/service.entity';
 import { Employee, WorkShift } from '../employees/employee.entities';
 import { Customer } from '../customers/customer.entity';
@@ -26,6 +30,8 @@ export interface AvailabilityQuery {
   date: string;
   serviceIds: number[];
   stylistId?: number | null;
+  /** Bỏ trống = chi nhánh của lễ tân đang thao tác, hoặc chi nhánh mặc định. */
+  branchId?: number | null;
 }
 
 export interface BookingInput extends AvailabilityQuery {
@@ -36,6 +42,7 @@ export interface BookingInput extends AvailabilityQuery {
 
 export interface WalkInInput {
   serviceIds: number[];
+  branchId?: number | null;
   stylistId?: number | null;
   customer?: { fullName: string; phone: string };
   walkInName?: string;
@@ -44,6 +51,7 @@ export interface WalkInInput {
 @Injectable()
 export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('NhacLich');
+  private readonly mailer: ReminderMailer;
   private reminderTimer?: NodeJS.Timeout;
 
   constructor(
@@ -51,7 +59,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     private readonly rules: BusinessRulesConfig,
     private readonly codes: CodeService,
     private readonly audit: AuditService,
-  ) {}
+    private readonly branches: BranchesService,
+    config: ConfigService,
+  ) {
+    this.mailer = ReminderMailer.fromEnv((key) => config.get(key));
+  }
 
   /** Có thể thay bằng đồng hồ giả trong test. */
   now(): Date {
@@ -77,41 +89,65 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   /**
    * Gửi nhắc cho lịch sắp tới trong REMINDER_HOURS giờ, mỗi lịch một lần.
    * UPDATE ... RETURNING đánh dấu nguyên tử nên chạy nhiều instance cũng không gửi trùng.
-   * Kênh gửi thật: đặt REMINDER_WEBHOOK_URL (cổng SMS/Zalo/email hoặc n8n/Zapier) để nhận POST JSON
+   * Kênh gửi: email SMTP cho khách có email (SMTP_HOST, xem .env.example) và/hoặc webhook
+   * REMINDER_WEBHOOK_URL (cổng SMS/Zalo/email hoặc n8n/Zapier) nhận POST JSON
    * { phone, fullName, appointmentCode, startAt, message }. Gửi lỗi thì nhả lại `remindedAt` để lần quét sau gửi lại.
-   * Không đặt URL thì chỉ ghi log + nhật ký + popup web khách.
+   * Không cấu hình kênh nào thì chỉ ghi log + nhật ký + popup web khách.
    */
   async sendReminders(now = this.now()) {
     // UPDATE qua ds.query trả về [rows, rowCount]
-    const [rows]: [{ id: number; code: string; startAt: Date; fullName: string; phone: string }[]] = await this.ds.query(
+    const [rows]: [{ id: number; code: string; startAt: Date; fullName: string; phone: string; email: string | null }[]] = await this.ds.query(
       `UPDATE appointments a SET "remindedAt" = $1
          FROM customers c
         WHERE c.id = a."customerId" AND a."remindedAt" IS NULL
           AND a.status IN ('BOOKED', 'CONFIRMED') AND a."startAt" > $1 AND a."startAt" <= $2
-       RETURNING a.id, a.code, a."startAt", c."fullName", c.phone`,
+       RETURNING a.id, a.code, a."startAt", c."fullName", c.phone, c.email`,
       [now, addMinutes(now, this.rules.reminderHours * 60)],
     );
     for (const r of rows) {
       const at = new Date(r.startAt);
       const text = `Salon nhắc lịch ${r.code} lúc ${vnTimeString(at)} ngày ${vnDateString(at).split('-').reverse().join('/')}. Đổi/hủy vui lòng báo trước ${this.rules.cancelLockHours} giờ.`;
-      if (this.rules.reminderWebhookUrl) {
-        try {
-          const res = await fetch(this.rules.reminderWebhookUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', ...(this.rules.reminderWebhookToken ? { Authorization: `Bearer ${this.rules.reminderWebhookToken}` } : {}) },
-            body: JSON.stringify({ phone: r.phone, fullName: r.fullName, appointmentCode: r.code, startAt: at.toISOString(), message: text }),
-            signal: AbortSignal.timeout(10_000),
-          });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        } catch (e) {
-          this.logger.warn(`Gửi nhắc ${r.code} lỗi (${(e as Error).message}), sẽ thử lại`);
-          await this.ds.query('UPDATE appointments SET "remindedAt" = NULL WHERE id = $1', [r.id]);
-          continue;
-        }
-      } else {
-        this.logger.log(`[nhắc lịch - chưa cấu hình REMINDER_WEBHOOK_URL] ${r.phone} (${r.fullName}): ${text}`);
+      const channels: { name: string; send: () => Promise<void> }[] = [];
+      if (this.mailer.enabled && r.email) {
+        const email = r.email;
+        channels.push({
+          name: `email ${email}`,
+          send: () => this.mailer.send(email, `${this.rules.salonName}: nhắc lịch hẹn ${r.code}`, `${r.fullName} ơi, ${text}`),
+        });
       }
-      await this.audit.log(null, 'APPOINTMENT_REMINDER', 'Appointment', r.id, `Đã gửi nhắc lịch ${r.code} tới ${r.phone}: ${text}`);
+      if (this.rules.reminderWebhookUrl) {
+        channels.push({
+          name: 'webhook',
+          send: async () => {
+            const res = await fetch(this.rules.reminderWebhookUrl!, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', ...(this.rules.reminderWebhookToken ? { Authorization: `Bearer ${this.rules.reminderWebhookToken}` } : {}) },
+              body: JSON.stringify({ phone: r.phone, fullName: r.fullName, appointmentCode: r.code, startAt: at.toISOString(), message: text }),
+              signal: AbortSignal.timeout(10_000),
+            });
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          },
+        });
+      }
+      // Gửi lần lượt từng kênh: kênh nào lỗi thì ghi log, chỉ nhả `remindedAt` khi không kênh nào gửi được
+      // (tránh gửi trùng email khi webhook hỏng và ngược lại).
+      const delivered: string[] = [];
+      for (const c of channels) {
+        try {
+          await c.send();
+          delivered.push(c.name);
+        } catch (e) {
+          this.logger.warn(`Gửi nhắc ${r.code} qua ${c.name} lỗi (${(e as Error).message})`);
+        }
+      }
+      if (!channels.length) {
+        this.logger.log(`[nhắc lịch - chưa cấu hình SMTP/webhook] ${r.phone} (${r.fullName}): ${text}`);
+      } else if (!delivered.length) {
+        await this.ds.query('UPDATE appointments SET "remindedAt" = NULL WHERE id = $1', [r.id]);
+        continue;
+      }
+      const via = delivered.length ? ` qua ${delivered.join(', ')}` : ' (chưa cấu hình kênh gửi)';
+      await this.audit.log(null, 'APPOINTMENT_REMINDER', 'Appointment', r.id, `Đã gửi nhắc lịch ${r.code} tới ${r.phone}${via}: ${text}`);
     }
     return rows.length;
   }
@@ -136,25 +172,29 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     return ids.map((id) => list.find((s) => s.id === id)!);
   }
 
-  /** Dựng bộ máy tính khả dụng cho một ngày, có thể loại trừ chính lịch đang đổi giờ. */
+  /**
+   * Dựng bộ máy tính khả dụng cho một ngày của MỘT chi nhánh, có thể loại trừ chính lịch đang đổi giờ.
+   * Chỉ xét thợ, ca, ghế, thiết bị, ngày nghỉ và giờ mở cửa của chi nhánh đó (SL-02, SL-07).
+   */
   private async buildEngine(q: AvailabilityQuery, m: EntityManager, excludeAppointmentId?: number, now = this.now()) {
+    const branch = await this.branches.resolve(q.branchId, null, m);
     const services = await this.loadServices(q.serviceIds, m);
     const staff = await m.find(Employee, {
-      where: { position: In([EmployeePosition.STYLIST, EmployeePosition.ASSISTANT]), status: EmployeeStatus.ACTIVE },
+      where: { position: In([EmployeePosition.STYLIST, EmployeePosition.ASSISTANT]), status: EmployeeStatus.ACTIVE, branch: { id: branch.id } },
       relations: { skills: true },
     });
-    const shifts = await m.find(WorkShift, { where: { date: q.date, status: ShiftStatus.SCHEDULED } });
+    const shifts = await m.find(WorkShift, { where: { date: q.date, status: ShiftStatus.SCHEDULED, branch: { id: branch.id } } });
     const { from, to } = vnDayRange(q.date);
     const items = await m.find(AppointmentItem, {
       where: {
         startAt: Between(addMinutes(from, -24 * 60), to),
-        appointment: { status: In(BLOCKING_STATUSES), ...(excludeAppointmentId ? { id: Not(excludeAppointmentId) } : {}) },
+        appointment: { status: In(BLOCKING_STATUSES), branch: { id: branch.id }, ...(excludeAppointmentId ? { id: Not(excludeAppointmentId) } : {}) },
       },
       relations: { appointment: true },
     });
-    const closed = await m.findOneBy(ClosedDay, { date: q.date });
+    const closed = await m.findOneBy(ClosedDay, { date: q.date, branch: { id: branch.id } });
     const kinds = [...new Set(services.map((s) => s.requiredEquipment).filter((k): k is string => !!k))];
-    const units = kinds.length ? await m.findBy(Equipment, { kind: In(kinds), status: EquipmentStatus.IN_USE }) : [];
+    const units = kinds.length ? await m.findBy(Equipment, { kind: In(kinds), status: EquipmentStatus.IN_USE, branch: { id: branch.id } }) : [];
     const equipment = Object.fromEntries(
       kinds.map((k) => [k, {
         name: EQUIPMENT_KINDS[k] ?? k,
@@ -181,19 +221,21 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       assistants: staff.filter((e) => e.position === EmployeePosition.ASSISTANT).map(toEngine),
       preferredStylistId: q.stylistId ?? null,
       closedReason: closed?.reason ?? null,
-      openTime: this.rules.openTime,
-      closeTime: this.rules.closeTime,
+      openTime: branch.openTime || this.rules.openTime,
+      closeTime: branch.closeTime || this.rules.closeTime,
       slotMinutes: this.rules.slotMinutes,
       now,
     });
-    return { engine, services, staff };
+    return { engine, services, staff, branch };
   }
 
   async availability(q: AvailabilityQuery, excludeAppointmentId?: number) {
-    const { engine, services } = await this.buildEngine(q, this.ds.manager, excludeAppointmentId);
+    const { engine, services, branch } = await this.buildEngine(q, this.ds.manager, excludeAppointmentId);
+    this.branches.assertOpen(branch);
     const totalDuration = engine.totalDuration();
     return {
       date: q.date,
+      branch: { id: branch.id, code: branch.code, name: branch.name, openTime: branch.openTime, closeTime: branch.closeTime },
       totalDuration,
       totalPrice: services.reduce((s, x) => s + x.basePrice, 0),
       depositRequired: this.depositByServices(services),
@@ -240,13 +282,15 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         }
       }
 
-      const { engine, services } = await this.buildEngine(input, m);
+      const { engine, services, branch } = await this.buildEngine(input, m);
+      this.branches.assertOpen(branch);
       const result = engine.check(input.time);
       if (!result.available) throw new BusinessRuleError(result.rule ?? 'BOOKING', result.reason ?? 'Khung giờ không khả dụng');
 
       const appt = m.create(Appointment, {
         code: await this.codes.next('LH', m),
         customer,
+        branch,
         startAt: result.plan![0].start,
         endAt: result.plan![result.plan!.length - 1].end,
         source,
@@ -316,11 +360,14 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- Danh sách
 
-  /** Lịch trong ngày; tự đánh dấu "Đến trễ" khi đã qua giờ hẹn mà chưa check-in. */
-  async listByDate(date: string) {
+  /** Lịch trong ngày (lọc theo chi nhánh nếu có); tự đánh dấu "Đến trễ" khi đã qua giờ hẹn mà chưa check-in. */
+  async listByDate(date: string, branchId?: number | null) {
     await this.refreshLate();
     const { from, to } = vnDayRange(date);
-    return this.ds.manager.find(Appointment, { where: { startAt: Between(from, to) }, order: { startAt: 'ASC' } });
+    return this.ds.manager.find(Appointment, {
+      where: { startAt: Between(from, to), ...(branchId ? { branch: { id: branchId } } : {}) },
+      order: { startAt: 'ASC' },
+    });
   }
 
   async refreshLate() {
@@ -393,7 +440,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       }
       await this.lockDay(m, input.date);
       const serviceIds = a.items.map((i) => i.service.id);
-      const { engine } = await this.buildEngine({ date: input.date, serviceIds, stylistId: input.stylistId ?? null }, m, a.id);
+      const { engine } = await this.buildEngine({ date: input.date, serviceIds, stylistId: input.stylistId ?? null, branchId: a.branch?.id ?? null }, m, a.id);
       const r = engine.check(input.time);
       if (!r.available) throw new BusinessRuleError(r.rule ?? 'BOOKING', r.reason ?? 'Khung giờ không khả dụng');
       this.applyPlan(a, r.plan!);
@@ -451,7 +498,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       const time = vnTimeString(a.startAt);
       const serviceIds = a.items.map((i) => i.service.id);
       const oldLead = a.items[0].leadStylist;
-      const engineFor = async (stylistId: number | null, now: Date) => (await this.buildEngine({ date, serviceIds, stylistId }, m, a.id, now)).engine;
+      const branchId = a.branch?.id ?? employee.branch?.id ?? null;
+      const engineFor = async (stylistId: number | null, now: Date) => (await this.buildEngine({ date, serviceIds, stylistId, branchId }, m, a.id, now)).engine;
       // Lịch trễ (giờ hẹn đã qua) vẫn được giữ giờ cũ cho khách sắp tới.
       const sameTimeNow = new Date(Math.min(this.now().getTime(), addMinutes(a.startAt, -1).getTime()));
       let plan: PlannedItem[] | undefined;
@@ -488,11 +536,32 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     return results;
   }
 
+  /**
+   * Giờ trống gần nhất cho một lịch đã đặt (SL-12: thiết bị hỏng phải dời lịch), tìm trong 7 ngày tới.
+   * Ưu tiên giữ stylist cũ; không được thì để salon tự phân công.
+   */
+  async suggestSlot(id: number, m: EntityManager = this.ds.manager) {
+    const a = await this.reload(id, m);
+    const serviceIds = a.items.map((i) => i.service.id);
+    const branchId = a.branch?.id ?? null;
+    const startDate = vnDateString(a.startAt);
+    const fromTime = vnTimeString(a.startAt);
+    for (const stylistId of [a.items[0]?.leadStylist?.id ?? null, null]) {
+      for (let d = 0; d < 7; d++) {
+        const date = vnDateString(addMinutes(vnDateTime(startDate, '12:00'), d * 24 * 60));
+        const { engine } = await this.buildEngine({ date, serviceIds, stylistId, branchId }, m, a.id);
+        const slot = engine.slots().find((s) => s.available && (d > 0 || minutesOf(s.time) >= minutesOf(fromTime)));
+        if (slot) return { date, time: slot.time, stylistId };
+      }
+    }
+    return null;
+  }
+
   /** Các stylist có thể nhận lịch này đúng giờ hẹn (lễ tân hỏi khách lúc check-in). */
   async stylistOptions(id: number) {
     const a = await this.reload(id);
     const { engine } = await this.buildEngine(
-      { date: vnDateString(a.startAt), serviceIds: a.items.map((i) => i.service.id), stylistId: null },
+      { date: vnDateString(a.startAt), serviceIds: a.items.map((i) => i.service.id), stylistId: null, branchId: a.branch?.id ?? null },
       this.ds.manager, a.id, addMinutes(a.startAt, -1),
     );
     const current = a.items[0].leadStylist.id;
@@ -547,7 +616,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       if (stylistId && a.items.some((i) => i.leadStylist.id !== stylistId)) {
         const date = vnDateString(a.startAt);
         await this.lockDay(m, date);
-        const { engine } = await this.buildEngine({ date, serviceIds: a.items.map((i) => i.service.id), stylistId }, m, a.id, addMinutes(a.startAt, -1));
+        const { engine } = await this.buildEngine({ date, serviceIds: a.items.map((i) => i.service.id), stylistId, branchId: a.branch?.id ?? null }, m, a.id, addMinutes(a.startAt, -1));
         const r = engine.check(vnTimeString(a.startAt));
         if (!r.available) throw new BusinessRuleError(r.rule ?? 'BOOKING', r.reason ?? 'Stylist này không nhận được giờ hẹn');
         this.applyPlan(a, r.plan!);
@@ -592,9 +661,10 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const session = m.create(ServiceSession, {
       code: await this.codes.next('PV', m),
       appointment: a,
+      branch: a.branch,
       customer,
       walkInName,
-      chair: (await freeChairs(m))[0] ?? null,
+      chair: (await freeChairs(m, a.branch?.id ?? null))[0] ?? null,
       status: SessionStatus.OPEN,
       items: a.items.map((i) =>
         m.create(ServiceSessionItem, {
@@ -622,7 +692,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       const mins = minutesOf(vnTimeString(now));
       const rounded = Math.ceil(mins / 5) * 5;
       const time = `${String(Math.floor(rounded / 60)).padStart(2, '0')}:${String(rounded % 60).padStart(2, '0')}`;
-      const { engine, services } = await this.buildEngine({ date, serviceIds: input.serviceIds, stylistId: input.stylistId ?? null }, m, undefined, addMinutes(now, -1));
+      const { engine, services, branch } = await this.buildEngine({ date, serviceIds: input.serviceIds, stylistId: input.stylistId ?? null, branchId: input.branchId ?? null }, m, undefined, addMinutes(now, -1));
+      this.branches.assertOpen(branch);
       const r = engine.check(time);
       if (!r.available) {
         const next = engine.slots().filter((s) => s.available).slice(0, 4).map((s) => s.time);
@@ -634,6 +705,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         m.create(Appointment, {
           code: await this.codes.next('LH', m),
           customer: anon,
+          branch,
           startAt: r.plan![0].start,
           endAt: r.plan![r.plan!.length - 1].end,
           source: AppointmentSource.WALK_IN,
@@ -672,8 +744,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Dịch vụ phát sinh giữa phiên: nối thêm một AppointmentItem vào cuối lịch (không sớm hơn lúc này),
-   * kiểm tra thợ còn trong ca và không chồng lịch khác (BR-01, BR-02), rồi kéo dài `endAt`.
-   * ponytail: chưa kiểm tra thiết bị (BR-14) cho dịch vụ phát sinh.
+   * kiểm tra thợ còn trong ca, không chồng lịch khác (BR-01, BR-02) và còn thiết bị dùng được (BR-14),
+   * rồi kéo dài `endAt`.
    */
   async extendForService(m: EntityManager, appointmentId: number, service: SalonService, leadId: number, assistantId: number | null, now = this.now()) {
     const a = await this.reload(appointmentId, m);
@@ -682,8 +754,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const start = a.endAt > now ? a.endAt : now;
     const end = addMinutes(start, service.durationMinutes);
     const assistantEnd = assistantId ? addMinutes(start, service.assistantMinutes || service.durationMinutes) : null;
-    const { engine } = await this.buildEngine({ date, serviceIds: [service.id], stylistId: leadId }, m, a.id, addMinutes(start, -1));
+    const { engine } = await this.buildEngine({ date, serviceIds: [service.id], stylistId: leadId, branchId: a.branch?.id ?? null }, m, a.id, addMinutes(start, -1));
     const window = `${vnTimeString(start)}–${vnTimeString(end)}`;
+    // BR-14: thiếu máy thì báo tên thiết bị, không giữ giờ thợ (SL-12).
+    const shortage = engine.equipmentShortage(start);
+    if (shortage) throw new BusinessRuleError('BR-14', `${shortage} trong ${window}`);
     if (vnDateString(end) !== date || !engine.staffFree(leadId, start, end)) {
       throw new BusinessRuleError('BR-01', `Thợ chính không rảnh hoặc ngoài ca trong ${window} (đang bận lịch khác hoặc hết ca) — chọn thợ khác hoặc dời lịch sau`);
     }
@@ -728,7 +803,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       const afterMin = minutesOf(vnTimeString(newEnd));
       const list = [];
       for (const ap of impacted.values()) {
-        const { engine } = await this.buildEngine({ date, serviceIds: ap.items.map((i) => i.service.id), stylistId: null }, m, ap.id);
+        const { engine } = await this.buildEngine({ date, serviceIds: ap.items.map((i) => i.service.id), stylistId: null, branchId: ap.branch?.id ?? null }, m, ap.id);
         const slot = engine.slots().find((s) => s.available && minutesOf(s.time) >= afterMin);
         list.push({ id: ap.id, code: ap.code, customer: ap.customer.fullName, phone: ap.customer.phone, startAt: ap.startAt, suggestedTime: slot?.time ?? null });
       }

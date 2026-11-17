@@ -5,16 +5,18 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsNotEm
 import { Between, DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
 import { Employee, LeaveRequest, WorkShift } from './employee.entities';
 import { AppointmentItem } from '../appointments/appointment.entities';
+import { ServiceAssignment } from '../sessions/session.entities';
 import { SalonService } from '../catalog/service.entity';
 import { UserAccount } from '../auth/user-account.entity';
 import { AuthService } from '../auth/auth.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus, Role, ShiftStatus, STAFF_ROLES } from '../common/enums';
+import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus, Role, SessionStatus, ShiftStatus, STAFF_ROLES } from '../common/enums';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
 import { minutesOf, vnDateString, vnTimeString } from '../common/time';
 import { AppointmentsModule } from '../appointments/appointments.module';
+import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 
@@ -29,6 +31,8 @@ export class EmployeeDto {
   @IsOptional() @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
   @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) skillIds?: number[];
+  /** Chi nhánh làm việc; bỏ trống = chi nhánh của người tạo, hoặc chi nhánh mặc định. */
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   /** Chính sách hoa hồng riêng (0..1 trên giá dịch vụ); bỏ trống = theo từng dịch vụ. */
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number | null;
   /** Lương cơ bản theo tháng (VND). */
@@ -46,6 +50,7 @@ export class UpdateEmployeeDto {
   @IsOptional() @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
   @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) skillIds?: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number | null;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) baseSalary?: number;
   @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
@@ -112,6 +117,7 @@ export class EmployeesService {
     private readonly audit: AuditService,
     private readonly rules: BusinessRulesConfig,
     private readonly appointments: AppointmentsService,
+    private readonly branches: BranchesService,
   ) {}
 
   async list() {
@@ -129,7 +135,8 @@ export class EmployeesService {
   async create(dto: EmployeeDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const prefix = dto.position === EmployeePosition.ASSISTANT ? 'TP' : dto.position === EmployeePosition.STYLIST ? 'ST' : 'NV';
-      const e = m.create(Employee, { ...dto, code: await this.codes.next(prefix, m, 3) });
+      const { branchId, ...rest } = dto;
+      const e = m.create(Employee, { ...rest, branch: await this.branches.resolve(branchId, user.employeeId, m), code: await this.codes.next(prefix, m, 3) });
       e.skills = dto.skillIds?.length ? await m.findBy(SalonService, { id: In(dto.skillIds) }) : [];
       const saved = await m.save(e);
       if (dto.password) {
@@ -151,9 +158,11 @@ export class EmployeesService {
         { assistant: { id: e.id }, startAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
       ],
     });
+    const open = e.branch?.openTime || this.rules.openTime;
+    const close = e.branch?.closeTime || this.rules.closeTime;
     const results = [];
     for (const date of [...new Set(items.map((i) => vnDateString(i.startAt)))].sort()) {
-      results.push(...(await this.appointments.rearrangeForLeave(m, e, date, this.rules.openTime, this.rules.closeTime, 'không còn nhận lịch')));
+      results.push(...(await this.appointments.rearrangeForLeave(m, e, date, open, close, 'không còn nhận lịch')));
     }
     return results;
   }
@@ -162,9 +171,29 @@ export class EmployeesService {
     return this.ds.transaction(async (m) => {
       const e = await m.findOne(Employee, { where: { id }, relations: { skills: true } });
       if (!e) throw new NotFoundException('Không tìm thấy nhân viên');
-      const before = { position: e.position, status: e.status, commissionRate: e.commissionRate, baseSalary: e.baseSalary };
-      const { skillIds, password, ...rest } = dto;
+      const before = { position: e.position, status: e.status, branchId: e.branch?.id ?? null, commissionRate: e.commissionRate, baseSalary: e.baseSalary };
+      const { skillIds, password, branchId, ...rest } = dto;
       Object.assign(e, rest);
+      if (branchId && branchId !== before.branchId) {
+        // Lịch đã đặt (kể cả đang phục vụ) vẫn thuộc chi nhánh cũ; engine chi nhánh mới không thấy nên có thể xếp trùng giờ.
+        const now = this.appointments.now();
+        const [booked, serving] = await Promise.all([
+          m.count(AppointmentItem, {
+            where: [
+              { leadStylist: { id }, endAt: MoreThan(now), appointment: { status: In(BLOCKING_STATUSES) } },
+              { assistant: { id }, endAt: MoreThan(now), appointment: { status: In(BLOCKING_STATUSES) } },
+            ],
+          }),
+          // Đổi phân công trong phiên không cập nhật AppointmentItem, nên phải kiểm tra cả phân công thực tế.
+          m.count(ServiceAssignment, { where: { employee: { id }, item: { session: { status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE]) } } } }),
+        ]);
+        if (booked || serving) {
+          throw new BusinessRuleError('BRANCH', 'Nhân viên còn lịch hoặc phiên phục vụ ở chi nhánh cũ — dời, hoàn tất hoặc hủy trước khi chuyển chi nhánh');
+        }
+        e.branch = await this.branches.get(branchId, m);
+      }
+      // Ca làm việc đi theo chi nhánh của nhân viên: khung giờ trống đọc ca theo chi nhánh (SL-07).
+      if (branchId && branchId !== before.branchId) await m.query('UPDATE work_shifts SET "branchId" = $1 WHERE "employeeId" = $2', [branchId, id]);
       if (skillIds) e.skills = skillIds.length ? await m.findBy(SalonService, { id: In(skillIds) }) : [];
       const saved = await m.save(e);
       const acc = await m.findOne(UserAccount, { where: { employee: { id } } });
@@ -221,7 +250,7 @@ export class EmployeesService {
     const employee = await this.get(dto.employeeId);
     const exists = await this.shifts.findOne({ where: { employee: { id: employee.id }, date: dto.date } });
     if (exists) throw new ConflictException('Nhân viên đã có ca trong ngày này — hãy sửa ca hiện có');
-    const saved = await this.shifts.save(this.shifts.create({ ...dto, employee }));
+    const saved = await this.shifts.save(this.shifts.create({ ...dto, employee, branch: employee.branch }));
     await this.audit.log(user, 'SHIFT_CREATE', 'WorkShift', saved.id, `Tạo ca ${employee.fullName} ${dto.date} ${dto.startTime}–${dto.endTime}`);
     return saved;
   }
@@ -241,7 +270,7 @@ export class EmployeesService {
         const date = d.toISOString().slice(0, 10);
         for (const e of emps) {
           if (await m.existsBy(WorkShift, { employee: { id: e.id }, date })) continue;
-          await m.save(m.create(WorkShift, { employee: e, date, startTime: dto.startTime, endTime: dto.endTime }));
+          await m.save(m.create(WorkShift, { employee: e, branch: e.branch, date, startTime: dto.startTime, endTime: dto.endTime }));
           created++;
         }
       }
@@ -258,13 +287,15 @@ export class EmployeesService {
     if (date < vnDateString(this.appointments.now()) || (e.position !== EmployeePosition.STYLIST && e.position !== EmployeePosition.ASSISTANT)) return [];
     const shift = await m.findOne(WorkShift, { where: { employee: { id: e.id }, date } });
     const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    const open = e.branch?.openTime || this.rules.openTime;
+    const close = e.branch?.closeTime || this.rules.closeTime;
     const off: [number, number][] = [];
-    let cur = minutesOf(this.rules.openTime);
+    let cur = minutesOf(open);
     for (const r of (shift?.workRanges() ?? []).sort((x, y) => x.start - y.start)) {
       if (r.start > cur) off.push([cur, r.start]);
       cur = Math.max(cur, r.end);
     }
-    if (cur < minutesOf(this.rules.closeTime)) off.push([cur, minutesOf(this.rules.closeTime)]);
+    if (cur < minutesOf(close)) off.push([cur, minutesOf(close)]);
     const results = [];
     for (const [from, to] of off) results.push(...(await this.appointments.rearrangeForLeave(m, e, date, hhmm(from), hhmm(to), 'đổi ca làm việc')));
     return results;

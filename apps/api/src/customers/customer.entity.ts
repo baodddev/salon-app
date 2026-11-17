@@ -1,5 +1,5 @@
 import { Column, Entity, Index } from 'typeorm';
-import { BaseEntity } from '../common/base.entity';
+import { BaseEntity, moneyColumn } from '../common/base.entity';
 
 /** Khách hàng (mục 2.1). Chỉ lưu thông tin phục vụ nghiệp vụ. */
 @Entity('customers')
@@ -14,6 +14,10 @@ export class Customer extends BaseEntity {
   @Column({ length: 20 })
   phone: string;
 
+  /** Email nhận nhắc lịch và thông báo (SL-12, FR-25); không bắt buộc. */
+  @Column({ type: 'varchar', length: 120, nullable: true })
+  email: string | null;
+
   @Column({ type: 'date', nullable: true })
   birthDate: string | null;
 
@@ -26,6 +30,14 @@ export class Customer extends BaseEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   memberSince: Date | null;
+
+  /** Điểm tích lũy (SL-16) — dùng chung mọi chi nhánh. */
+  @Column({ default: 0 })
+  loyaltyPoints: number;
+
+  /** Tổng chi tiêu đã thanh toán (VND), cơ sở tính hạng Bạc / Vàng / Kim cương. */
+  @Column(moneyColumn)
+  totalSpend: number;
 
   /** Số lần bùng lịch (BR-20). */
   @Column({ default: 0 })

@@ -3,11 +3,20 @@ import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { InventoryTxType, ProductKind } from '../common/enums';
 import { Employee } from '../employees/employee.entities';
 import { SalonService } from '../catalog/service.entity';
+import { Branch } from '../branches/branch.entity';
 
-/** Sản phẩm bán lẻ hoặc nguyên vật liệu dùng trong dịch vụ (mục 3.7). */
+/**
+ * Sản phẩm bán lẻ hoặc nguyên vật liệu dùng trong dịch vụ (mục 3.7).
+ * Tồn kho lưu theo cặp (sản phẩm, chi nhánh): mỗi chi nhánh một dòng cùng mã SKU (SL-07).
+ */
 @Entity('products')
+@Unique(['branch', 'sku'])
 export class Product extends BaseEntity {
-  @Column({ unique: true, length: 30 })
+  /** Chi nhánh giữ tồn kho của dòng này. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
+
+  @Column({ length: 30 })
   sku: string;
 
   @Column({ length: 160 })

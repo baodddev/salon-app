@@ -2,6 +2,7 @@ import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { BusinessRuleError } from '../common/business.error';
 import { AssignmentRole, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, PromotionType } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { ServiceSession } from '../sessions/session.entities';
@@ -17,6 +18,10 @@ export class Invoice extends BaseEntity {
 
   @ManyToOne(() => Customer, { nullable: true, eager: true })
   customer: Customer | null;
+
+  /** Chi nhánh lập hóa đơn (theo phiên phục vụ) — báo cáo doanh thu tách theo chi nhánh. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @Column({ type: 'enum', enum: InvoiceStatus, default: InvoiceStatus.DRAFT })
   status: InvoiceStatus;
@@ -39,6 +44,14 @@ export class Invoice extends BaseEntity {
 
   @Column({ type: 'timestamptz', nullable: true })
   paidAt: Date | null;
+
+  /** Điểm tích lũy khách đã đổi trên hóa đơn này (SL-16); hủy hóa đơn thì hoàn lại điểm. */
+  @Column({ default: 0 })
+  pointsRedeemed: number;
+
+  /** Dòng điều chỉnh sinh ra từ lần đổi điểm — xóa dòng này thì hoàn lại điểm tương ứng. */
+  @Column({ type: 'int', nullable: true })
+  pointsAdjustmentItemId: number | null;
 
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;

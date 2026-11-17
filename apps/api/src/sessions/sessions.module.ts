@@ -10,6 +10,7 @@ import { SalonService } from '../catalog/service.entity';
 import { Employee } from '../employees/employee.entities';
 import { Appointment } from '../appointments/appointment.entities';
 import { AppointmentsModule } from '../appointments/appointments.module';
+import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Customer } from '../customers/customer.entity';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
@@ -67,6 +68,7 @@ export class SessionsService {
     private readonly audit: AuditService,
     private readonly appts: AppointmentsService,
     private readonly codes: CodeService,
+    private readonly branches: BranchesService,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -82,15 +84,17 @@ export class SessionsService {
     return s;
   }
 
-  chairs() {
-    return freeChairs(this.ds.manager);
+  /** Ghế trống của chi nhánh mà nhân viên đang làm việc. */
+  async chairs(user: AuthUser) {
+    const branch = await this.branches.resolve(null, user.employeeId);
+    return freeChairs(this.ds.manager, branch.id);
   }
 
   /** Đổi / gỡ ghế của phiên đang phục vụ. */
   async setChair(id: number, chair: string | null, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const s = await this.get(id, m);
-      if (chair && chair !== s.chair && !(await freeChairs(m)).includes(chair)) {
+      if (chair && chair !== s.chair && !(await freeChairs(m, s.branch?.id ?? null)).includes(chair)) {
         throw new BusinessRuleError('BR-14', `Ghế ${chair} không trống hoặc đang hỏng/bảo trì`);
       }
       const before = s.chair;
@@ -111,6 +115,13 @@ export class SessionsService {
   async listForEmployee(employeeId: number) {
     const all = await this.listActive();
     return all.filter((s) => s.activeItems().some((i) => i.assignments.some((a) => a.employee.id === employeeId)));
+  }
+
+  /** Thợ phải thuộc đúng chi nhánh của phiên: nhân sự, ca và thiết bị đều tính theo chi nhánh (SL-02, SL-07). */
+  private assertSameBranch(s: ServiceSession, e: Employee) {
+    if (s.branch?.id && e.branch?.id !== s.branch.id) {
+      throw new BusinessRuleError('BRANCH', `${e.fullName} thuộc chi nhánh khác — không phân công cho phiên ${s.code}`);
+    }
   }
 
   private assertParticipant(s: ServiceSession, user: AuthUser) {
@@ -163,6 +174,7 @@ export class SessionsService {
         throw new BusinessRuleError('BR-04', 'Thợ chính phải là stylist đang làm việc');
       }
       if (!lead.canPerform(service.id)) throw new BusinessRuleError('BR-04', `${lead.fullName} không có chuyên môn "${service.name}"`);
+      this.assertSameBranch(s, lead);
       const isDesk = user.role === Role.OWNER || user.role === Role.RECEPTIONIST;
       if (isDesk && s.status === SessionStatus.IN_SERVICE && !dto.confirmationNote) {
         throw new BusinessRuleError('BR-12', 'Cần ghi nhận khách đã đồng ý dịch vụ và giá phát sinh');
@@ -172,6 +184,7 @@ export class SessionsService {
       if (assistants.length !== assistantIds.length || assistants.some((a) => a.position !== EmployeePosition.ASSISTANT || !a.isWorking())) {
         throw new BusinessRuleError('BR-17', 'Thợ phụ không hợp lệ hoặc không còn làm việc');
       }
+      assistants.forEach((a) => this.assertSameBranch(s, a));
       const item = m.create(ServiceSessionItem, {
         session: s,
         service,
@@ -242,6 +255,7 @@ export class SessionsService {
         if (a.role === AssignmentRole.LEAD_STYLIST && (e.position !== EmployeePosition.STYLIST || !e.canPerform(item.service.id))) {
           throw new BusinessRuleError('BR-04', `${e.fullName} không thể làm thợ chính cho "${item.service.name}"`);
         }
+        this.assertSameBranch(session, e);
       }
       // Kiểm tra trước công thức chia (BR-19) theo cấu hình đã chốt của dòng, để báo lỗi sớm
       CommissionCalculator.compute(
@@ -361,8 +375,8 @@ export class SessionsController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('chairs/free')
-  chairs() {
-    return this.svc.chairs();
+  chairs(@CurrentUser() u: AuthUser) {
+    return this.svc.chairs(u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Patch(':id/chair')

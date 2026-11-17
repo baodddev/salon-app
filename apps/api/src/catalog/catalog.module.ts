@@ -5,6 +5,7 @@ import { Type } from 'class-transformer';
 import { ArrayUnique, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
 import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { ClosedDay } from '../appointments/appointment.entities';
+import { BranchesService } from '../branches/branches.module';
 import { Product, ServiceMaterial } from '../inventory/inventory.entities';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 import { vnDateString, vnDayRange } from '../common/time';
@@ -66,6 +67,8 @@ export class SetMaterialsDto {
 
 export class ClosedDayDto {
   @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  /** Chi nhánh nghỉ; bỏ trống = chi nhánh mặc định. */
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) reason: string;
 }
 
@@ -80,6 +83,7 @@ export class CatalogService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly audit: AuditService,
     private readonly rules: BusinessRulesConfig,
+    private readonly branches: BranchesService,
   ) {}
 
   private static isStaff(u: AuthUser | null): u is AuthUser {
@@ -131,20 +135,27 @@ export class CatalogService {
 
   // ---------------------------------------------------------------- Ngày nghỉ lễ / đóng cửa (FR-05)
 
-  listClosedDays(fromToday: boolean) {
-    return this.ds.manager.find(ClosedDay, { where: fromToday ? { date: MoreThanOrEqual(vnDateString(new Date())) } : {}, order: { date: 'ASC' } });
+  listClosedDays(fromToday: boolean, branchId?: number | null) {
+    return this.ds.manager.find(ClosedDay, {
+      where: { ...(fromToday ? { date: MoreThanOrEqual(vnDateString(new Date())) } : {}), ...(branchId ? { branch: { id: branchId } } : {}) },
+      order: { date: 'ASC' },
+    });
   }
 
-  /** Đặt ngày đóng cửa; không tự hủy lịch đã đặt mà trả số lịch bị ảnh hưởng để lễ tân liên hệ khách. */
+  /** Đặt ngày đóng cửa của một chi nhánh; không tự hủy lịch đã đặt mà trả số lịch bị ảnh hưởng để lễ tân liên hệ khách. */
   async addClosedDay(dto: ClosedDayDto, user: AuthUser) {
-    if (await this.ds.manager.existsBy(ClosedDay, { date: dto.date })) throw new ConflictException('Ngày này đã được đặt là ngày nghỉ');
-    const day = await this.ds.manager.save(ClosedDay, this.ds.manager.create(ClosedDay, dto));
+    const { branchId, ...rest } = dto;
+    const branch = await this.branches.resolve(branchId, user.employeeId);
+    if (await this.ds.manager.existsBy(ClosedDay, { date: dto.date, branch: { id: branch.id } })) {
+      throw new ConflictException('Ngày này đã được đặt là ngày nghỉ của chi nhánh');
+    }
+    const day = await this.ds.manager.save(ClosedDay, this.ds.manager.create(ClosedDay, { ...rest, branch }));
     const { from, to } = vnDayRange(dto.date);
     const affected = await this.ds.query(
-      `SELECT a.id, a.code, a."startAt" FROM appointments a WHERE a."startAt" >= $1 AND a."startAt" < $2 AND a.status = ANY($3) ORDER BY a."startAt"`,
-      [from, to, BLOCKING_STATUSES.filter((x) => x !== AppointmentStatus.CHECKED_IN && x !== AppointmentStatus.IN_SERVICE)],
+      `SELECT a.id, a.code, a."startAt" FROM appointments a WHERE a."startAt" >= $1 AND a."startAt" < $2 AND a."branchId" = $3 AND a.status = ANY($4) ORDER BY a."startAt"`,
+      [from, to, branch.id, BLOCKING_STATUSES.filter((x) => x !== AppointmentStatus.CHECKED_IN && x !== AppointmentStatus.IN_SERVICE)],
     );
-    await this.audit.log(user, 'CLOSED_DAY_ADD', 'ClosedDay', day.id, `Đặt ngày nghỉ ${dto.date}: ${dto.reason} (${affected.length} lịch đã đặt bị ảnh hưởng)`);
+    await this.audit.log(user, 'CLOSED_DAY_ADD', 'ClosedDay', day.id, `Đặt ngày nghỉ ${dto.date} tại ${branch.name}: ${dto.reason} (${affected.length} lịch đã đặt bị ảnh hưởng)`);
     return { ...day, affectedAppointments: affected };
   }
 
@@ -230,8 +241,8 @@ export class CatalogController {
   }
 
   @Public() @Get('closed-days')
-  closedDays() {
-    return this.catalog.listClosedDays(true);
+  closedDays(@Query('branchId') branchId?: string) {
+    return this.catalog.listClosedDays(true, branchId ? Number(branchId) : null);
   }
 
   @Roles(Role.OWNER) @Post('closed-days')
