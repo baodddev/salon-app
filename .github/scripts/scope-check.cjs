@@ -1,14 +1,8 @@
-// Kiểm tra PR vào dev: đúng người làm issue của mình, chỉ sửa file trong phạm vi được giao (.github/team.json).
+// Kiểm tra PR vào dev: đúng người làm issue của mình; file dùng chung chỉ thêm dòng; .github/ cần nhóm trưởng duyệt.
+// Sửa file trong phạm vi người khác không cần họ approve (bỏ phối hợp để khỏi chờ duyệt chéo).
 // Trả về danh sách vi phạm; mảng rỗng = hợp lệ.
 const match = (p, f) => (p.endsWith('/') ? f.startsWith(p) : f === p);
 const same = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-
-function ownerOf(members, file) {
-  let best = null;
-  let len = -1;
-  for (const m of members) for (const p of m.paths) if (match(p, file) && p.length > len) { best = m; len = p.length; }
-  return best;
-}
 
 /** pr: {author, branch}, issue: {number,state,labels[],assignees[]} | null, files: [{filename,previous_filename,status,deletions}], approvers: login[] */
 function check(team, pr, issue, files, approvers) {
@@ -38,9 +32,8 @@ function check(team, pr, issue, files, approvers) {
           errors.push(`${name}: file dùng chung chỉ được thêm dòng (đang xóa/sửa ${f.deletions} dòng). Cần nhóm trưởng approve.`);
         continue;
       }
-      const o = ownerOf(members, name) || lead;
-      if (o === me || ok(o)) continue;
-      errors.push(`${name}: thuộc phạm vi ${o.tv}${o.github ? ` (@${o.github})` : ''}. Cần ${o.tv} approve PR.`);
+      // ci.yml chạy theo code trong PR nên cấu hình CI phải qua nhóm trưởng
+      if (name.startsWith('.github/') && !ok(lead)) errors.push(`${name}: cấu hình CI chỉ nhóm trưởng sửa. Cần nhóm trưởng approve PR.`);
     }
   }
   return errors;

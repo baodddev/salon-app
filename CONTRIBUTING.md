@@ -102,7 +102,6 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 - Ghi `Closes #<số-issue>` trong mô tả PR để issue tự đóng khi merge.
 - PR vào `dev`: khi **CI xanh** (quét bí mật, unit test, build API và 2 web), GitHub Actions **tự duyệt và tự Squash and merge**, rồi xóa nhánh. CI đỏ thì sửa và push tiếp, PR tự chạy lại.
 - Chưa muốn merge (đang làm dở): tạo PR ở dạng **Draft**. Bấm *Ready for review* khi xong thì CI mới tự merge.
-- Tự merge không thay cho việc review: PR chạm vào phạm vi người khác vẫn phải tag người đó xem trước khi bỏ Draft.
 - PR từ `dev` vào `main`: chỉ nhóm trưởng tạo và merge, thường vào cuối mỗi sprint.
 - Tuyệt đối **không commit file bí mật (`.env`), file `node_modules/`, file dump dữ liệu cá nhân hay file binary nặng**.
 
@@ -113,8 +112,8 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có **mã công việc** (`SL-22`, ở đầu tiêu đề), người phụ trách (Assignee), ngày bắt đầu (`Start`), hạn (`Due`) và sprint. Lọc việc của mình bằng `assignee:@me`.
 
 1. **Chỉ làm issue của mình.** Muốn nhận thêm việc hoặc đổi việc thì trao đổi trong nhóm và để nhóm trưởng gán lại.
-2. **Không sửa phần việc của người khác.** Mỗi issue có mục *Phạm vi được sửa*. Chỉ sửa trong phạm vi đó.
-3. **Cần thay đổi ngoài phạm vi** (ví dụ thêm một trường vào module người khác): comment vào issue của người phụ trách hoặc nhắn nhóm trước. Người đó tự sửa, hoặc đồng ý cho bạn sửa và **phải được tag review PR**.
+2. **Tự làm trọn việc của mình, không cần phối hợp.** Mục *Phạm vi được sửa* trong issue liệt kê các file việc đó cần đụng tới, kể cả file thuộc module người khác. Cứ sửa, không cần chờ ai approve. Sửa vào module người khác thì ghi rõ trong mô tả PR để họ biết khi pull về.
+3. **Thứ tự làm việc** chỉ dựa vào mục *Công việc tiên quyết* (xem ý 5).
 4. **File dùng chung** (`apps/api/src/app.module.ts`, `apps/api/src/entities.ts`, `apps/api/src/migrations/`, `apps/web-staff/src/App.tsx`, `apps/web-staff/src/lib/nav.ts`, `apps/web-staff/src/lib/types.ts`, `packages/shared/`): chỉ **thêm** dòng mới, không sửa hay xóa phần người khác đã viết. Pull `main` ngay trước khi sửa.
 5. **Công việc tiên quyết:** mục *Công việc tiên quyết (cần hoàn thành trước)* trong issue liệt kê mã các việc phải merge vào `dev` trước (GitHub cũng hiện ở mục *Blocked by*). Chưa xong thì làm phần không phụ thuộc trước. Mục *Công việc đang chờ việc này* cho biết ai đang đợi mình, nên ưu tiên làm đúng hạn.
 6. **Cập nhật trạng thái** trên project: kéo sang *In Progress* khi bắt đầu. Issue tự sang *Done* khi PR được merge. Trễ hạn thì báo nhóm trưởng sớm.
@@ -127,10 +126,10 @@ Mỗi PR vào `dev` phải qua bước **Kiểm tra phạm vi** (`.github/workfl
 - Tài khoản GitHub của bạn chưa có trong `.github/team.json`.
 - Tên nhánh không có số issue (`feat/22-chi-nhanh`).
 - Issue đó không mang nhãn của bạn, hoặc đã được giao cho người khác.
-- PR sửa file thuộc phạm vi người khác (theo `.github/team.json`). Muốn qua thì người phụ trách phạm vi đó phải **approve** PR. Bước kiểm tra tự chạy lại khi họ approve, rồi PR tự merge.
+- PR sửa `.github/` (cấu hình CI). Cần nhóm trưởng approve; bước kiểm tra tự chạy lại khi nhóm trưởng approve, rồi PR tự merge.
 - PR xóa hoặc sửa dòng có sẵn trong file dùng chung. Chỉ được thêm dòng; muốn sửa thì nhóm trưởng approve.
 
-`package.json`, `package-lock.json`, `.env.example` của các app thì ai cũng sửa được. `.github/` và `CONTRIBUTING.md` chỉ nhóm trưởng duyệt (`CODEOWNERS`). Xem lý do bị chặn: mở PR → mục Checks → *Kiểm tra phạm vi* → Details.
+Sửa file trong phạm vi người khác **không** bị chặn. Bảng dưới chỉ để biết ai phụ trách phần nào khi cần hỏi. Xem lý do bị chặn: mở PR → mục Checks → *Kiểm tra phạm vi* → Details.
 
 | Người | Phạm vi chính |
 |---|---|
