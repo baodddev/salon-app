@@ -36,6 +36,11 @@ export class ResolvePaymentDto {
   @IsBoolean() success: boolean;
 }
 
+export class RedeemPointsDto {
+  /** Số điểm tích lũy muốn đổi thành giảm giá (1 điểm = 1.000 ₫). */
+  @IsInt() @Min(1) points: number;
+}
+
 export class PromotionDto {
   @IsString() name: string;
   @IsEnum(PromotionType) type: PromotionType;
@@ -102,6 +107,12 @@ export class BillingController {
   @Roles(...DESK) @Post('invoices/:id/cancel')
   cancel(@Param('id', ParseIntPipe) id: number, @Body() dto: ReasonDto, @CurrentUser() u: AuthUser) {
     return this.svc.cancel(id, dto.reason, u, dto.refund === true);
+  }
+
+  /** Đổi điểm tích lũy thành giảm giá trên hóa đơn chưa chốt (SL-16). */
+  @Roles(...DESK) @Post('invoices/:id/redeem-points')
+  redeem(@Param('id', ParseIntPipe) id: number, @Body() dto: RedeemPointsDto, @CurrentUser() u: AuthUser) {
+    return this.svc.redeemPoints(id, dto.points, u);
   }
 
   @Roles(...DESK) @Post('invoices/:id/payments')

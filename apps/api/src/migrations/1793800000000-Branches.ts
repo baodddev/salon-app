@@ -23,6 +23,8 @@ export class Branches1793800000000 implements MigrationInterface {
         await queryRunner.query(`CREATE TYPE "public"."branches_status_enum" AS ENUM('ACTIVE', 'INACTIVE')`);
         await queryRunner.query(`CREATE TABLE "branches" ("id" SERIAL NOT NULL, "createdAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "updatedAt" TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(), "code" character varying(20) NOT NULL, "name" character varying(120) NOT NULL, "address" character varying(200) NOT NULL, "phone" character varying(20), "openTime" character varying(5) NOT NULL DEFAULT '08:00', "closeTime" character varying(5) NOT NULL DEFAULT '20:00', "status" "public"."branches_status_enum" NOT NULL DEFAULT 'ACTIVE', CONSTRAINT "UQ_branches_code" UNIQUE ("code"), CONSTRAINT "PK_branches" PRIMARY KEY ("id"))`);
         await queryRunner.query(`INSERT INTO "branches" ("code", "name", "address", "openTime", "closeTime") VALUES ('CN-01', 'Chi nhánh chính', 'Cập nhật địa chỉ tại màn hình chi nhánh', '08:00', '20:00')`);
+        // Bộ đếm mã chi nhánh phải khớp dòng vừa tạo, nếu không lần tạo chi nhánh sau sẽ sinh lại CN-01.
+        await queryRunner.query(`INSERT INTO "code_sequences" ("prefix", "value") VALUES ('CN', 1) ON CONFLICT ("prefix") DO UPDATE SET "value" = GREATEST("code_sequences"."value", 1)`);
         // Ngày nghỉ chuyển sang unique theo (chi nhánh, ngày).
         await queryRunner.query(`DROP INDEX "public"."IDX_5769a3ac6863ecd3f8942ca489"`);
         for (const [table, fk] of this.tables) {

@@ -8,6 +8,7 @@ import { PromotionEngine } from './promotion.engine';
 import { InvoiceRules } from './invoice.rules';
 import { ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
 import { LoyaltyService } from '../loyalty/loyalty.module';
+import { LoyaltyEngine } from '../loyalty/loyalty.engine';
 import { Appointment } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { InventoryTransaction, Product } from '../inventory/inventory.entities';
@@ -149,6 +150,12 @@ export class BillingService {
       const item = inv.items.find((i) => i.id === itemId);
       if (!item) throw new NotFoundException('Không có dòng này');
       if (item.type === InvoiceItemType.SERVICE) throw new BusinessRuleError('FR-09', 'Bỏ dịch vụ ở phiên phục vụ, không xóa trực tiếp trên hóa đơn');
+      // Xóa dòng đổi điểm thì phải trả lại điểm cho khách, nếu không khách mất điểm mà không được giảm giá (SL-16).
+      if (item.type === InvoiceItemType.ADJUSTMENT && inv.pointsAdjustmentItemId === item.id) {
+        await this.loyalty.refundRedeemed(m, inv);
+        inv.pointsRedeemed = 0;
+        inv.pointsAdjustmentItemId = null;
+      }
       await m.delete(InvoiceItem, { id: itemId });
       inv.items = inv.items.filter((i) => i.id !== itemId);
       inv.recalculate();
@@ -245,6 +252,42 @@ export class BillingService {
       await this.audit.log(user, 'INVOICE_ADJUST', 'Invoice', invoiceId, `${dto.amount < 0 ? 'Giảm' : 'Phụ thu'} ${Math.abs(dto.amount)} trên ${inv.code}: ${item.description}`, { total: before }, { total: inv.total }, m);
       // Hóa đơn đang chờ thu mà giảm giá đúng bằng số đã thu thì hoàn tất luôn.
       return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
+    });
+  }
+
+  /**
+   * Đổi điểm tích lũy thành giảm giá trên hóa đơn chưa chốt (SL-16). Điểm trừ ngay và ghi thành dòng điều
+   * chỉnh âm để kế toán thấy rõ; hủy hóa đơn hoặc xóa dòng đổi điểm thì điểm được trả lại. Nếu hóa đơn đã
+   * thu đủ tiền (kể cả trường hợp đổi điểm làm tổng về 0) thì hoàn tất thanh toán ngay trong cùng giao dịch.
+   */
+  async redeemPoints(invoiceId: number, points: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
+      const inv = await this.get(invoiceId, m);
+      if (!inv.isEditable()) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã chốt hoặc đã hủy');
+      if (!inv.customer) throw new BusinessRuleError('LOYALTY', 'Hóa đơn không gắn khách hàng nên không đổi điểm được');
+      if (inv.pointsAdjustmentItemId) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã đổi điểm — xóa dòng đổi điểm nếu muốn đổi số điểm khác');
+      // Khóa hồ sơ khách: số dư điểm dùng chung mọi chi nhánh nên phải tuần tự hóa mọi lần đổi.
+      await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [inv.customer.id]);
+      const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
+      const plan = LoyaltyEngine.planRedeem(points, c.loyaltyPoints, inv.total);
+      c.loyaltyPoints -= plan.points;
+      await m.save(c);
+      inv.pointsRedeemed += plan.points;
+      const line = inv.addAdjustment(`Đổi ${plan.points} điểm tích lũy`, -plan.discount);
+      await m.save(inv);
+      if (line.id && !inv.pointsAdjustmentItemId) {
+        inv.pointsAdjustmentItemId = line.id;
+        await m.update(Invoice, inv.id, { pointsAdjustmentItemId: line.id });
+      }
+      await this.audit.log(
+        user, 'LOYALTY_REDEEM', 'Invoice', inv.id,
+        `Đổi ${plan.points} điểm giảm ${plan.discount} ₫ trên ${inv.code} (còn ${c.loyaltyPoints} điểm)`,
+        { points: c.loyaltyPoints + plan.points, total: inv.total + plan.discount }, { points: c.loyaltyPoints, total: inv.total }, m,
+      );
+      // Đổi điểm có thể làm tổng về 0: chốt thanh toán luôn (finalizeIfPaid tự bỏ qua khi còn phải thu).
+      const invoice = await this.finalizeIfPaid(invoiceId, m);
+      return { invoice, loyalty: await this.loyalty.ofCustomer(c.id, m), redeemed: plan };
     });
   }
 

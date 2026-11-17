@@ -170,10 +170,12 @@ export class EmployeesService {
     return this.ds.transaction(async (m) => {
       const e = await m.findOne(Employee, { where: { id }, relations: { skills: true } });
       if (!e) throw new NotFoundException('Không tìm thấy nhân viên');
-      const before = { position: e.position, status: e.status, commissionRate: e.commissionRate, baseSalary: e.baseSalary };
+      const before = { position: e.position, status: e.status, branchId: e.branch?.id ?? null, commissionRate: e.commissionRate, baseSalary: e.baseSalary };
       const { skillIds, password, branchId, ...rest } = dto;
       Object.assign(e, rest);
       if (branchId) e.branch = await this.branches.get(branchId, m);
+      // Ca làm việc đi theo chi nhánh của nhân viên: khung giờ trống đọc ca theo chi nhánh (SL-07).
+      if (branchId && branchId !== before.branchId) await m.query('UPDATE work_shifts SET "branchId" = $1 WHERE "employeeId" = $2', [branchId, id]);
       if (skillIds) e.skills = skillIds.length ? await m.findBy(SalonService, { id: In(skillIds) }) : [];
       const saved = await m.save(e);
       const acc = await m.findOne(UserAccount, { where: { employee: { id } } });

@@ -330,13 +330,17 @@ export async function runHistory() {
     return hhmm(hour * 60 + pick([0, 30]));
   }
 
+  /** Chi nhánh nhận lịch: ~1/3 khách qua chi nhánh 2 để demo hai chi nhánh có lịch độc lập (SL-02). */
+  const pickBranch = () => (chance(0.32) ? 2 : 1);
+
   async function bookOne(c: Cust, date: string, bookAt: number) {
     const ids = weighted((c.male ? BUNDLES_M : BUNDLES_F).map((b) => [b[0], b[1]] as const)).map(svcId);
+    const branchId = pickBranch();
     for (let tries = 0; tries < 8; tries++) {
       const stylistId = c.pref && tries < 5 && chance(0.7) ? c.pref : null;
       const user = c.user && chance(0.55) ? c.user : chance(0.3) ? null : reception;
       try {
-        return await exec(bookAt, () => appts.create({ date, time: pickTime(date), serviceIds: ids, stylistId, note: chance(0.2) ? pick(NOTES) : undefined, customer: { fullName: c.fullName, phone: c.phone } }, user));
+        return await exec(bookAt, () => appts.create({ date, time: pickTime(date), serviceIds: ids, stylistId, branchId, note: chance(0.2) ? pick(NOTES) : undefined, customer: { fullName: c.fullName, phone: c.phone } }, user));
       } catch (e) { note(e); }
     }
     return null;
@@ -392,7 +396,7 @@ export async function runHistory() {
           const guest = known ?? (chance(0.3) ? { fullName: `${pick(LAST)} ${pick(male ? MALE : FEMALE)}`, phone: '09' + between(10000000, 99999999) } : null);
           const ids = weighted((male ? WALKIN_M : WALKIN_F).map((b) => [b[0], b[1]] as const)).map(svcId);
           try {
-            const s = await exec(t, () => appts.walkIn({ serviceIds: ids, customer: guest ? { fullName: guest.fullName, phone: guest.phone } : undefined, walkInName: guest ? undefined : pick(['Khách chị Hoa', 'Khách anh Tuấn', 'Khách vãng lai', 'Bạn đi cùng khách']) }, reception));
+            const s = await exec(t, () => appts.walkIn({ serviceIds: ids, branchId: pickBranch(), customer: guest ? { fullName: guest.fullName, phone: guest.phone } : undefined, walkInName: guest ? undefined : pick(['Khách chị Hoa', 'Khách anh Tuấn', 'Khách vãng lai', 'Bạn đi cùng khách']) }, reception));
             stats.walkIn++;
             stats.done++;
             scheduleService(s.id, s.appointment!.id, s.items[0].lead()!.employee.id, male, t);

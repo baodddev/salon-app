@@ -49,6 +49,10 @@ export class Invoice extends BaseEntity {
   @Column({ default: 0 })
   pointsRedeemed: number;
 
+  /** Dòng điều chỉnh sinh ra từ lần đổi điểm — xóa dòng này thì hoàn lại điểm tương ứng. */
+  @Column({ type: 'int', nullable: true })
+  pointsAdjustmentItemId: number | null;
+
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;
 

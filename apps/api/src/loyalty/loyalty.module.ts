@@ -1,19 +1,13 @@
-import { Body, Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe, Post } from '@nestjs/common';
+import { Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
-import { IsInt, Min } from 'class-validator';
 import { DataSource, EntityManager } from 'typeorm';
 import { Invoice } from '../billing/billing.entities';
 import { Customer } from '../customers/customer.entity';
 import { AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { Role } from '../common/enums';
-import { BusinessRuleError } from '../common/business.error';
 import { AuditService } from '../common/shared.services';
 import { LoyaltyEngine, LOYALTY_TIERS, VND_PER_POINT_EARNED, VND_PER_POINT_REDEEMED } from './loyalty.engine';
-
-export class RedeemPointsDto {
-  @IsInt() @Min(1) points: number;
-}
 
 /** Hồ sơ tích điểm của khách: điểm, tổng chi tiêu, hạng và mốc lên hạng kế tiếp. */
 function summary(c: Customer) {
@@ -39,6 +33,11 @@ function summary(c: Customer) {
 export class LoyaltyService {
   constructor(@InjectDataSource() private readonly ds: DataSource, private readonly audit: AuditService) {}
 
+  /** Khóa hồ sơ khách trong giao dịch hiện tại trước khi đọc/ghi số dư điểm. */
+  private async lockCustomer(m: EntityManager, customerId: number) {
+    await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [customerId]);
+  }
+
   async ofCustomer(id: number, m: EntityManager = this.ds.manager) {
     const c = await m.findOneBy(Customer, { id });
     if (!c) throw new NotFoundException('Không tìm thấy khách hàng');
@@ -50,6 +49,7 @@ export class LoyaltyService {
     if (!inv.customer) return null;
     const points = LoyaltyEngine.earn(inv.total);
     if (points <= 0 && inv.total <= 0) return null;
+    await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
     const beforeTier = LoyaltyEngine.tier(c.totalSpend).tier;
     c.loyaltyPoints += points;
@@ -67,6 +67,7 @@ export class LoyaltyService {
   /** Đảo điểm/tổng chi tiêu của hóa đơn đã thanh toán bị hủy. */
   async reverseForInvoice(m: EntityManager, inv: Invoice) {
     if (!inv.customer) return;
+    await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
     const points = LoyaltyEngine.earn(inv.total);
     c.loyaltyPoints = Math.max(0, c.loyaltyPoints - points);
@@ -78,38 +79,13 @@ export class LoyaltyService {
   /** Hủy hóa đơn: trả lại điểm khách đã đổi để lần sau dùng tiếp. */
   async refundRedeemed(m: EntityManager, inv: Invoice) {
     if (!inv.customer || inv.pointsRedeemed <= 0) return;
+    await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
     c.loyaltyPoints += inv.pointsRedeemed;
     await m.save(c);
     await this.audit.log(null, 'LOYALTY_REFUND', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: trả lại ${inv.pointsRedeemed} điểm đã dùng`, null, null, m);
   }
 
-  /**
-   * Đổi điểm lấy giảm giá trên hóa đơn chưa chốt. Điểm trừ ngay, ghi thành dòng điều chỉnh âm để
-   * kế toán thấy rõ khoản giảm; hóa đơn bị hủy thì điểm được trả lại.
-   */
-  async redeem(invoiceId: number, points: number, user: AuthUser) {
-    return this.ds.transaction(async (m) => {
-      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
-      const inv = await m.findOne(Invoice, { where: { id: invoiceId } });
-      if (!inv) throw new NotFoundException('Không tìm thấy hóa đơn');
-      if (!inv.isEditable()) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã chốt hoặc đã hủy');
-      if (!inv.customer) throw new BusinessRuleError('LOYALTY', 'Hóa đơn không gắn khách hàng nên không đổi điểm được');
-      const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
-      const plan = LoyaltyEngine.planRedeem(points, c.loyaltyPoints, inv.total);
-      c.loyaltyPoints -= plan.points;
-      await m.save(c);
-      inv.pointsRedeemed += plan.points;
-      inv.addAdjustment(`Đổi ${plan.points} điểm tích lũy`, -plan.discount);
-      await m.save(inv);
-      await this.audit.log(
-        user, 'LOYALTY_REDEEM', 'Invoice', inv.id,
-        `Đổi ${plan.points} điểm giảm ${plan.discount} ₫ trên ${inv.code} (còn ${c.loyaltyPoints} điểm)`,
-        { points: c.loyaltyPoints + plan.points, total: inv.total + plan.discount }, { points: c.loyaltyPoints, total: inv.total }, m,
-      );
-      return { invoice: inv, loyalty: summary(c), redeemed: plan };
-    });
-  }
 }
 
 @ApiTags('loyalty')
@@ -133,10 +109,6 @@ export class LoyaltyController {
     return this.svc.ofCustomer(id);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('invoices/:id/redeem-points')
-  redeem(@Param('id', ParseIntPipe) id: number, @Body() dto: RedeemPointsDto, @CurrentUser() u: AuthUser) {
-    return this.svc.redeem(id, dto.points, u);
-  }
 }
 
 /** Toàn cục để module thanh toán cộng/hoàn điểm ngay trong giao dịch thanh toán. */

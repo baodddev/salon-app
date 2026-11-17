@@ -89,6 +89,7 @@ async function main() {
   await m.save(m.create(CodeSequence, { prefix: 'ST', value: 4 }));
   await m.save(m.create(CodeSequence, { prefix: 'TP', value: 2 }));
   await m.save(m.create(CodeSequence, { prefix: 'NV', value: 2 }));
+  await m.save(m.create(CodeSequence, { prefix: 'CN', value: 2 }));
 
   // --- Ca làm việc 14 ngày tới: ca sáng 08–17, ca chiều 11–20
   const shifts: WorkShift[] = [];

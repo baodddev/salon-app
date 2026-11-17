@@ -160,8 +160,9 @@ export class InventoryService {
   }
 
   transactions(productId?: number, branchId?: number | null) {
+    const product = { ...(productId ? { id: productId } : {}), ...(branchId ? { branch: { id: branchId } } : {}) };
     return this.ds.manager.find(InventoryTransaction, {
-      where: { ...(productId ? { product: { id: productId } } : {}), ...(branchId ? { product: { branch: { id: branchId } } } : {}) },
+      where: productId || branchId ? { product } : {},
       order: { createdAt: 'DESC' },
       take: 200,
     });
@@ -186,6 +187,11 @@ export class InventoryService {
         if (!source) throw new NotFoundException('Không tìm thấy sản phẩm');
         this.assertBranch(source, from.id, from);
         let dest = await m.findOne(Product, { where: { sku: source.sku, branch: { id: to.id } } });
+        if (dest) {
+          // Khóa dòng đích rồi đọc lại tồn: tránh ghi đè khi có giao dịch khác cùng lúc.
+          await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [dest.id]);
+          dest = await m.findOneByOrFail(Product, { id: dest.id });
+        }
         if (!dest) dest = m.create(Product, { sku: source.sku, name: source.name, kind: source.kind, unit: source.unit, price: source.price, minStock: source.minStock, active: source.active, stock: 0, branch: to });
         applyTransfer(source, dest, l.quantity, this.rules.allowNegativeStock);
         await m.save(dest);
