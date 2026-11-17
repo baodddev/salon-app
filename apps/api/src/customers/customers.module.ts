@@ -14,27 +14,27 @@ import { BusinessRuleError } from '../common/business.error';
 import { PHONE_MSG, PHONE_RE } from '../common/validation';
 
 export class CustomerDto {
-  @IsString() fullName: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
-  @IsOptional() @IsString() birthDate?: string;
-  @IsOptional() @IsString() hairNotes?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
 
 export class UpdateCustomerDto {
-  @IsOptional() @IsString() fullName?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsOptional() @IsString() birthDate?: string;
-  @IsOptional() @IsString() hairNotes?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
 
 export class MergeDto {
   /** Hồ sơ giữ lại; hồ sơ trong URL được gộp vào và bị xóa. */
-  @IsInt() targetId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) targetId: number;
 }
 
 export class UpdateMeDto {
-  @IsOptional() @IsString() fullName?: string;
-  @IsOptional() @IsString() birthDate?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
 }
 
 @Injectable()

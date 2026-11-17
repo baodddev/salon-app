@@ -1,4 +1,5 @@
 import { ReactNode } from 'react';
+import { useLanguage } from '../lib/language';
 
 interface Props {
   eyebrow: string;
@@ -11,7 +12,9 @@ interface Props {
 const DEFAULT_PERKS = ['Xem lịch hẹn sắp tới, đổi hoặc hủy trực tuyến.', 'Lịch sử dịch vụ và hóa đơn ở một nơi.', 'Ưu đãi lần đầu cho thành viên mới.'];
 
 /** Khung chung cho các trang tài khoản (đăng nhập, đăng ký, quên/đổi mật khẩu). */
-export default function AuthShell({ eyebrow, title, lead, perks = DEFAULT_PERKS, children }: Props) {
+export default function AuthShell({ eyebrow, title, lead, perks, children }: Props) {
+  const { language } = useLanguage();
+  perks ??= language === 'vi' ? DEFAULT_PERKS : ['View, reschedule or cancel upcoming appointments online.', 'Your service history and invoices in one place.', 'First-visit offers for new members.'];
   return (
     <div className="container page auth">
       <div className="auth__intro stack gap-12">

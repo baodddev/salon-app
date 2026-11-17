@@ -1,3 +1,5 @@
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '@salon/shared/api';
@@ -15,6 +17,7 @@ import FeedbackCard from '../components/FeedbackCard';
 const INACTIVE = ['CANCELLED', 'NO_SHOW', 'COMPLETED'];
 
 export default function Account() {
+  const { language, t } = useLanguage();
   const { user, loading: authLoading, logout } = useAuth();
   const { info } = useSalonData();
   const navigate = useNavigate();
@@ -35,13 +38,13 @@ export default function Account() {
   const loadAppts = useCallback(() => {
     api<Appointment[]>('/appointments/mine')
       .then(setAppts)
-      .catch((e: ApiError) => setError(e.message));
-  }, []);
+      .catch((e: ApiError) => setError(customerError(e, language)));
+  }, [language]);
   const loadDetail = useCallback(() => {
     api<CustomerDetail>('/customers/me')
       .then(setDetail)
-      .catch((e: ApiError) => setError(e.message));
-  }, []);
+      .catch((e: ApiError) => setError(customerError(e, language)));
+  }, [language]);
   const loadComplaints = useCallback(() => {
     api<Complaint[]>('/complaints/mine')
       .then(setComplaints)
@@ -58,7 +61,7 @@ export default function Account() {
       .catch(() => undefined);
   }, [isCustomer, loadAppts, loadDetail, loadComplaints]);
 
-  if (authLoading) return <div className="container page muted">Đang tải…</div>;
+  if (authLoading) return <div className="container page muted">{t('text054')}</div>;
   if (!isCustomer) return <Navigate to="/dang-nhap?next=/tai-khoan" replace />;
 
   const now = Date.now();
@@ -71,27 +74,27 @@ export default function Account() {
 
   return (
     <div className="container page stack gap-32">
-      <nav aria-label="Mục tài khoản" className="sub-nav">
-        <a href="#lich-hen">Lịch hẹn</a>
-        <a href="#lich-su">Lịch sử</a>
-        <a href="#tu-van">Tư vấn</a>
-        <a href="#ho-so">Hồ sơ</a>
-        <a href="#phan-hoi">Phản hồi</a>
+      <nav aria-label={t('text115')} className="sub-nav">
+        <a href="#lich-hen">{t('text116')}</a>
+        <a href="#lich-su">{t('text117')}</a>
+        <a href="#tu-van">{t('text118')}</a>
+        <a href="#ho-so">{t('text119')}</a>
+        <a href="#phan-hoi">{t('text051')}</a>
       </nav>
 
       <div className="spread align-end">
         <div className="stack gap-8">
           <div className="row gap-8">
-            <span className="badge gold-soft">{customer?.isMember === false ? 'Khách hàng' : 'Thành viên'}</span>
-            {customer && <span className="small-13 muted">Mã KH: {customer.code}</span>}
+            <span className="badge gold-soft">{customer?.isMember === false ? t('text120') : t('text121')}</span>
+            {customer && <span className="small-13 muted">{t('text122')}: {customer.code}</span>}
           </div>
-          <h1>Xin chào, {customer?.fullName ?? user?.name}</h1>
+          <h1>{t('text123')}, {customer?.fullName ?? user?.name}</h1>
         </div>
         <div className="row gap-12">
           {customer && !customer.firstVisitPromoUsed && (
             <div className="promo-note">
               <span className="dot dot--gold" aria-hidden="true" />
-              <span>Ưu đãi lần đầu cho thành viên — tự áp dụng khi lập hóa đơn</span>
+              <span>{t('text124')}</span>
             </div>
           )}
           <button
@@ -103,7 +106,7 @@ export default function Account() {
               window.setTimeout(logout, 0);
             }}
           >
-            Đăng xuất
+            {t('text006')}
           </button>
         </div>
       </div>
@@ -118,19 +121,19 @@ export default function Account() {
 
       <section id="lich-hen" className="stack" aria-labelledby="upcoming-title">
         <div className="spread">
-          <h2 id="upcoming-title">Lịch hẹn sắp tới</h2>
+          <h2 id="upcoming-title">{t('text125')}</h2>
           <Link to="/dat-lich" className="btn btn-gold">
-            Đặt lịch mới
+            {t('text126')}
           </Link>
         </div>
         {appts === null ? (
-          <p className="muted">Đang tải lịch hẹn…</p>
+          <p className="muted">{t('text127')}</p>
         ) : upcoming.length === 0 ? (
           <div className="card stack gap-12">
-            <p className="muted">Bạn chưa có lịch hẹn sắp tới.</p>
+            <p className="muted">{t('text128')}</p>
             <div>
               <Link to="/dat-lich" className="btn btn-dark">
-                Đặt lịch ngay
+                {t('text129')}
               </Link>
             </div>
           </div>

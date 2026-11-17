@@ -1,3 +1,5 @@
+import { translateCatalog, useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { useState } from 'react';
 import { api, ApiError } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, shortDay, time as fmtTime, vnd } from '@salon/shared/format';
@@ -18,6 +20,7 @@ function ymdVN(iso: string) {
 }
 
 export default function AppointmentCard({ appt, lockHours, hotline, onChanged }: Props) {
+  const { language, t } = useLanguage();
   const [mode, setMode] = useState<'view' | 'reschedule' | 'cancel'>('view');
   const [date, setDate] = useState(ymdVN(appt.startAt));
   const [time, setTime] = useState<string | null>(null);
@@ -26,7 +29,7 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
 
   const hoursLeft = (new Date(appt.startAt).getTime() - Date.now()) / 3600000;
   const locked = hoursLeft < lockHours;
-  const services = appt.items.map((i) => i.service.name).join(' + ');
+  const services = appt.items.map((i) => translateCatalog(i.service.name, language)).join(' + ');
   const stylists = [...new Set(appt.items.map((i) => i.leadStylist?.fullName).filter(Boolean))].join(', ');
   const isToday = ymdVN(appt.startAt) === ymdVN(new Date().toISOString());
   // Giữ stylist khách đã chọn khi đổi giờ; lịch "tự phân công" thì để salon xếp lại
@@ -41,7 +44,7 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
       setMode('view');
       onChanged();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : 'Thao tác không thành công.');
+      setError(customerError(e, language));
     } finally {
       setBusy(false);
     }
@@ -50,51 +53,51 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
   return (
     <article className="card stack appt-card" aria-labelledby={titleId}>
       <div className="spread">
-        {locked ? <span className="badge warn">Còn dưới {lockHours} giờ</span> : <span className="small muted">Mã lịch {appt.code}</span>}
+        {locked ? <span className="badge warn">{t('dynamic001', { p0: lockHours })}</span> : <span className="small muted">{t('text007')} {appt.code}</span>}
         <StatusBadge status={appt.status} map={APPOINTMENT_STATUS} />
       </div>
       <div className="stack gap-4">
         <h3 id={titleId}>
-          {isToday ? 'Hôm nay' : shortDay(ymdVN(appt.startAt))} · {fmtTime(appt.startAt)} – {fmtTime(appt.endAt)}
+          {isToday ? t('text008') : language === 'vi' ? shortDay(ymdVN(appt.startAt)) : new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(appt.startAt))} · {fmtTime(appt.startAt)} – {fmtTime(appt.endAt)}
         </h3>
         <p className="muted">
-          {services} · {stylists ? `Stylist ${stylists}` : 'Salon tự phân công'}
+          {services} · {stylists ? `Stylist ${stylists}` : t('text009')}
         </p>
         {appt.stylistChangeNote && (
-          <p className="small warn-ink">Stylist ban đầu có việc đột xuất nên salon đã sắp xếp lại lịch như trên. Khi tới, bạn có thể chọn đổi sang stylist khác đang rảnh.</p>
+          <p className="small warn-ink">{t('text010')}</p>
         )}
-        {appt.depositStatus === 'REQUIRED' && <p className="small warn-ink">Chờ đặt cọc {vnd(appt.depositAmount)}</p>}
-        {appt.depositStatus === 'PAID' && <p className="small ok-ink">Đã nhận cọc {vnd(appt.depositAmount)}</p>}
+        {appt.depositStatus === 'REQUIRED' && <p className="small warn-ink">{t('text011')} {vnd(appt.depositAmount)}</p>}
+        {appt.depositStatus === 'PAID' && <p className="small ok-ink">{t('text012')} {vnd(appt.depositAmount)}</p>}
       </div>
 
       {mode === 'view' && (
         <div className="row gap-8">
           <button type="button" className="btn btn-outline" disabled={locked} onClick={() => setMode('reschedule')}>
-            Đổi giờ
+            {t('text013')}
           </button>
           <button type="button" className="btn btn-danger" disabled={locked} onClick={() => setMode('cancel')}>
-            Hủy lịch
+            {t('text014')}
           </button>
         </div>
       )}
 
       {mode === 'cancel' && (
-        <div className="confirm-box stack gap-12" role="group" aria-label="Xác nhận hủy lịch">
-          <p>Bạn chắc chắn muốn hủy lịch {appt.code}?</p>
+        <div className="confirm-box stack gap-12" role="group" aria-label={t('text015')}>
+          <p>{t('dynamic002', { p0: appt.code })}</p>
           <div className="row gap-8">
             <button type="button" className="btn btn-danger" disabled={busy} onClick={() => run('cancel', {})}>
-              {busy ? 'Đang hủy…' : 'Xác nhận hủy'}
+              {busy ? t('text016') : t('text017')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setMode('view')}>
-              Giữ lịch
+              {t('text018')}
             </button>
           </div>
         </div>
       )}
 
       {mode === 'reschedule' && (
-        <div className="confirm-box stack gap-12" role="group" aria-label="Chọn giờ mới">
-          <div className="display-14">Chọn ngày &amp; giờ mới</div>
+        <div className="confirm-box stack gap-12" role="group" aria-label={t('text019')}>
+          <div className="display-14">{t('text020')}</div>
           <SlotPicker
             serviceIds={appt.items.map((i) => i.service.id)}
             stylistId={keepStylistId}
@@ -112,13 +115,13 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
               disabled={!time || busy}
               onClick={() => time && run('reschedule', { date, time, stylistId: keepStylistId ?? undefined })}
             >
-              {busy ? 'Đang đổi…' : time ? `Đổi sang ${shortDay(date)} · ${time}` : 'Chọn giờ mới'}
+              {busy ? t('text021') : time ? t('rescheduleTo', { p0: language === 'vi' ? shortDay(date) : date, p1: time }) : t('text019')}
             </button>
             <button type="button" className="btn btn-ghost" onClick={() => setMode('view')}>
-              Thôi
+              {t('text022')}
             </button>
           </div>
-          <p className="small muted">Sau khi đổi giờ, lịch quay về trạng thái “Chờ xác nhận”.</p>
+          <p className="small muted">{t('text023')}</p>
         </div>
       )}
 
@@ -129,7 +132,7 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
       )}
       {locked && (
         <p role="note" className="small-14 muted">
-          Đã khóa đổi/hủy trực tuyến vì còn dưới {lockHours} tiếng. Nếu có việc đột xuất, vui lòng gọi <strong className="text">{hotline}</strong>.
+          {t('dynamic003', { p0: lockHours })} <strong className="text">{hotline}</strong>.
         </p>
       )}
     </article>
