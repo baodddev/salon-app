@@ -1,4 +1,5 @@
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
+import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
 import { Employee, LeaveRequest, PayrollAdjustment, WorkShift } from './employees/employee.entities';
 import { SalonService } from './catalog/service.entity';
@@ -12,7 +13,7 @@ import {
 
 /** Toàn bộ lớp miền được ánh xạ xuống CSDL quan hệ. */
 export const ENTITIES = [
-  UserAccount, PasswordResetRequest, Customer, Employee, WorkShift, SalonService,
+  Branch, UserAccount, PasswordResetRequest, Customer, Employee, WorkShift, SalonService,
   Appointment, AppointmentItem, ServiceSession, ServiceSessionItem, ServiceAssignment,
   Invoice, InvoiceItem, Payment, Promotion, CommissionLine,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,

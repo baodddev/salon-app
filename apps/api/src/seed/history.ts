@@ -5,6 +5,7 @@ import { NestFactory } from '@nestjs/core';
 import { DataSource } from 'typeorm';
 import { AppModule } from '../app.module';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { BranchesService } from '../branches/branches.module';
 import { ClosedDay } from '../appointments/appointment.entities';
 import { SessionsService } from '../sessions/sessions.module';
 import { BillingService } from '../billing/billing.service';
@@ -111,6 +112,8 @@ export async function runHistory() {
   const billing = app.get(BillingService, { strict: false });
   const inventory = app.get(InventoryService, { strict: false });
   const codes = app.get(CodeService, { strict: false });
+  const branches = app.get(BranchesService, { strict: false });
+  const branch1 = await branches.defaultBranch(m);
   installClock();
 
   const today = vnDateString(new Date());
@@ -158,7 +161,7 @@ export async function runHistory() {
   await m.save(m.create(MaintenanceRecord, { equipment: hap2, date: addDays(today, -3), description: 'Hỏng bộ gia nhiệt, chờ linh kiện từ nhà cung cấp', cost: 0 }));
 
   // Định mức vật tư + khuyến mãi theo mùa
-  for (const [sc, sku, quantity] of MATERIALS) await m.save(m.create(ServiceMaterial, { service: svc[sc], product: await m.findOneByOrFail(Product, { sku }), quantity }));
+  for (const [sc, sku, quantity] of MATERIALS) await m.save(m.create(ServiceMaterial, { service: svc[sc], product: await m.findOneByOrFail(Product, { sku, branch: { id: branch1.id } }), quantity }));
   await m.save([
     m.create(Promotion, { name: 'Hè rực rỡ: giảm 15% nhóm màu', type: PromotionType.PERCENT, value: 15, memberOnly: false, serviceCategory: 'MÀU', startDate: addDays(START, 5), endDate: '2026-08-31', active: true }),
     m.create(Promotion, { name: 'Thu vàng: giảm 10% Hair Spa', type: PromotionType.PERCENT, value: 10, memberOnly: false, serviceCategory: 'HAIR SPA', startDate: '2026-10-01', endDate: '2026-11-30', active: true }),
@@ -168,7 +171,7 @@ export async function runHistory() {
   let clean = addDays(START, 40);
   while (dowOf(clean) !== 1) clean = addDays(clean, 1);
   const closed = new Map([['2026-09-02', 'Nghỉ lễ Quốc khánh 2/9'], [clean, 'Tổng vệ sinh, kiểm kê định kỳ']]);
-  for (const [date, reason] of closed) if (date >= START && date <= yesterday) await m.save(m.create(ClosedDay, { date, reason }));
+  for (const [date, reason] of closed) if (date >= START && date <= yesterday) await m.save(m.create(ClosedDay, { date, reason, branch: branch1 }));
 
   // Ca làm việc quá khứ (cùng mẫu với seed: ca sáng nghỉ CN, ca chiều nghỉ T2) + lễ tân; vài ngày nghỉ phép đã duyệt
   const morning = [stylists[0], stylists[2], assistants[0]];
@@ -182,7 +185,7 @@ export async function runHistory() {
     const past = date < today;
     const add = (e: Employee, from: string, to: string) => {
       const absent = past && leaves.has(`${e.id}|${date}`);
-      shifts.push(m.create(WorkShift, { employee: e, date, startTime: from, endTime: to, status: absent ? ShiftStatus.ABSENT : ShiftStatus.SCHEDULED }));
+      shifts.push(m.create(WorkShift, { employee: e, branch: e.branch, date, startTime: from, endTime: to, status: absent ? ShiftStatus.ABSENT : ShiftStatus.SCHEDULED }));
     };
     if (past) {
       if (dow !== 0) morning.forEach((e) => add(e, '08:00', '17:00'));
@@ -252,7 +255,7 @@ export async function runHistory() {
     if (chance(0.22)) {
       try {
         const p = weighted([['SP-001', 4], ['SP-002', 3], ['SP-003', 3], ['SP-004', 3]] as const);
-        inv = await billing.addProduct(inv.id, (await m.findOneByOrFail(Product, { sku: p })).id, chance(0.2) ? 2 : 1, reception);
+        inv = await billing.addProduct(inv.id, (await m.findOneByOrFail(Product, { sku: p, branch: { id: inv.branch.id } })).id, chance(0.2) ? 2 : 1, reception);
       } catch (e) { note(e); }
     }
     try {
@@ -409,20 +412,20 @@ export async function runHistory() {
   async function endOfDay(date: string) {
     const day = Number(date.slice(8));
     const month = date.slice(5, 7) + '/' + date.slice(0, 4);
-    const recorded = { recordedBy: { id: receptionEmp.id } as Employee, date };
+    const recorded = { recordedBy: { id: receptionEmp.id } as Employee, date, branch: branch1 };
     const expense = (category: string, amount: number, content: string) => m.save(m.create(ExpenseRecord, { ...recorded, category, amount, content }));
     // Kho
-    const low = (await m.find(Product)).filter((p) => p.stock <= p.minStock && chance(0.85) && !(date > addDays(today, -6) && ['SP-004', 'VT-002'].includes(p.sku)));
+    const low = (await m.find(Product, { where: { branch: { id: branch1.id } } })).filter((p) => p.stock <= p.minStock && chance(0.85) && !(date > addDays(today, -6) && ['SP-004', 'VT-002'].includes(p.sku)));
     if (low.length) {
       const lines = low.map((p) => ({ productId: p.id, quantity: p.minStock * 3 + between(0, 3), unitCost: COST[p.sku] }));
       await inventory.receipt({ lines, note: 'Nhập hàng bổ sung' }, reception); // chi phí nhập hàng đã nằm trong báo cáo (purchases), không ghi trùng vào expenses
     }
     if (chance(0.015)) {
-      const p = pick((await m.find(Product)).filter((x) => x.stock > 2));
+      const p = pick((await m.find(Product, { where: { branch: { id: branch1.id } } })).filter((x) => x.stock > 2));
       if (p) await inventory.movement({ productId: p.id, type: InventoryTxType.DAMAGE, quantity: 1, note: pick(['Chai vỡ khi vận chuyển', 'Hết hạn sử dụng', 'Bị đổ']) }, reception);
     }
     if (day === 28) {
-      const p = pick(await m.find(Product));
+      const p = pick(await m.find(Product, { where: { branch: { id: branch1.id } } }));
       await inventory.movement({ productId: p.id, type: InventoryTxType.ADJUSTMENT, quantity: pick([-1, 1]), note: 'Kiểm kê cuối tháng, chênh lệch sổ sách' }, owner);
     }
     // Chi phí cố định
@@ -513,7 +516,7 @@ export async function runHistory() {
   // ---------------------------------------------------------------- Chạy
   // Tồn kho đầu kỳ
   await exec(vnDateTime(addDays(START, -1), '18:00').getTime(), async () => {
-    const all = await m.find(Product);
+    const all = await m.find(Product, { where: { branch: { id: branch1.id } } });
     await inventory.receipt({ lines: all.map((p) => ({ productId: p.id, quantity: p.minStock * 3, unitCost: COST[p.sku] })), note: 'Tồn kho đầu kỳ' }, owner);
   });
   for (let i = 0; i < DAYS_BACK; i++) {
@@ -535,7 +538,7 @@ export async function runHistory() {
 
   // Kiểm kê hôm nay: vài mặt hàng xuống dưới mức tối thiểu để màn kho có cảnh báo
   for (const [sku, to, why] of [['SP-003', 4, 'Kiểm kê: bán chạy, còn ít hơn sổ sách'], ['VT-002', 3, 'Kiểm kê: hao hụt khi pha thuốc']] as const) {
-    const p = await m.findOneByOrFail(Product, { sku });
+    const p = await m.findOneByOrFail(Product, { sku, branch: { id: branch1.id } });
     await inventory.movement({ productId: p.id, type: InventoryTxType.ADJUSTMENT, quantity: to - p.stock, note: why }, owner);
   }
 

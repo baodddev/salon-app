@@ -7,6 +7,7 @@ import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
 import { InvoiceRules } from './invoice.rules';
 import { ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
+import { LoyaltyService } from '../loyalty/loyalty.module';
 import { Appointment } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { InventoryTransaction, Product } from '../inventory/inventory.entities';
@@ -37,6 +38,7 @@ export class BillingService {
     private readonly codes: CodeService,
     private readonly audit: AuditService,
     private readonly rules: BusinessRulesConfig,
+    private readonly loyalty: LoyaltyService,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -70,6 +72,7 @@ export class BillingService {
       const inv = m.create(Invoice, {
         code: await this.codes.next('HD', m),
         session,
+        branch: session.branch,
         customer: session.customer,
         status: InvoiceStatus.DRAFT,
         createdBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
@@ -126,6 +129,7 @@ export class BillingService {
       if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
       const p = await m.findOneBy(Product, { id: productId });
       if (!p || p.kind !== ProductKind.RETAIL || !p.active) throw new BusinessRuleError('INVENTORY', 'Sản phẩm không bán lẻ');
+      if (inv.branch && p.branch?.id !== inv.branch.id) throw new BusinessRuleError('BR-09', `"${p.name}" thuộc kho chi nhánh khác`);
       const line = inv.items.find((i) => i.type === InvoiceItemType.PRODUCT && i.refId === p.id);
       const wanted = quantity + (line?.quantity ?? 0);
       if (!this.rules.allowNegativeStock && p.stock < wanted) throw new BusinessRuleError('BR-09', `Không đủ tồn kho "${p.name}" (còn ${p.stock})`);
@@ -186,6 +190,8 @@ export class BillingService {
       // Giao dịch còn treo và khoản cọc đã trừ đều mất hiệu lực cùng hóa đơn.
       await m.query(`UPDATE payments SET status = 'CANCELLED' WHERE "invoiceId" = $1 AND (status IN ('PROCESSING', 'INITIATED') OR (method = 'DEPOSIT' AND status = 'SUCCEEDED'))`, [inv.id]);
       if (wasPaid) await this.reversePaid(inv, user, m);
+      // Điểm khách đã đổi trên hóa đơn này được trả lại dù hóa đơn đã thu tiền hay chưa (SL-16).
+      await this.loyalty.refundRedeemed(m, inv);
       await m.update(Invoice, inv.id, { status: InvoiceStatus.CANCELLED, cancelReason: reason });
       await this.audit.log(user, 'INVOICE_CANCEL', 'Invoice', invoiceId, `Hủy hóa đơn ${inv.code}${money > 0 ? `, hoàn ${money}` : ''}${wasPaid ? ' (đã thanh toán, đảo hoa hồng/kho)' : ''}: ${reason}`, { total: inv.total, status: inv.status }, null, m);
       return this.get(invoiceId, m);
@@ -215,6 +221,7 @@ export class BillingService {
       c.visitCount = Math.max(0, c.visitCount - 1);
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = false;
       await m.save(c);
+      await this.loyalty.reverseForInvoice(m, inv);
     }
     if (inv.session) {
       // Phiên về chờ thanh toán, lịch hẹn thôi COMPLETED: mở lại phiên / lập hóa đơn mới được, thanh toán lại thì hoàn thành lần nữa.
@@ -337,7 +344,7 @@ export class BillingService {
             role: r.role, baseAmount: line.lineTotal(), formula: r.formula, amount: r.amount, earnedAt: now,
           }));
         }
-        await this.consumeMaterials(m, item.service.id, item.service.name, inv.code);
+        await this.consumeMaterials(m, item.service.id, item.service.name, inv);
       }
     }
     // Kho: trừ sản phẩm bán lẻ (BR-09)
@@ -356,6 +363,8 @@ export class BillingService {
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = true;
       await m.save(c);
     }
+    // Tích điểm + nâng hạng thành viên (SL-16)
+    await this.loyalty.earnForInvoice(m, inv);
     return this.get(invoiceId, m);
   }
 
@@ -363,11 +372,17 @@ export class BillingService {
    * Trừ vật tư theo định mức của dịch vụ đã làm (FR-18). Dịch vụ đã thực hiện nên không chặn thanh toán khi kho thiếu:
    * trừ đến hết tồn và ghi nhật ký phần thiếu để chủ salon kiểm kê.
    */
-  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, reference: string) {
+  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice) {
     const mats = await m.find(ServiceMaterial, { where: { service: { id: serviceId } } });
     for (const mat of mats) {
-      await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [mat.product.id]);
-      const p = await m.findOneByOrFail(Product, { id: mat.product.id });
+      // Định mức khai báo theo một dòng sản phẩm; chi nhánh khác thì trừ dòng cùng mã SKU của chi nhánh đó (SL-07).
+      const target = invoice.branch && mat.product.branch?.id !== invoice.branch.id
+        ? await m.findOne(Product, { where: { sku: mat.product.sku, branch: { id: invoice.branch.id } } })
+        : mat.product;
+      if (!target) continue;
+      await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [target.id]);
+      const p = await m.findOneByOrFail(Product, { id: target.id });
+      const reference = invoice.code;
       const use = this.rules.allowNegativeStock ? mat.quantity : Math.min(mat.quantity, Math.max(0, p.stock));
       if (use > 0) {
         p.stock -= use;

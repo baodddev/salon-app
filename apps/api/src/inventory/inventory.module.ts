@@ -3,8 +3,10 @@ import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Min, NotEquals, ValidateNested } from 'class-validator';
-import { DataSource } from 'typeorm';
+import { DataSource, Like } from 'typeorm';
 import { InventoryTransaction, Product } from './inventory.entities';
+import { applyTransfer } from './transfer';
+import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { InventoryTxType, ProductKind, Role, STAFF_ROLES } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
@@ -14,6 +16,8 @@ import { AuditService, CodeService } from '../common/shared.services';
 export class ProductDto {
   @IsString() sku: string;
   @IsString() name: string;
+  /** Chi nhánh giữ tồn kho; bỏ trống = chi nhánh của người tạo. */
+  @IsOptional() @IsInt() branchId?: number;
   @IsEnum(ProductKind) kind: ProductKind;
   @IsString() unit: string;
   @IsInt() @Min(0) price: number;
@@ -37,11 +41,26 @@ export class ReceiptLineDto {
 
 export class ReceiptDto {
   @IsArray() @ArrayNotEmpty() @ValidateNested({ each: true }) @Type(() => ReceiptLineDto) lines: ReceiptLineDto[];
+  @IsOptional() @IsInt() branchId?: number;
+  @IsOptional() @IsString() note?: string;
+}
+
+export class TransferLineDto {
+  @IsInt() productId: number;
+  @IsInt() @Min(1) quantity: number;
+}
+
+export class TransferDto {
+  @IsInt() fromBranchId: number;
+  @IsInt() toBranchId: number;
+  @IsArray() @ArrayNotEmpty() @ValidateNested({ each: true }) @Type(() => TransferLineDto) lines: TransferLineDto[];
   @IsOptional() @IsString() note?: string;
 }
 
 export class MovementDto {
   @IsInt() productId: number;
+  /** Bỏ trống = chi nhánh của sản phẩm (dùng để kiểm tra chéo chi nhánh). */
+  @IsOptional() @IsInt() branchId?: number;
   @IsIn([InventoryTxType.USAGE, InventoryTxType.ADJUSTMENT, InventoryTxType.DAMAGE]) type: InventoryTxType.USAGE | InventoryTxType.ADJUSTMENT | InventoryTxType.DAMAGE;
   /** Số lượng có dấu với ADJUSTMENT; số dương với USAGE/DAMAGE (sẽ được trừ). */
   @IsInt() @NotEquals(0) quantity: number;
@@ -55,21 +74,37 @@ export class InventoryService {
     private readonly rules: BusinessRulesConfig,
     private readonly codes: CodeService,
     private readonly audit: AuditService,
+    private readonly branches: BranchesService,
   ) {}
 
-  list(kind?: ProductKind) {
-    return this.ds.manager.find(Product, { where: kind ? { kind } : {}, order: { kind: 'ASC', name: 'ASC' } });
+  list(kind?: ProductKind, branchId?: number | null) {
+    return this.ds.manager.find(Product, {
+      where: { ...(kind ? { kind } : {}), ...(branchId ? { branch: { id: branchId } } : {}) },
+      order: { kind: 'ASC', name: 'ASC' },
+    });
   }
 
-  async lowStock() {
-    const all = await this.ds.manager.find(Product, { where: { active: true } });
+  async lowStock(branchId?: number | null) {
+    const all = await this.ds.manager.find(Product, { where: { active: true, ...(branchId ? { branch: { id: branchId } } : {}) } });
     return all.filter((p) => p.isLow());
   }
 
   async create(dto: ProductDto, user: AuthUser) {
-    const p = await this.ds.manager.save(this.ds.manager.create(Product, dto));
-    await this.audit.log(user, 'PRODUCT_CREATE', 'Product', p.id, `Thêm sản phẩm ${p.sku} "${p.name}"`, null, dto);
+    const { branchId, ...rest } = dto;
+    const branch = await this.branches.resolve(branchId, user.employeeId);
+    if (await this.ds.manager.existsBy(Product, { sku: dto.sku, branch: { id: branch.id } })) {
+      throw new BusinessRuleError('BR-09', `Chi nhánh ${branch.name} đã có sản phẩm mã ${dto.sku}`);
+    }
+    const p = await this.ds.manager.save(this.ds.manager.create(Product, { ...rest, branch }));
+    await this.audit.log(user, 'PRODUCT_CREATE', 'Product', p.id, `Thêm sản phẩm ${p.sku} "${p.name}" cho ${branch.name}`, null, dto);
     return p;
+  }
+
+  /** Dòng sản phẩm phải thuộc đúng chi nhánh đang thao tác, tránh trừ/ nhập lẫn kho chi nhánh khác. */
+  private assertBranch(product: Product, branchId: number | null | undefined, from?: { name: string }) {
+    if (branchId && product.branch?.id !== branchId) {
+      throw new BusinessRuleError('BR-09', `"${product.name}" không thuộc ${from?.name ?? 'chi nhánh này'}`);
+    }
   }
 
   async update(id: number, dto: UpdateProductDto, user: AuthUser) {
@@ -87,17 +122,19 @@ export class InventoryService {
   async receipt(dto: ReceiptDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const ref = await this.codes.next('PN', m);
+      const branch = await this.branches.resolve(dto.branchId, user.employeeId, m);
       const out: InventoryTransaction[] = [];
       for (const l of dto.lines) {
         await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [l.productId]);
         const p = await m.findOneBy(Product, { id: l.productId });
         if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
+        this.assertBranch(p, branch.id, branch);
         p.stock += l.quantity;
         await m.save(p);
         out.push(await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
       }
-      await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, dto.lines, m);
-      return { reference: ref, transactions: out };
+      await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref} tại ${branch.name}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, dto.lines, m);
+      return { reference: ref, branch, transactions: out };
     });
   }
 
@@ -111,6 +148,7 @@ export class InventoryService {
       await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [dto.productId]);
       const p = await m.findOneBy(Product, { id: dto.productId });
       if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
+      this.assertBranch(p, dto.branchId, p.branch);
       const delta = dto.type === InventoryTxType.ADJUSTMENT ? dto.quantity : -Math.abs(dto.quantity);
       if (!this.rules.allowNegativeStock && p.stock + delta < 0) throw new BusinessRuleError('BR-09', `Tồn kho "${p.name}" không đủ (còn ${p.stock})`);
       p.stock += delta;
@@ -121,8 +159,54 @@ export class InventoryService {
     });
   }
 
-  transactions(productId?: number) {
-    return this.ds.manager.find(InventoryTransaction, { where: productId ? { product: { id: productId } } : {}, order: { createdAt: 'DESC' }, take: 200 });
+  transactions(productId?: number, branchId?: number | null) {
+    return this.ds.manager.find(InventoryTransaction, {
+      where: { ...(productId ? { product: { id: productId } } : {}), ...(branchId ? { product: { branch: { id: branchId } } } : {}) },
+      order: { createdAt: 'DESC' },
+      take: 200,
+    });
+  }
+
+  /**
+   * Phiếu chuyển kho giữa hai chi nhánh: xuất ở chi nhánh gửi, nhập ở chi nhánh nhận trong cùng một giao dịch.
+   * Tổng tồn toàn hệ thống không đổi; sản phẩm chưa có ở chi nhánh nhận thì tạo dòng tồn mới cùng mã SKU.
+   * ponytail: hai chân phiếu ghi bằng ADJUSTMENT + reference "PC-nnnnn" (không thêm loại mới vào InventoryTxType
+   * của TV1); tách thành TRANSFER_OUT/TRANSFER_IN khi báo cáo kho cần phân biệt.
+   */
+  async transfer(dto: TransferDto, user: AuthUser) {
+    if (dto.fromBranchId === dto.toBranchId) throw new BusinessRuleError('BR-09', 'Chi nhánh gửi và chi nhánh nhận phải khác nhau');
+    return this.ds.transaction(async (m) => {
+      const from = await this.branches.get(dto.fromBranchId, m);
+      const to = await this.branches.get(dto.toBranchId, m);
+      const ref = await this.codes.next('PC', m);
+      const moves: InventoryTransaction[] = [];
+      for (const l of dto.lines) {
+        await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [l.productId]);
+        const source = await m.findOneBy(Product, { id: l.productId });
+        if (!source) throw new NotFoundException('Không tìm thấy sản phẩm');
+        this.assertBranch(source, from.id, from);
+        let dest = await m.findOne(Product, { where: { sku: source.sku, branch: { id: to.id } } });
+        if (!dest) dest = m.create(Product, { sku: source.sku, name: source.name, kind: source.kind, unit: source.unit, price: source.price, minStock: source.minStock, active: source.active, stock: 0, branch: to });
+        applyTransfer(source, dest, l.quantity, this.rules.allowNegativeStock);
+        await m.save(dest);
+        await m.save(source);
+        const recordedBy = user.employeeId ? ({ id: user.employeeId } as any) : null;
+        moves.push(await m.save(m.create(InventoryTransaction, { product: source, type: InventoryTxType.ADJUSTMENT, quantity: -l.quantity, stockAfter: source.stock, unitCost: 0, reference: ref, note: `Chuyển kho ${from.code} → ${to.code}`, recordedBy })));
+        moves.push(await m.save(m.create(InventoryTransaction, { product: dest, type: InventoryTxType.ADJUSTMENT, quantity: l.quantity, stockAfter: dest.stock, unitCost: 0, reference: ref, note: `Nhận chuyển kho ${from.code} → ${to.code}`, recordedBy })));
+      }
+      await this.audit.log(user, 'INVENTORY_TRANSFER', 'InventoryTransaction', ref, `Phiếu chuyển kho ${ref}: ${from.name} → ${to.name}, ${moves.length / 2} mặt hàng${dto.note ? ': ' + dto.note : ''}`, null, dto.lines, m);
+      return { reference: ref, from, to, transactions: moves };
+    });
+  }
+
+  /** Các phiếu chuyển kho gần đây (gộp hai chân theo số phiếu). */
+  async transfers(branchId?: number | null) {
+    const where: any = { reference: Like('PC-%') };
+    if (branchId) where.product = { branch: { id: branchId } };
+    const rows = await this.ds.manager.find(InventoryTransaction, { where, order: { createdAt: 'DESC' }, take: 400 });
+    const byRef = new Map<string, InventoryTransaction[]>();
+    for (const t of rows) byRef.set(t.reference!, [...(byRef.get(t.reference!) ?? []), t]);
+    return [...byRef].map(([reference, lines]) => ({ reference, createdAt: lines[0].createdAt, lines }));
   }
 }
 
@@ -132,13 +216,13 @@ export class InventoryController {
   constructor(private readonly svc: InventoryService) {}
 
   @Roles(...STAFF_ROLES) @Get('products')
-  list(@Query('kind') kind?: ProductKind) {
-    return this.svc.list(kind);
+  list(@Query('kind') kind?: ProductKind, @Query('branchId') branchId?: string) {
+    return this.svc.list(kind, branchId ? Number(branchId) : null);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('low-stock')
-  low() {
-    return this.svc.lowStock();
+  low(@Query('branchId') branchId?: string) {
+    return this.svc.lowStock(branchId ? Number(branchId) : null);
   }
 
   @Roles(Role.OWNER) @Post('products')
@@ -162,8 +246,18 @@ export class InventoryController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('transactions')
-  transactions(@Query('productId') productId?: string) {
-    return this.svc.transactions(productId ? Number(productId) : undefined);
+  transactions(@Query('productId') productId?: string, @Query('branchId') branchId?: string) {
+    return this.svc.transactions(productId ? Number(productId) : undefined, branchId ? Number(branchId) : null);
+  }
+
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('transfers')
+  transfer(@Body() dto: TransferDto, @CurrentUser() u: AuthUser) {
+    return this.svc.transfer(dto, u);
+  }
+
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('transfers')
+  transfers(@Query('branchId') branchId?: string) {
+    return this.svc.transfers(branchId ? Number(branchId) : null);
   }
 }
 

@@ -4,6 +4,8 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { dbOptions } from './entities';
+import { BranchesModule } from './branches/branches.module';
+import { LoyaltyModule } from './loyalty/loyalty.module';
 import { AuthGuard } from './common/auth.guard';
 import { RateLimitGuard } from './common/rate-limit';
 import { SharedModule } from './common/shared.services';
@@ -32,6 +34,8 @@ import { PayrollModule } from './payroll/payroll.module';
       useFactory: (c: ConfigService) => ({ secret: c.get('JWT_SECRET', 'dev-secret'), signOptions: { expiresIn: '12h' } }),
     }),
     SharedModule,
+    BranchesModule,
+    LoyaltyModule,
     AuthModule,
     CatalogModule,
     EmployeesModule,

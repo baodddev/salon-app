@@ -1,6 +1,7 @@
 import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { ComplaintStatus, ConsultationResult, EquipmentStatus } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { Invoice } from '../billing/billing.entities';
@@ -64,6 +65,10 @@ export class Equipment extends BaseEntity {
   @Column({ length: 120 })
   name: string;
 
+  /** Thiết bị thuộc chi nhánh nào: BR-14 chỉ đếm máy dùng được của chi nhánh đó. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
+
   /** Loại tài nguyên (EQUIPMENT_KINDS): ghế, giường gội, máy hấp... — dịch vụ tham chiếu loại này (BR-14). */
   @Column({ length: 20, default: 'KHAC' })
   kind: string;
@@ -118,6 +123,10 @@ export class ExpenseRecord extends BaseEntity {
 
   @Column({ type: 'text' })
   content: string;
+
+  /** Chi phí hạch toán cho chi nhánh nào. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @ManyToOne(() => Employee, { nullable: true, eager: true })
   recordedBy: Employee | null;

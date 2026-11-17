@@ -10,6 +10,7 @@ import { SalonService } from '../catalog/service.entity';
 import { Employee } from '../employees/employee.entities';
 import { Appointment } from '../appointments/appointment.entities';
 import { AppointmentsModule } from '../appointments/appointments.module';
+import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Customer } from '../customers/customer.entity';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
@@ -67,6 +68,7 @@ export class SessionsService {
     private readonly audit: AuditService,
     private readonly appts: AppointmentsService,
     private readonly codes: CodeService,
+    private readonly branches: BranchesService,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -82,15 +84,17 @@ export class SessionsService {
     return s;
   }
 
-  chairs() {
-    return freeChairs(this.ds.manager);
+  /** Ghế trống của chi nhánh mà nhân viên đang làm việc. */
+  async chairs(user: AuthUser) {
+    const branch = await this.branches.resolve(null, user.employeeId);
+    return freeChairs(this.ds.manager, branch.id);
   }
 
   /** Đổi / gỡ ghế của phiên đang phục vụ. */
   async setChair(id: number, chair: string | null, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const s = await this.get(id, m);
-      if (chair && chair !== s.chair && !(await freeChairs(m)).includes(chair)) {
+      if (chair && chair !== s.chair && !(await freeChairs(m, s.branch?.id ?? null)).includes(chair)) {
         throw new BusinessRuleError('BR-14', `Ghế ${chair} không trống hoặc đang hỏng/bảo trì`);
       }
       const before = s.chair;
@@ -361,8 +365,8 @@ export class SessionsController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('chairs/free')
-  chairs() {
-    return this.svc.chairs();
+  chairs(@CurrentUser() u: AuthUser) {
+    return this.svc.chairs(u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Patch(':id/chair')

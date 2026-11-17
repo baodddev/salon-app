@@ -23,6 +23,8 @@ export class BookingDto {
   @Matches(TIME) time: string;
   @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) serviceIds: number[];
   @IsOptional() @IsInt() stylistId?: number | null;
+  /** Chi nhánh muốn đặt; bỏ trống = chi nhánh mặc định. */
+  @IsOptional() @IsInt() branchId?: number | null;
   @IsOptional() @IsString() note?: string;
   @IsOptional() @ValidateNested() @Type(() => ContactDto) customer?: ContactDto;
 }
@@ -62,6 +64,7 @@ export class QueueDto {
 export class WalkInDto {
   @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) serviceIds: number[];
   @IsOptional() @IsInt() stylistId?: number | null;
+  @IsOptional() @IsInt() branchId?: number | null;
   @IsOptional() @ValidateNested() @Type(() => ContactDto) customer?: ContactDto;
   @IsOptional() @IsString() walkInName?: string;
 }
@@ -73,11 +76,17 @@ const STAFF_DESK = [Role.OWNER, Role.RECEPTIONIST];
 export class AppointmentsController {
   constructor(private readonly svc: AppointmentsService) {}
 
-  /** GET /appointments/availability?date=2026-10-22&serviceIds=1,3&stylistId=2 */
+  /** GET /appointments/availability?date=2026-10-22&serviceIds=1,3&branchId=1&stylistId=2 */
   @Public() @Get('availability')
-  availability(@Query('date') date: string, @Query('serviceIds') serviceIds: string, @Query('stylistId') stylistId?: string, @Query('excludeAppointmentId') exclude?: string) {
+  availability(
+    @Query('date') date: string,
+    @Query('serviceIds') serviceIds: string,
+    @Query('branchId') branchId?: string,
+    @Query('stylistId') stylistId?: string,
+    @Query('excludeAppointmentId') exclude?: string,
+  ) {
     return this.svc.availability(
-      { date, serviceIds: (serviceIds ?? '').split(',').filter(Boolean).map(Number), stylistId: stylistId ? Number(stylistId) : null },
+      { date, serviceIds: (serviceIds ?? '').split(',').filter(Boolean).map(Number), stylistId: stylistId ? Number(stylistId) : null, branchId: branchId ? Number(branchId) : null },
       exclude ? Number(exclude) : undefined,
     );
   }
@@ -99,10 +108,12 @@ export class AppointmentsController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT) @Get()
-  list(@CurrentUser() u: AuthUser, @Query('date') date?: string) {
+  list(@CurrentUser() u: AuthUser, @Query('date') date?: string, @Query('branchId') branchId?: string) {
     const d = date ?? vnDateString(new Date());
     // Thợ chỉ thấy lịch của chính mình (SRS §22).
-    return u.role === Role.STYLIST || u.role === Role.ASSISTANT ? this.svc.listForEmployee(u.employeeId!, d) : this.svc.listByDate(d);
+    return u.role === Role.STYLIST || u.role === Role.ASSISTANT
+      ? this.svc.listForEmployee(u.employeeId!, d)
+      : this.svc.listByDate(d, branchId ? Number(branchId) : null);
   }
 
   @Roles(...STAFF_DESK, Role.CUSTOMER) @Get(':id')

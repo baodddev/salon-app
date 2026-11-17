@@ -1,6 +1,7 @@
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { AppointmentSource, AppointmentStatus, DepositStatus, QueueStatus } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { SalonService } from '../catalog/service.entity';
@@ -26,6 +27,10 @@ export class Appointment extends BaseEntity {
 
   @ManyToOne(() => Customer, { eager: true })
   customer: Customer;
+
+  /** Chi nhánh nhận lịch; mọi kiểm tra thợ, ca, ghế, thiết bị, giờ mở cửa đều theo chi nhánh này. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @Index()
   @Column({ type: 'timestamptz' })
@@ -136,10 +141,13 @@ export class AppointmentItem extends BaseEntity {
   quotedPrice: number;
 }
 
-/** Ngày nghỉ lễ / salon đóng cửa: chặn đặt lịch (FR-05). */
+/** Ngày nghỉ lễ / salon đóng cửa: chặn đặt lịch (FR-05). Mỗi chi nhánh có lịch nghỉ riêng. */
 @Entity('closed_days')
+@Unique(['branch', 'date'])
 export class ClosedDay extends BaseEntity {
-  @Index({ unique: true })
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
+
   @Column({ type: 'date' })
   date: string;
 

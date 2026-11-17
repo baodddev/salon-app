@@ -3,11 +3,14 @@ import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
 import { IsDateString, IsEnum, IsIn, IsInt, IsOptional, IsString, Min } from 'class-validator';
 import { Between, DataSource, EntityManager, In, MoreThan } from 'typeorm';
+import { AppointmentsModule } from '../appointments/appointments.module';
+import { AppointmentsService } from '../appointments/appointments.service';
 import { AppointmentItem } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { AuditLog, Complaint, ComplaintHistory, Consultation, Equipment, ExpenseRecord, MaintenanceRecord } from './operations.entities';
 import { Invoice } from '../billing/billing.entities';
+import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { BLOCKING_STATUSES, ComplaintStatus, ConsultationResult, EQUIPMENT_KINDS, EquipmentStatus, Role, STAFF_ROLES } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
@@ -31,6 +34,8 @@ export class ComplaintUpdateDto {
 export class EquipmentDto {
   @IsString() code: string;
   @IsString() name: string;
+  /** Chi nhánh sở hữu thiết bị; bỏ trống = chi nhánh của người tạo. */
+  @IsOptional() @IsInt() branchId?: number;
   @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS)) kind?: string;
   @IsOptional() @IsString() location?: string;
   @IsOptional() @IsDateString() purchaseDate?: string;
@@ -49,6 +54,8 @@ export class MaintenanceDto {
 
 export class ExpenseDto {
   @IsDateString() date: string;
+  /** Chi nhánh hạch toán khoản chi; bỏ trống = chi nhánh của người ghi. */
+  @IsOptional() @IsInt() branchId?: number;
   @IsString() category: string;
   @IsInt() @Min(0, { message: 'Số tiền không được âm (BR-06)' }) amount: number;
   @IsString() content: string;
@@ -75,7 +82,13 @@ const COMPLAINT_FLOW: Record<ComplaintStatus, ComplaintStatus[]> = {
 
 @Injectable()
 export class OperationsService {
-  constructor(@InjectDataSource() private readonly ds: DataSource, private readonly codes: CodeService, private readonly audit: AuditService) {}
+  constructor(
+    @InjectDataSource() private readonly ds: DataSource,
+    private readonly codes: CodeService,
+    private readonly audit: AuditService,
+    private readonly branches: BranchesService,
+    private readonly appts: AppointmentsService,
+  ) {}
 
   // ---- Khiếu nại
   listComplaints(status?: ComplaintStatus) {
@@ -140,30 +153,38 @@ export class OperationsService {
    * Lịch tương lai cần loại máy `kind` mà số máy dùng được không đủ chạy cùng lúc (sau khi máy hỏng/bảo trì).
    * Chỉ cảnh báo; lễ tân liên hệ khách để dời lịch hoặc sửa máy kịp.
    */
-  private async equipmentConflicts(m: EntityManager, kind: string | null) {
+  private async equipmentConflicts(m: EntityManager, kind: string | null, branchId: number | null) {
     if (!kind) return [];
-    const units = await m.countBy(Equipment, { kind, status: EquipmentStatus.IN_USE });
+    const units = await m.countBy(Equipment, { kind, status: EquipmentStatus.IN_USE, ...(branchId ? { branch: { id: branchId } } : {}) });
     const items = (await m.find(AppointmentItem, {
-      where: { startAt: MoreThan(new Date()), appointment: { status: In(BLOCKING_STATUSES) } },
+      where: { startAt: MoreThan(new Date()), appointment: { status: In(BLOCKING_STATUSES), ...(branchId ? { branch: { id: branchId } } : {}) } },
       relations: { appointment: true },
       order: { startAt: 'ASC' },
     })).filter((i) => i.service.requiredEquipment === kind);
     const hit = new Map<number, { id: number; code: string; startAt: Date; customer: string }>();
+    // Số lịch dùng cùng loại máy tại một thời điểm vượt số máy dùng được → cần dời lịch.
     for (const i of items) {
       const concurrent = items.filter((j) => j.startAt <= i.startAt && j.endAt > i.startAt).length;
       if (concurrent > units) hit.set(i.appointment.id, { id: i.appointment.id, code: i.appointment.code, startAt: i.appointment.startAt, customer: i.appointment.customer.fullName });
     }
-    return [...hit.values()];
+    // Kèm giờ trống gần nhất để lễ tân gọi khách dời lịch (SL-12).
+    return Promise.all([...hit.values()].map(async (x) => ({ ...x, suggestedSlot: await this.appts.suggestSlot(x.id, m) })));
   }
 
   async saveEquipment(dto: Partial<EquipmentDto>, user: AuthUser, id?: number) {
     return this.ds.transaction(async (m) => {
-      const e = id ? await m.findOneByOrFail(Equipment, { id }) : m.create(Equipment);
+      const { branchId, ...rest } = dto;
+      const e = id ? await m.findOneByOrFail(Equipment, { id }) : m.create(Equipment, { branch: await this.branches.resolve(branchId, user.employeeId, m) });
+      if (id && branchId) e.branch = await this.branches.get(branchId, m);
       const before = id ? { kind: e.kind, status: e.status, name: e.name } : null;
-      Object.assign(e, dto);
+      Object.assign(e, rest);
       const saved = await m.save(e);
-      const affected = await this.equipmentConflicts(m, saved.kind);
-      await this.audit.log(user, id ? 'EQUIPMENT_UPDATE' : 'EQUIPMENT_CREATE', 'Equipment', saved.id, `${id ? 'Cập nhật' : 'Thêm'} thiết bị ${saved.code} ${saved.name} (${saved.status})${affected.length ? ` — ${affected.length} lịch thiếu máy` : ''}`, before, dto, m);
+      const affected = await this.equipmentConflicts(m, saved.kind, saved.branch?.id ?? null);
+      await this.audit.log(
+        user, id ? 'EQUIPMENT_UPDATE' : 'EQUIPMENT_CREATE', 'Equipment', saved.id,
+        `${id ? 'Cập nhật' : 'Thêm'} thiết bị ${saved.code} ${saved.name} (${saved.status})${affected.length ? ` — ${affected.length} lịch thiếu máy, đã đề xuất giờ dời` : ''}`,
+        before, affected.length ? { ...dto, affectedAppointments: affected } : dto, m,
+      );
       return Object.assign(saved, { affectedAppointments: affected });
     });
   }
@@ -176,9 +197,9 @@ export class OperationsService {
       if (dto.newStatus) e.status = dto.newStatus;
       await m.save(e);
       if (dto.cost > 0) {
-        await m.save(m.create(ExpenseRecord, { date: dto.date, category: 'SỬA CHỮA', amount: dto.cost, content: `Bảo trì ${e.code} ${e.name}: ${dto.description}`, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
+        await m.save(m.create(ExpenseRecord, { date: dto.date, category: 'SỬA CHỮA', amount: dto.cost, content: `Bảo trì ${e.code} ${e.name}: ${dto.description}`, branch: e.branch ?? (await this.branches.defaultBranch(m)), recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
       }
-      const affected = await this.equipmentConflicts(m, e.kind);
+      const affected = await this.equipmentConflicts(m, e.kind, e.branch?.id ?? null);
       await this.audit.log(user, 'EQUIPMENT_MAINTENANCE', 'Equipment', id, `Bảo trì ${e.code}: ${dto.description} (${dto.cost}đ)${before !== e.status ? `, ${before} → ${e.status}` : ''}${affected.length ? ` — ${affected.length} lịch thiếu máy` : ''}`, null, null, m);
       return Object.assign(await m.findOneByOrFail(Equipment, { id }), { affectedAppointments: affected });
     });
@@ -194,9 +215,13 @@ export class OperationsService {
 
   async saveExpense(dto: Partial<ExpenseDto>, user: AuthUser, id?: number) {
     const repo = this.ds.getRepository(ExpenseRecord);
-    const x = id ? await repo.findOneByOrFail({ id }) : repo.create({ recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null });
+    const { branchId, ...rest } = dto;
+    const x = id
+      ? await repo.findOneByOrFail({ id })
+      : repo.create({ branch: await this.branches.resolve(branchId, user.employeeId), recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null });
     const before = id ? { ...x } : null;
-    Object.assign(x, dto);
+    Object.assign(x, rest);
+    if (id && branchId) x.branch = await this.branches.get(branchId);
     const saved = await repo.save(x);
     await this.audit.log(user, id ? 'EXPENSE_UPDATE' : 'EXPENSE_CREATE', 'ExpenseRecord', saved.id, `${id ? 'Sửa' : 'Ghi'} khoản chi ${saved.content} (${saved.amount}đ)`, before, saved);
     return saved;
@@ -393,7 +418,7 @@ export class OperationsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog])],
+  imports: [TypeOrmModule.forFeature([Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog]), AppointmentsModule],
   controllers: [OperationsController],
   providers: [OperationsService],
 })
