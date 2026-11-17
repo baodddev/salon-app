@@ -15,6 +15,7 @@ import Policy from './pages/Policy';
 import NotFound from './pages/NotFound';
 import Notifier from './components/Notifier';
 import { FORCE_CHANGE_PATH } from './pages/Login';
+import { useLanguage } from './lib/language';
 
 /** Cuộn tới #anchor khi đổi trang, hoặc lên đầu trang. */
 function ScrollManager() {
@@ -41,10 +42,11 @@ function ForcePasswordGuard() {
 
 export default function App() {
   const { theme, toggle } = useTheme('light');
+  const { t } = useLanguage();
   return (
     <div className="app">
       <a className="skip-link" href="#noi-dung">
-        Bỏ qua tới nội dung chính
+        {t('text001')}
       </a>
       <ScrollManager />
       <ForcePasswordGuard />

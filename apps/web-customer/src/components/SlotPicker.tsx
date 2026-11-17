@@ -1,3 +1,5 @@
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@salon/shared/api';
 import { shortDay, todayVN } from '@salon/shared/format';
@@ -20,6 +22,7 @@ interface Props {
 
 /** Dải 14 ngày + lưới khung giờ lấy từ GET /appointments/availability. */
 export default function SlotPicker({ serviceIds, stylistId, date, time, onDateChange, onTimeChange, onAvailability, days = 14, excludeAppointmentId, idPrefix = 'slot' }: Props) {
+  const { language, t } = useLanguage();
   const [avail, setAvail] = useState<Availability | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -46,14 +49,14 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
         if (!alive) return;
         setAvail(null);
         onAvailability?.(null);
-        setError(e.message);
+        setError(customerError(e, language));
       })
       .finally(() => alive && setLoading(false));
     return () => {
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, key, stylistId, excludeAppointmentId]);
+  }, [date, key, stylistId, excludeAppointmentId, language]);
 
   const stripRef = useRef<HTMLDivElement>(null);
   // Đưa ngày đang chọn vào tầm nhìn của dải ngày (không cuộn cả trang)
@@ -68,7 +71,7 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
 
   return (
     <div className="stack">
-      <div className="date-strip" ref={stripRef} role="group" aria-label="Chọn ngày">
+      <div className="date-strip" ref={stripRef} role="group" aria-label={t('text091')}>
         {dayList.map((d, i) => {
           const [dow, dm] = shortDay(d).split(' ');
           const on = d === date;
@@ -78,29 +81,29 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
               type="button"
               className="date-pill"
               aria-pressed={on}
-              aria-label={`${i === 0 ? 'Hôm nay, ' : ''}${shortDay(d)}`}
+              aria-label={`${i === 0 ? t('text092') : ''}${language === 'vi' ? shortDay(d) : new Intl.DateTimeFormat('en', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${d}T12:00:00+07:00`))}`}
               onClick={() => {
                 onDateChange(d);
                 onTimeChange(null);
               }}
             >
-              <span className="date-pill__dow">{i === 0 ? 'Hôm nay' : dow}</span>
+              <span className="date-pill__dow">{i === 0 ? t('text008') : language === 'vi' ? dow : new Intl.DateTimeFormat('en', { weekday: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${d}T12:00:00+07:00`))}</span>
               <span className="date-pill__num">{dm.slice(0, 2)}</span>
-              <span className="date-pill__month">Th{Number(dm.slice(3))}</span>
+              <span className="date-pill__month">{language === 'vi' ? `Th${Number(dm.slice(3))}` : new Intl.DateTimeFormat('en', { month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${d}T12:00:00+07:00`))}</span>
             </button>
           );
         })}
       </div>
 
       {!serviceIds.length ? (
-        <p className="muted">Chọn ít nhất một dịch vụ để xem khung giờ còn trống.</p>
+        <p className="muted">{t('text093')}</p>
       ) : error ? (
         <div className="alert bad" role="alert">
           {error}
         </div>
       ) : (
         <>
-          <div className="slot-grid" role="group" aria-label={`Khung giờ ngày ${shortDay(date)}`} aria-busy={loading} id={`${idPrefix}-grid`}>
+          <div className="slot-grid" role="group" aria-label={language === 'vi' ? `Khung giờ ngày ${shortDay(date)}` : `Times for ${new Intl.DateTimeFormat('en', { dateStyle: 'long', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${date}T12:00:00+07:00`))}`} aria-busy={loading} id={`${idPrefix}-grid`}>
             {avail?.slots.map((s) => {
               const on = s.time === time;
               return (
@@ -110,8 +113,8 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
                   className="slot"
                   aria-pressed={on}
                   disabled={!s.available}
-                  title={s.available ? undefined : s.reason}
-                  aria-label={s.available ? `${s.time} — còn trống` : `${s.time} — ${s.reason ?? 'không khả dụng'}`}
+                  title={s.available ? undefined : t(s.reason ?? 'Không khả dụng', 'Unavailable')}
+                  aria-label={s.available ? `${s.time} — ${t('text094')}` : `${s.time} — ${t(s.reason ?? 'không khả dụng', 'unavailable')}`}
                   onClick={() => onTimeChange(on ? null : s.time)}
                 >
                   {s.time}
@@ -119,24 +122,24 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
               );
             })}
           </div>
-          {loading && !avail && <p className="muted small">Đang tải khung giờ…</p>}
+          {loading && !avail && <p className="muted small">{t('text095')}</p>}
           {avail && freeCount === 0 && (
             <div className="alert warn" role="status">
-              Ngày này đã hết khung giờ phù hợp với dịch vụ đã chọn. Vui lòng chọn ngày khác hoặc stylist khác.
+              {t('text096')}
             </div>
           )}
           <div className="legend small muted" aria-hidden="true">
             <span className="legend__item">
-              <span className="legend__swatch legend__swatch--free" /> Còn trống
+              <span className="legend__swatch legend__swatch--free" /> {t('text097')}
             </span>
             <span className="legend__item">
-              <span className="legend__swatch legend__swatch--on" /> Đang chọn
+              <span className="legend__swatch legend__swatch--on" /> {t('text098')}
             </span>
             <span className="legend__item">
-              <span className="legend__swatch legend__swatch--off" /> Không khả dụng (rê chuột để xem lý do)
+              <span className="legend__swatch legend__swatch--off" /> {t('text099')}
             </span>
           </div>
-          <p className="small muted">Gạch ngang: đã qua giờ, ngoài giờ mở cửa, hết stylist phù hợp hoặc không còn thợ phụ hỗ trợ trong khung giờ này.</p>
+          <p className="small muted">{t('text100')}</p>
         </>
       )}
     </div>

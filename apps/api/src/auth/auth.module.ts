@@ -22,38 +22,38 @@ import { BusinessRuleError } from '../common/business.error';
 
 
 export class LoginDto {
-  @IsString() @IsNotEmpty({ message: 'Nhập tài khoản' }) username: string;
-  @IsString() @IsNotEmpty({ message: 'Nhập mật khẩu' }) password: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập tài khoản' }) username: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu' }) password: string;
 }
 
 export class RegisterDto {
-  @IsString() @IsNotEmpty({ message: 'Nhập họ tên' }) @MaxLength(120) fullName: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập họ tên' }) @MaxLength(120, { message: '$property không được vượt quá $constraint1 ký tự' }) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password: string;
-  @IsOptional() @IsString() birthDate?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
 }
 
 export class ChangePasswordDto {
-  @IsString() @IsNotEmpty({ message: 'Nhập mật khẩu hiện tại' }) oldPassword: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu hiện tại' }) oldPassword: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) newPassword: string;
 }
 
 export class ForgotPasswordDto {
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
-  @IsString() @IsNotEmpty({ message: 'Nhập họ tên' }) fullName: string;
-  @IsOptional() @IsString() @MaxLength(500) note?: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập họ tên' }) fullName: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(500, { message: '$property không được vượt quá $constraint1 ký tự' }) note?: string;
 }
 
 export class CreateAccountDto {
-  @IsInt() employeeId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
   /** Mặc định = mã nhân viên */
-  @IsOptional() @IsString() @Matches(/^[A-Za-z0-9._-]{3,40}$/, { message: 'Tên đăng nhập 3–40 ký tự, không dấu, không khoảng trắng' }) username?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @Matches(/^[A-Za-z0-9._-]{3,40}$/, { message: 'Tên đăng nhập 3–40 ký tự, không dấu, không khoảng trắng' }) username?: string;
   /** Bỏ trống để hệ thống tạo mật khẩu tạm */
   @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
 }
 
 export class UpdateAccountDto {
-  @IsOptional() @IsBoolean() active?: boolean;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class ResetPasswordDto {
@@ -62,7 +62,7 @@ export class ResetPasswordDto {
 }
 
 export class HandleResetRequestDto {
-  @IsIn(['DONE', 'REJECTED']) status: 'DONE' | 'REJECTED';
+  @IsIn(['DONE', 'REJECTED'], { message: '$property phải là một trong các giá trị cho phép' }) status: 'DONE' | 'REJECTED';
 }
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {

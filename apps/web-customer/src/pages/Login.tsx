@@ -1,6 +1,7 @@
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
-import { ApiError } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
 import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
@@ -13,6 +14,7 @@ export function safeNext(v: string | null) {
 export const FORCE_CHANGE_PATH = '/doi-mat-khau?bat-buoc=1';
 
 export default function Login() {
+  const { language, t, translateStored } = useLanguage();
   const { user, login, logout } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -28,8 +30,8 @@ export default function Login() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     const errs: typeof errors = {};
-    if (!phone.trim()) errs.phone = 'Vui lòng nhập số điện thoại.';
-    if (!password) errs.password = 'Vui lòng nhập mật khẩu.';
+    if (!phone.trim()) errs.phone = t('text246');
+    if (!password) errs.password = t('text247');
     setErrors(errs);
     if (errs.phone || errs.password) return;
     setBusy(true);
@@ -37,12 +39,12 @@ export default function Login() {
       const u = await login(phone.replace(/\s/g, ''), password);
       if (u.role !== 'CUSTOMER') {
         logout();
-        setErrors({ form: 'Tài khoản nhân viên vui lòng đăng nhập tại cổng nhân viên.' });
+        setErrors({ form: t('text248') });
         return;
       }
       navigate(u.mustChangePassword ? FORCE_CHANGE_PATH : next, { replace: true });
     } catch (err) {
-      setErrors({ form: err instanceof ApiError ? err.message : 'Không đăng nhập được. Vui lòng thử lại.' });
+      setErrors({ form: customerError(err, language) });
     } finally {
       setBusy(false);
     }
@@ -51,11 +53,11 @@ export default function Login() {
   const qs = nextParam ? `?next=${encodeURIComponent(next)}` : '';
 
   return (
-    <AuthShell eyebrow="Thành viên Atelier" title="Đăng nhập" lead="Dùng số điện thoại đã đăng ký để xem và quản lý lịch hẹn, lịch sử dịch vụ.">
+    <AuthShell eyebrow={t('text229')} title={t('text089')} lead={t('text249')}>
       <form className="stack" onSubmit={submit} noValidate>
         <div className="field">
           <label htmlFor="login-phone" className="lbl">
-            Số điện thoại
+            {t('text074')}
           </label>
           <input
             id="login-phone"
@@ -71,28 +73,28 @@ export default function Login() {
           />
           {errors.phone && (
             <span id="login-phone-err" className="field-error">
-              {errors.phone}
+              {translateStored(errors.phone)}
             </span>
           )}
         </div>
-        <PasswordField label="Mật khẩu" value={password} onChange={setPassword} autoComplete="current-password" error={errors.password} />
+        <PasswordField label={t('text250')} value={password} onChange={setPassword} autoComplete="current-password" error={errors.password} />
         <div className="spread small-14">
           <span />
-          <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+          <Link to="/quen-mat-khau">{t('text251')}</Link>
         </div>
         {errors.form && (
           <div className="alert bad" role="alert">
-            {errors.form}
+            {translateStored(errors.form)}
           </div>
         )}
         <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>
-          {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          {busy ? t('text252') : t('text089')}
         </button>
         <p className="muted">
-          Chưa có tài khoản? <Link to={`/dang-ky${qs}`}>Đăng ký thành viên</Link>
+          {t('text253')} <Link to={`/dang-ky${qs}`}>{t('text235')}</Link>
         </p>
         <p className="small muted">
-          Không cần tài khoản để đặt lịch — <Link to="/dat-lich">đặt lịch ngay</Link>.
+          {t('text254')} <Link to="/dat-lich">{t('text255')}</Link>.
         </p>
       </form>
     </AuthShell>

@@ -51,6 +51,22 @@ td.nowrap { white-space: nowrap; }
 .site-nav a:hover, .sub-nav a:hover { color: var(--accent-ink); text-decoration: underline; text-underline-offset: 4px; }
 .site-header__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .site-header__actions .btn-outline[aria-current="page"] { border-color: var(--gold); }
+.language-select { position: relative; display: inline-flex; flex: 0 0 132px; align-items: center; width: 132px; height: 44px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--card); color: var(--text); transition: border-color .15s, box-shadow .15s, background .15s; }
+.language-select:hover { border-color: var(--gold); background: var(--accent-soft); }
+.language-select:focus-within { border-color: var(--gold); box-shadow: var(--focus); }
+.language-select select { width: 100%; height: 100%; appearance: none; border: 0; border-radius: inherit; outline: none; background: transparent; color: inherit; cursor: pointer; padding: 0 33px 0 38px; font: 600 13px/1 'Plus Jakarta Sans', system-ui, sans-serif; }
+.language-select option { background: var(--card); color: var(--text); }
+.language-select__globe, .language-select__chevron { position: absolute; pointer-events: none; color: var(--accent-ink); }
+.language-select__globe { left: 13px; width: 17px; height: 17px; }
+.language-select__chevron { right: 12px; width: 15px; height: 15px; }
+@media (min-width: 1024px) {
+  .site-header__inner { flex-wrap: nowrap; gap: 12px; }
+  .site-header .brand { flex-shrink: 0; font-size: 18px; white-space: nowrap; }
+  .site-nav { flex-wrap: nowrap; gap: 12px; font-size: 13px; }
+  .site-nav a { white-space: nowrap; }
+  .site-header__actions { flex-wrap: nowrap; flex-shrink: 0; }
+  .site-header__actions .btn { padding-right: 12px; padding-left: 12px; font-size: 13px; }
+}
 @media (max-width: 1023px) {
   .site-nav { order: 3; width: 100%; }
 }
@@ -58,6 +74,7 @@ td.nowrap { white-space: nowrap; }
   .site-nav { gap: 6px 16px; font-size: 13px; }
   .site-header__actions { width: 100%; }
   .site-header__actions .btn { flex: 1 1 auto; padding: 0 12px; }
+  .language-select { height: 48px; }
 }
 
 /* Footer */

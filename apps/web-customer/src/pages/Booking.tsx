@@ -1,3 +1,5 @@
+import { translateCatalog, useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { FormEvent, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '@salon/shared/api';
@@ -17,10 +19,10 @@ function canDo(st: Stylist, ids: number[]) {
 }
 
 /** Lý do không chọn thêm được dịch vụ (đã chọn thì luôn bỏ chọn được), null = chọn được. */
-function blockReason(svcId: number, picked: number[], stylist: Stylist | null, stylists: Stylist[]): string | null {
+function blockReason(svcId: number, picked: number[], stylist: Stylist | null, stylists: Stylist[], language: 'vi' | 'en'): string | null {
   if (picked.includes(svcId) || !stylists.length) return null;
-  if (stylist && !canDo(stylist, [svcId])) return `${stylist.fullName} không làm dịch vụ này`;
-  if (!stylists.some((st) => canDo(st, [...picked, svcId]))) return 'Chưa stylist nào làm kèm được với dịch vụ đã chọn';
+  if (stylist && !canDo(stylist, [svcId])) return language === 'vi' ? `${stylist.fullName} không làm dịch vụ này` : `${stylist.fullName} does not offer this service`;
+  if (!stylists.some((st) => canDo(st, [...picked, svcId]))) return language === 'vi' ? 'Chưa stylist nào làm kèm được với dịch vụ đã chọn' : 'No stylist can perform this together with the selected services';
   return null;
 }
 
@@ -29,6 +31,7 @@ function minutesUntil(date: string, time: string) {
 }
 
 export default function Booking() {
+  const { language, t, translateStored } = useLanguage();
   const [params] = useSearchParams();
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
@@ -75,13 +78,13 @@ export default function Booking() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!pickedIds.length) return setError('Vui lòng chọn ít nhất một dịch vụ.');
-    if (!time) return setError('Vui lòng chọn khung giờ còn trống.');
+    if (!pickedIds.length) return setError(t('text130'));
+    if (!time) return setError(t('text131'));
     if (!isCustomer) {
-      if (!fullName.trim()) return setError('Vui lòng nhập họ và tên.');
-      if (!PHONE_RE.test(phone.replace(/\s/g, ''))) return setError('Số điện thoại không hợp lệ (10–11 số, bắt đầu bằng 0).');
+      if (!fullName.trim()) return setError(t('text132'));
+      if (!PHONE_RE.test(phone.replace(/\s/g, ''))) return setError(t('text133'));
     }
-    if (!consent) return setError('Vui lòng đồng ý để salon lưu thông tin phục vụ đặt lịch.');
+    if (!consent) return setError(t('text134'));
     setSubmitting(true);
     try {
       const appt = await api<Appointment>('/appointments', {
@@ -97,7 +100,7 @@ export default function Booking() {
       setDone(appt);
       window.scrollTo({ top: 0 });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Không gửi được yêu cầu. Vui lòng thử lại.');
+      setError(customerError(err, language));
     } finally {
       setSubmitting(false);
     }
@@ -123,12 +126,12 @@ export default function Booking() {
     <div className="container page stack gap-24">
       <div className="spread align-end">
         <div className="stack gap-8">
-          <div className="label">Đặt lịch · {isCustomer ? 'Thành viên' : 'Không cần tài khoản'}</div>
-          <h1>Giữ một chỗ ngồi cho bạn</h1>
+          <div className="label">{t('text090')} · {isCustomer ? t('text121') : t('text135')}</div>
+          <h1>{t('text136')}</h1>
         </div>
         {!isCustomer && (
           <p className="muted">
-            Đã là thành viên? <Link to="/dang-nhap?next=/dat-lich">Đăng nhập để đặt nhanh</Link>
+            {t('text137')} <Link to="/dang-nhap?next=/dat-lich">{t('text138')}</Link>
           </p>
         )}
       </div>
@@ -140,62 +143,62 @@ export default function Booking() {
           <section className="card stack" aria-labelledby="b-step1">
             <div className="spread">
               <h2 id="b-step1" className="step-title">
-                1. Chọn dịch vụ
+                {t('text139')}
               </h2>
-              <div role="group" aria-label="Lọc theo kiểu tóc" className="segmented segmented--sm">
+              <div role="group" aria-label={t('text140')} className="segmented segmented--sm">
                 <button type="button" aria-pressed={audience === 'LONG'} onClick={() => setAud('LONG')}>
-                  Tóc dài / nữ
+                  {t('text141')}
                 </button>
                 <button type="button" aria-pressed={audience === 'SHORT'} onClick={() => setAud('SHORT')}>
-                  Tóc ngắn / nam
+                  {t('text142')}
                 </button>
               </div>
             </div>
-            {loading && <p className="muted">Đang tải dịch vụ…</p>}
+            {loading && <p className="muted">{t('text143')}</p>}
             <div className="grid gap-12" style={{ ['--min' as string]: '200px' }}>
               {shown.map((s) => {
-                const blocked = blockReason(s.id, pickedIds, stylist, stylists);
+                const blocked = blockReason(s.id, pickedIds, stylist, stylists, language);
                 const able = stylists.filter((st) => canDo(st, [...new Set([...pickedIds, s.id])])).length;
                 return (
                   <button key={s.id} type="button" className="pick pick--svc" aria-pressed={selected.includes(s.id)} disabled={!!blocked} onClick={() => toggleService(s.id)}>
-                    <span className="pick__name">{s.name}</span>
+                    <span className="pick__name">{translateCatalog(s.name, language)}</span>
                     <span className="small muted">
-                      {priceText(s, vnd)} · {s.durationMinutes} phút
+                      {priceText(s, vnd, language)} · {s.durationMinutes} {t('text144')}
                     </span>
                     {blocked ? (
                       <span className="small">{blocked}</span>
                     ) : (
-                      !stylist && stylists.length > 0 && <span className="small muted">{able} stylist làm được{pickedIds.length && !selected.includes(s.id) ? ' cùng các dịch vụ đã chọn' : ''}</span>
+                      !stylist && stylists.length > 0 && <span className="small muted">{t('bookingAvailable', { p0: able, p1: pickedIds.length && !selected.includes(s.id) ? t('bookingAvailableAll') : '' })}</span>
                     )}
-                    {s.depositRequired && <span className="small pick__tag">Cần đặt cọc</span>}
+                    {s.depositRequired && <span className="small pick__tag">{t('text145')}</span>}
                   </button>
                 );
               })}
             </div>
             {stylist && (
               <p className="small muted">
-                Đang hiện dịch vụ theo chuyên môn của <strong className="text">{stylist.fullName}</strong>.{' '}
+                {t('text146')} <strong className="text">{stylist.fullName}</strong>.{' '}
                 <button type="button" className="link-btn" onClick={() => setStylistId(null)}>
-                  Bỏ chọn stylist
+                  {t('text147')}
                 </button>
               </p>
             )}
-            <p className="small muted">Chưa chắc chọn gì? Chọn “Cắt tóc” và ghi chú mong muốn — stylist sẽ tư vấn và báo giá trước khi làm.</p>
+            <p className="small muted">{t('text148')}</p>
           </section>
 
           <section className="card stack" aria-labelledby="b-step2">
             <h2 id="b-step2" className="step-title">
-              2. Chọn stylist
+              {t('text149')}
             </h2>
             <div className="grid gap-12" style={{ ['--min' as string]: '150px' }}>
               <button type="button" className="pick" aria-pressed={stylistId === null} onClick={() => setStylistId(null)}>
-                <span className="pick__name">Salon tự phân công</span>
-                <span className="small muted">Nhanh nhất, theo chuyên môn</span>
+                <span className="pick__name">{t('text150')}</span>
+                <span className="small muted">{t('text151')}</span>
               </button>
               {stylists.map((st) => {
                 const ok = canDo(st, pickedIds);
-                const missing = picked.filter((s) => !canDo(st, [s.id])).map((s) => s.name);
-                const specialties = [...new Set(st.skills.map((k) => k.category))].join(' · ');
+                const missing = picked.filter((s) => !canDo(st, [s.id])).map((s) => translateCatalog(s.name, language));
+                const specialties = [...new Set(st.skills.map((k) => translateCatalog(k.category, language)))].join(' · ');
                 return (
                   <button
                     key={st.id}
@@ -208,9 +211,9 @@ export default function Booking() {
                     <span className="pick__name">{st.fullName}</span>
                     <span className="small muted">{st.level ?? 'Stylist'}</span>
                     {ok ? (
-                      specialties && <span className="small muted">Chuyên: {specialties}</span>
+                      specialties && <span className="small muted">{t('text152')}: {specialties}</span>
                     ) : (
-                      <span className="small">Không làm: {missing.join(', ')}</span>
+                      <span className="small">{t('text153')}: {missing.join(', ')}</span>
                     )}
                   </button>
                 );
@@ -220,7 +223,7 @@ export default function Booking() {
 
           <section className="card stack" aria-labelledby="b-step3">
             <h2 id="b-step3" className="step-title">
-              3. Chọn ngày &amp; giờ
+              {t('text154')}
             </h2>
             <SlotPicker
               serviceIds={pickedIds}
@@ -236,20 +239,20 @@ export default function Booking() {
 
           <section className="card stack" aria-labelledby="b-step4">
             <h2 id="b-step4" className="step-title">
-              4. Thông tin liên hệ
+              {t('text155')}
             </h2>
             {isCustomer ? (
               <p className="muted">
-                Bạn đang đặt lịch với tài khoản thành viên <strong className="text">{user?.name}</strong>.
+                {t('text156')} <strong className="text">{user?.name}</strong>.
               </p>
             ) : (
               <div className="grid" style={{ ['--min' as string]: '220px' }}>
                 <label className="field">
-                  <span>Họ và tên</span>
+                  <span>{t('text069')}</span>
                   <input className="input" autoComplete="name" placeholder="Nguyễn Văn A" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
                 </label>
                 <label className="field">
-                  <span>Số điện thoại</span>
+                  <span>{t('text074')}</span>
                   <input
                     className="input"
                     type="tel"
@@ -264,11 +267,11 @@ export default function Booking() {
               </div>
             )}
             <label className="field">
-              <span>Mong muốn / tình trạng tóc (không bắt buộc)</span>
+              <span>{t('text157')}</span>
               <textarea
                 className="input"
                 rows={3}
-                placeholder="Ví dụ: muốn nhuộm nâu lạnh, tóc đã tẩy 1 lần cách đây 3 tháng"
+                placeholder={t('text158')}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
               />
@@ -279,9 +282,9 @@ export default function Booking() {
                   setError(null);
                 }} required />
               <span className="muted">
-                Tôi đồng ý để salon lưu số điện thoại và lịch sử dịch vụ nhằm phục vụ đặt lịch (xem{' '}
+                {t('text159')}{' '}
                 <Link to="/chinh-sach" target="_blank" rel="noopener">
-                  chính sách bảo mật
+                  {t('text160')}
                 </Link>
                 ).
               </span>
@@ -289,60 +292,60 @@ export default function Booking() {
           </section>
         </div>
 
-        <aside className="sheet booking__aside stack" aria-label="Tóm tắt lịch hẹn">
-          <div className="label">Tóm tắt</div>
+        <aside className="sheet booking__aside stack" aria-label={t('text161')}>
+          <div className="label">{t('text162')}</div>
           <div className="stack gap-10">
             {picked.length ? (
               picked.map((s) => (
                 <div key={s.id} className="sum-row">
-                  <span>{s.name}</span>
-                  <strong>{priceText(s, vnd)}</strong>
+                  <span>{translateCatalog(s.name, language)}</span>
+                  <strong>{priceText(s, vnd, language)}</strong>
                 </div>
               ))
             ) : (
-              <div className="muted">Chưa chọn dịch vụ.</div>
+              <div className="muted">{t('text163')}</div>
             )}
           </div>
           <dl className="sum-meta">
             <div className="sum-row">
               <dt className="muted">Stylist</dt>
-              <dd>{stylist?.fullName ?? 'Salon tự phân công'}</dd>
+              <dd>{stylist?.fullName ?? t('text009')}</dd>
             </div>
             <div className="sum-row">
-              <dt className="muted">Thời gian</dt>
-              <dd>{time ? `${shortDay(date)} · ${time}` : `${shortDay(date)} · chưa chọn giờ`}</dd>
+              <dt className="muted">{t('text027')}</dt>
+              <dd>{language === 'vi' ? shortDay(date) : new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${date}T12:00:00+07:00`))} · {time ?? t('text164')}</dd>
             </div>
             <div className="sum-row">
-              <dt className="muted">Thời lượng dự kiến</dt>
-              <dd>{duration} phút</dd>
+              <dt className="muted">{t('text165')}</dt>
+              <dd>{duration} {t('text144')}</dd>
             </div>
           </dl>
           <div className="sum-row sum-total">
-            <span className="display-14">{anyFrom ? 'Tạm tính từ' : 'Tạm tính'}</span>
+            <span className="display-14">{anyFrom ? t('text166') : t('text167')}</span>
             <span className="sum-total__value">{vnd(total)}</span>
           </div>
           {picked.length > 0 && needDeposit && (
             <div role="note" className="alert warn row nowrap align-start">
               <span className="dot dot--warn" aria-hidden="true" />
               <span>
-                <strong className="text">Cần đặt cọc:</strong>{' '}
+                <strong className="text">{t('text168')}</strong>{' '}
                 {lastMinute && !avail?.depositRequired
-                  ? `lịch đặt sát giờ (dưới ${lockH} tiếng).`
-                  : 'dịch vụ dài hoặc hóa chất.'}{' '}
-                Lễ tân sẽ gửi thông tin chuyển khoản sau khi xác nhận.
+                  ? t('dynamic007', { p0: lockH })
+                  : t('text169')}{' '}
+                {t('text170')}
               </span>
             </div>
           )}
           {error && (
             <div className="alert bad" role="alert">
-              {error}
+              {translateStored(error)}
             </div>
           )}
           <button type="submit" className="btn btn-gold btn-lg" disabled={submitting}>
-            {submitting ? 'Đang gửi…' : 'Gửi yêu cầu đặt lịch'}
+            {submitting ? t('text049') : t('text171')}
           </button>
           <p className="small muted">
-            Lịch ở trạng thái “Chờ xác nhận” cho tới khi lễ tân xác nhận. Đổi/hủy trực tuyến được tới {lockH} tiếng trước giờ hẹn.
+            {t('dynamic008', { p0: lockH })}
           </p>
         </aside>
       </form>

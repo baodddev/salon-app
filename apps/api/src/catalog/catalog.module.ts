@@ -15,58 +15,58 @@ import { AppointmentStatus, BLOCKING_STATUSES, CommissionMode, EmployeePosition,
 import { AuditService } from '../common/shared.services';
 
 export class ServiceDto {
-  @IsString() code: string;
-  @IsString() name: string;
-  @IsString() category: string;
-  @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL']) audience?: string;
-  @IsInt() @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice: number;
-  @IsOptional() @IsBoolean() priceFrom?: boolean;
-  @IsInt() @Min(5) durationMinutes: number;
-  @IsOptional() @IsString() description?: string;
-  @IsOptional() @IsEnum(ServiceStatus) status?: ServiceStatus;
-  @IsOptional() @IsBoolean() needsAssistant?: boolean;
-  @IsOptional() @IsInt() @Min(0) assistantMinutes?: number;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) commissionRate?: number;
-  @IsOptional() @IsEnum(CommissionMode) commissionMode?: CommissionMode;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) leadShare?: number;
-  @IsOptional() @IsInt() @Min(0) assistantFixedFee?: number;
-  @IsOptional() @IsBoolean() depositRequired?: boolean;
-  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS)) requiredEquipment?: string | null;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) code: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) category: string;
+  @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) durationMinutes: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) description?: string;
+  @IsOptional() @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantMinutes?: number;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
+  @IsOptional() @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantFixedFee?: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
+  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
 }
 
 export class UpdateServiceDto implements Partial<ServiceDto> {
-  @IsOptional() @IsString() name?: string;
-  @IsOptional() @IsString() category?: string;
-  @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL']) audience?: string;
-  @IsOptional() @IsInt() @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice?: number;
-  @IsOptional() @IsBoolean() priceFrom?: boolean;
-  @IsOptional() @IsInt() @Min(5) durationMinutes?: number;
-  @IsOptional() @IsString() description?: string;
-  @IsOptional() @IsEnum(ServiceStatus) status?: ServiceStatus;
-  @IsOptional() @IsBoolean() needsAssistant?: boolean;
-  @IsOptional() @IsInt() @Min(0) assistantMinutes?: number;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) commissionRate?: number;
-  @IsOptional() @IsEnum(CommissionMode) commissionMode?: CommissionMode;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) leadShare?: number;
-  @IsOptional() @IsInt() @Min(0) assistantFixedFee?: number;
-  @IsOptional() @IsBoolean() depositRequired?: boolean;
-  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS)) requiredEquipment?: string | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) name?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) category?: string;
+  @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice?: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) durationMinutes?: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) description?: string;
+  @IsOptional() @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantMinutes?: number;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
+  @IsOptional() @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantFixedFee?: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
+  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
 }
 
 export class MaterialLineDto {
-  @IsInt() productId: number;
-  @IsInt() @Min(1) quantity: number;
+  @IsInt({ message: '$property phải là số nguyên' }) productId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
 }
 
 export class SetMaterialsDto {
-  @IsArray() @ValidateNested({ each: true }) @Type(() => MaterialLineDto)
+  @IsArray({ message: '$property phải là danh sách' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => MaterialLineDto)
   @ArrayUnique((l: MaterialLineDto) => l.productId, { message: 'Mỗi vật tư chỉ khai báo một dòng' })
   materials: MaterialLineDto[];
 }
 
 export class ClosedDayDto {
-  @IsDateString() date: string;
-  @IsString() @IsNotEmpty() reason: string;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) reason: string;
 }
 
 /** Trường nội bộ (hoa hồng) không trả cho khách và người chưa đăng nhập. */

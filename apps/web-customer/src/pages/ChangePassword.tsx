@@ -1,3 +1,5 @@
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@salon/shared/api';
@@ -11,6 +13,7 @@ import PasswordField from '../components/PasswordField';
 type Field = 'current' | 'next' | 'confirm';
 
 export default function ChangePassword() {
+  const { language, t, translateStored } = useLanguage();
   const { user, loading, changePassword, logout } = useAuth();
   const { info } = useSalonData();
   const [params] = useSearchParams();
@@ -20,7 +23,7 @@ export default function ChangePassword() {
   const [formError, setFormError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  if (loading) return <div className="container page muted">Đang tải…</div>;
+  if (loading) return <div className="container page muted">{t('text054')}</div>;
   if (user?.role !== 'CUSTOMER') return <Navigate to="/dang-nhap?next=/doi-mat-khau" replace />;
   const forced = !!user.mustChangePassword || params.get('bat-buoc') === '1';
 
@@ -33,12 +36,12 @@ export default function ChangePassword() {
     e.preventDefault();
     setFormError(null);
     const errs: Partial<Record<Field, string>> = {};
-    if (!form.current) errs.current = forced ? 'Vui lòng nhập mật khẩu tạm salon đã cấp.' : 'Vui lòng nhập mật khẩu hiện tại.';
+    if (!form.current) errs.current = forced ? t('text172') : t('text173');
     const pw = validatePassword(form.next);
-    if (pw) errs.next = pw;
-    else if (form.next === form.current) errs.next = 'Mật khẩu mới phải khác mật khẩu hiện tại.';
-    if (!form.confirm) errs.confirm = 'Vui lòng nhập lại mật khẩu mới.';
-    else if (form.confirm !== form.next) errs.confirm = 'Mật khẩu nhập lại không khớp.';
+    if (pw) errs.next = t(pw, form.next ? 'Password must contain at least 6 characters, including letters and numbers.' : 'Please enter a password.');
+    else if (form.next === form.current) errs.next = t('text174');
+    if (!form.confirm) errs.confirm = t('text175');
+    else if (form.confirm !== form.next) errs.confirm = t('text176');
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -47,7 +50,7 @@ export default function ChangePassword() {
       setFlash('password-changed');
       navigate('/tai-khoan', { replace: true });
     } catch (err) {
-      setFormError(err instanceof ApiError ? err.message : 'Không đổi được mật khẩu. Vui lòng thử lại.');
+      setFormError(customerError(err, language));
     } finally {
       setBusy(false);
     }
@@ -55,45 +58,45 @@ export default function ChangePassword() {
 
   return (
     <AuthShell
-      eyebrow={forced ? 'Bắt buộc đổi mật khẩu' : 'Bảo mật tài khoản'}
-      title="Đổi mật khẩu"
+      eyebrow={forced ? t('text177') : t('text102')}
+      title={t('text005')}
       lead={
         forced
-          ? 'Bạn đang dùng mật khẩu tạm do salon cấp. Vui lòng đặt mật khẩu mới của riêng bạn để tiếp tục sử dụng tài khoản.'
-          : 'Đặt mật khẩu mới cho tài khoản thành viên. Bạn vẫn đăng nhập trên thiết bị này sau khi đổi.'
+          ? t('text178')
+          : t('text179')
       }
       perks={
         forced
-          ? ['Mật khẩu tạm chỉ dùng được một lần để đăng nhập.', 'Không chia sẻ mật khẩu với bất kỳ ai, kể cả nhân viên salon.']
-          : ['Không dùng lại mật khẩu của tài khoản khác.', 'Salon không bao giờ hỏi mật khẩu của bạn qua điện thoại.']
+          ? [t('text180'), t('text181')]
+          : [t('text182'), t('text183')]
       }
     >
       <form className="stack" onSubmit={submit} noValidate>
         {forced && (
           <div className="alert warn" role="note">
-            <strong className="text">Tài khoản {user.username ?? user.name}:</strong> cần đổi mật khẩu trước khi xem lịch hẹn hoặc đặt lịch.
+            <strong className="text">{t('text002')} {user.username ?? user.name}:</strong> {t('text184')}
           </div>
         )}
         <PasswordField
-          label={forced ? 'Mật khẩu tạm' : 'Mật khẩu hiện tại'}
+          label={forced ? t('text185') : t('text186')}
           value={form.current}
           onChange={set('current')}
           autoComplete="current-password"
           error={errors.current}
         />
-        <PasswordField label="Mật khẩu mới" value={form.next} onChange={set('next')} autoComplete="new-password" error={errors.next} showRules />
-        <PasswordField label="Nhập lại mật khẩu mới" value={form.confirm} onChange={set('confirm')} autoComplete="new-password" error={errors.confirm} />
+        <PasswordField label={t('text187')} value={form.next} onChange={set('next')} autoComplete="new-password" error={errors.next} showRules />
+        <PasswordField label={t('text188')} value={form.confirm} onChange={set('confirm')} autoComplete="new-password" error={errors.confirm} />
         {formError && (
           <div className="alert bad" role="alert">
-            {formError}
+            {translateStored(formError)}
           </div>
         )}
         <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>
-          {busy ? 'Đang lưu…' : 'Lưu mật khẩu mới'}
+          {busy ? t('text071') : t('text189')}
         </button>
         {forced ? (
           <p className="small muted">
-            Không nhớ mật khẩu tạm? Gọi hotline <strong className="text">{info?.hotline ?? ''}</strong> hoặc{' '}
+            {t('text190')} <strong className="text">{info?.hotline ?? ''}</strong> {t('text191')}{' '}
             <button
               type="button"
               className="btn btn-ghost btn-sm btn-inline"
@@ -102,13 +105,13 @@ export default function ChangePassword() {
                 window.setTimeout(logout, 0);
               }}
             >
-              đăng xuất
+              {t('text192')}
             </button>
             .
           </p>
         ) : (
           <p className="muted">
-            <Link to="/tai-khoan">Quay lại tài khoản</Link>
+            <Link to="/tai-khoan">{t('text193')}</Link>
           </p>
         )}
       </form>
