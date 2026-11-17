@@ -14,59 +14,59 @@ import { RateLimit } from '../common/rate-limit';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class ContactDto {
-  @IsString() fullName: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
 }
 
 export class BookingDto {
-  @IsDateString() date: string;
-  @Matches(TIME) time: string;
-  @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) serviceIds: number[];
-  @IsOptional() @IsInt() stylistId?: number | null;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(TIME, { message: '$property không đúng định dạng' }) time: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) serviceIds: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
   /** Chi nhánh muốn đặt; bỏ trống = chi nhánh mặc định. */
-  @IsOptional() @IsInt() branchId?: number | null;
-  @IsOptional() @IsString() note?: string;
-  @IsOptional() @ValidateNested() @Type(() => ContactDto) customer?: ContactDto;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @ValidateNested({ message: '$property chứa dữ liệu lồng không hợp lệ' }) @Type(() => ContactDto) customer?: ContactDto;
 }
 
 export class RescheduleDto {
-  @IsDateString() date: string;
-  @Matches(TIME) time: string;
-  @IsOptional() @IsInt() stylistId?: number | null;
-  @IsOptional() @IsString() reason?: string;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(TIME, { message: '$property không đúng định dạng' }) time: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reason?: string;
 }
 
 export class CheckInDto {
   /** Khách muốn đổi stylist khi tới */
-  @IsOptional() @IsInt() stylistId?: number | null;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
 }
 
 export class CancelDto {
-  @IsOptional() @IsString() reason?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reason?: string;
   /** Lễ tân quyết định hoàn/không hoàn cọc; bỏ trống thì theo mốc khóa BR-18. */
-  @IsOptional() @IsBoolean() refundDeposit?: boolean;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) refundDeposit?: boolean;
 }
 
 export class OverrunDto {
-  @IsInt() @Min(5) @Max(240) minutes: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(240, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) minutes: number;
   /** false = chỉ xem lịch bị ảnh hưởng, chưa ghi. */
-  @IsOptional() @IsBoolean() apply?: boolean;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) apply?: boolean;
 }
 
 export class QueueDto {
-  @IsString() @IsNotEmpty() name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) name: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) serviceIds: number[];
-  @IsOptional() @IsInt() stylistId?: number | null;
-  @IsOptional() @IsString() note?: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) serviceIds: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class WalkInDto {
-  @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) serviceIds: number[];
-  @IsOptional() @IsInt() stylistId?: number | null;
-  @IsOptional() @IsInt() branchId?: number | null;
-  @IsOptional() @ValidateNested() @Type(() => ContactDto) customer?: ContactDto;
-  @IsOptional() @IsString() walkInName?: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) serviceIds: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number | null;
+  @IsOptional() @ValidateNested({ message: '$property chứa dữ liệu không hợp lệ' }) @Type(() => ContactDto) customer?: ContactDto;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) walkInName?: string;
 }
 
 const STAFF_DESK = [Role.OWNER, Role.RECEPTIONIST];

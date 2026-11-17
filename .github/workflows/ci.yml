@@ -129,11 +129,11 @@ jobs:
     steps:
       - name: Approve
         run: gh pr review "$PR" --approve --body "CI xanh, tự động duyệt."
-      # Đủ điều kiện thì merge ngay; còn chờ "Kiểm tra phạm vi" (ví dụ chờ người phụ trách approve) thì bật auto-merge.
+      # Đủ điều kiện thì merge ngay; còn chờ "Kiểm tra phạm vi" (ví dụ PR sửa .github/ chờ nhóm trưởng approve) thì bật auto-merge.
       - name: Squash and merge vào dev
         run: gh pr merge "$PR" --squash --delete-branch || gh pr merge "$PR" --squash --auto
       # Merge bằng GITHUB_TOKEN thì GitHub không tự đóng issue "Closes #N"; đóng ở đây, project tự chuyển Done (workflow "Item closed").
-      # shortcut: nhánh --auto (merge sau khi người phụ trách approve) không qua bước này, issue phải đóng tay; cần thì dùng PAT để merge.
+      # shortcut: nhánh --auto (merge sau khi nhóm trưởng approve) không qua bước này, issue phải đóng tay; cần thì dùng PAT để merge.
       - name: Đóng issue liên kết
         run: |
           [ "$(gh pr view "$PR" --json state --jq .state)" = MERGED ] || exit 0

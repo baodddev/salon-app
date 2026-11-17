@@ -12,11 +12,11 @@ import { vnDateString, vnDayRange } from '../common/time';
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 
 export class AdjustmentDto {
-  @IsInt() employeeId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
   @Matches(MONTH, { message: 'Tháng phải có dạng YYYY-MM' }) month: string;
   /** Âm = trừ (phạt, tạm ứng), dương = cộng (thưởng, phụ cấp). */
-  @IsInt() @NotEquals(0) amount: number;
-  @IsString() @IsNotEmpty() @MaxLength(200) description: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) amount: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(200, { message: '$property không được vượt quá $constraint1 ký tự' }) description: string;
 }
 
 /**

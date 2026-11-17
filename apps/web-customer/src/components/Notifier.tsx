@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
+import { useLanguage } from '../lib/language';
 
 interface Note {
   key: string;
@@ -58,6 +59,8 @@ export default function Notifier() {
 }
 
 function Toast({ note, to, onClose }: { note: Note; to: string; onClose: () => void }) {
+  const { language, t } = useLanguage();
+  const titles: Record<string, string> = { 'Nhắc lịch hẹn sắp tới': 'Upcoming appointment reminder', 'Lịch hẹn đã hủy': 'Appointment cancelled', 'Đã đặt lịch': 'Appointment booked', 'Có lịch hẹn mới': 'New appointment', 'Salon đã xác nhận lịch': 'Appointment confirmed', 'Giao dịch chờ xác nhận': 'Payment awaiting confirmation', 'Giao dịch thành công': 'Payment successful', 'Giao dịch thất bại': 'Payment failed', 'Giao dịch đã hủy': 'Payment cancelled' };
   useEffect(() => {
     const t = window.setTimeout(onClose, SHOW_MS);
     return () => window.clearTimeout(t);
@@ -66,11 +69,11 @@ function Toast({ note, to, onClose }: { note: Note; to: string; onClose: () => v
   return (
     <div className={`toast ${note.tone}`}>
       <div className="toast-body">
-        <strong>{note.title}</strong>
-        <span>{note.body}</span>
-        <Link to={to} onClick={onClose}>Xem chi tiết</Link>
+        <strong>{language === 'en' ? titles[note.title] ?? note.title : note.title}</strong>
+        <span>{language === 'en' ? note.body.replace(/^Hóa đơn /, 'Invoice ').replace(' · Tiền mặt ', ' · Cash ').replace(' · Chuyển khoản ', ' · Bank transfer ') : note.body}</span>
+        <Link to={to} onClick={onClose}>{t('text059')}</Link>
       </div>
-      <button type="button" className="toast-close" aria-label="Đóng thông báo" onClick={onClose}>
+      <button type="button" className="toast-close" aria-label={t('text060')} onClick={onClose}>
         <span aria-hidden="true">✕</span>
       </button>
     </div>

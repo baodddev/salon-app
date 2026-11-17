@@ -14,57 +14,57 @@ import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
 
 export class ProductDto {
-  @IsString() sku: string;
-  @IsString() name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) sku: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
   /** Chi nhánh giữ tồn kho; bỏ trống = chi nhánh của người tạo. */
-  @IsOptional() @IsInt() branchId?: number;
-  @IsEnum(ProductKind) kind: ProductKind;
-  @IsString() unit: string;
-  @IsInt() @Min(0) price: number;
-  @IsInt() @Min(0) minStock: number;
-  @IsOptional() @IsBoolean() active?: boolean;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsEnum(ProductKind, { message: '$property phải là giá trị hợp lệ' }) kind: ProductKind;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) unit: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) minStock: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class UpdateProductDto {
-  @IsOptional() @IsString() name?: string;
-  @IsOptional() @IsString() unit?: string;
-  @IsOptional() @IsInt() @Min(0) price?: number;
-  @IsOptional() @IsInt() @Min(0) minStock?: number;
-  @IsOptional() @IsBoolean() active?: boolean;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) name?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) unit?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) minStock?: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class ReceiptLineDto {
-  @IsInt() productId: number;
-  @IsInt() @Min(1) quantity: number;
-  @IsInt() @Min(0) unitCost: number;
+  @IsInt({ message: '$property phải là số nguyên' }) productId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) unitCost: number;
 }
 
 export class ReceiptDto {
-  @IsArray() @ArrayNotEmpty() @ValidateNested({ each: true }) @Type(() => ReceiptLineDto) lines: ReceiptLineDto[];
-  @IsOptional() @IsInt() branchId?: number;
-  @IsOptional() @IsString() note?: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => ReceiptLineDto) lines: ReceiptLineDto[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class TransferLineDto {
-  @IsInt() productId: number;
-  @IsInt() @Min(1) quantity: number;
+  @IsInt({ message: '$property phải là số nguyên' }) productId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
 }
 
 export class TransferDto {
-  @IsInt() fromBranchId: number;
-  @IsInt() toBranchId: number;
-  @IsArray() @ArrayNotEmpty() @ValidateNested({ each: true }) @Type(() => TransferLineDto) lines: TransferLineDto[];
-  @IsOptional() @IsString() note?: string;
+  @IsInt({ message: '$property phải là số nguyên' }) fromBranchId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) toBranchId: number;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => TransferLineDto) lines: TransferLineDto[];
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class MovementDto {
-  @IsInt() productId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) productId: number;
   /** Bỏ trống = chi nhánh của sản phẩm (dùng để kiểm tra chéo chi nhánh). */
-  @IsOptional() @IsInt() branchId?: number;
-  @IsIn([InventoryTxType.USAGE, InventoryTxType.ADJUSTMENT, InventoryTxType.DAMAGE]) type: InventoryTxType.USAGE | InventoryTxType.ADJUSTMENT | InventoryTxType.DAMAGE;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsIn([InventoryTxType.USAGE, InventoryTxType.ADJUSTMENT, InventoryTxType.DAMAGE], { message: '$property phải là một trong các giá trị cho phép' }) type: InventoryTxType.USAGE | InventoryTxType.ADJUSTMENT | InventoryTxType.DAMAGE;
   /** Số lượng có dấu với ADJUSTMENT; số dương với USAGE/DAMAGE (sẽ được trừ). */
-  @IsInt() @NotEquals(0) quantity: number;
-  @IsString() note: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) quantity: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) note: string;
 }
 
 @Injectable()

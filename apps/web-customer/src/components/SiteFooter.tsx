@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 import { useSalonData } from '../lib/salon-data';
+import { useLanguage } from '../lib/language';
 
 export default function SiteFooter() {
   const { info } = useSalonData();
+  const { t } = useLanguage();
   return (
     <footer id="lien-he" className="site-footer">
       <div className="container footer-grid">
@@ -11,8 +13,8 @@ export default function SiteFooter() {
           <div className="muted">{info?.address ?? '—'}</div>
         </div>
         <div className="stack gap-8">
-          <div className="label">Giờ mở cửa</div>
-          <div>{info ? `Thứ 2 – Chủ nhật · ${info.openTime} – ${info.closeTime}` : '—'}</div>
+          <div className="label">{t('text080')}</div>
+          <div>{info ? `${t('text081')} · ${info.openTime} – ${info.closeTime}` : '—'}</div>
         </div>
         <div className="stack gap-8">
           <div className="label">Hotline</div>
@@ -20,9 +22,9 @@ export default function SiteFooter() {
         </div>
 
         <div className="stack gap-8">
-          <div className="label">Thông tin</div>
-          <Link to="/chinh-sach">Chính sách đặt lịch &amp; bảo mật</Link>
-          <a href={import.meta.env.VITE_STAFF_URL ?? 'http://localhost:5174/'}>Cổng nhân viên</a>
+          <div className="label">{t('text082')}</div>
+          <Link to="/chinh-sach">{t('text083')}</Link>
+          <a href={import.meta.env.VITE_STAFF_URL ?? 'http://localhost:5174/'}>{t('text084')}</a>
         </div>
       </div>
     </footer>

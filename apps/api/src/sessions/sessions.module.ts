@@ -21,44 +21,44 @@ import { ANON_PHONE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { CommissionCalculator } from '../billing/commission.calculator';
 
 export class AssignmentDto {
-  @IsInt() employeeId: number;
-  @IsEnum(AssignmentRole) role: AssignmentRole;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) shareOverride?: number | null;
-  @IsOptional() @IsInt() @Min(0) fixedFeeOverride?: number | null;
+  @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
+  @IsEnum(AssignmentRole, { message: '$property phải là giá trị hợp lệ' }) role: AssignmentRole;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) shareOverride?: number | null;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) fixedFeeOverride?: number | null;
 }
 
 export class SetAssignmentsDto {
-  @IsArray() @ArrayNotEmpty() @ValidateNested({ each: true }) @Type(() => AssignmentDto) assignments: AssignmentDto[];
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => AssignmentDto) assignments: AssignmentDto[];
 }
 
 export class AddItemDto {
-  @IsInt() serviceId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) serviceId: number;
   /** Giá đã báo và khách đồng ý; mặc định = giá hiện tại. */
-  @IsOptional() @IsInt() @Min(0) agreedPrice?: number;
-  @IsOptional() @IsInt() leadId?: number;
-  @IsOptional() @IsArray() @IsInt({ each: true }) assistantIds?: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) agreedPrice?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) leadId?: number;
+  @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) assistantIds?: number[];
   /** Ghi nhận khách xác nhận dịch vụ phát sinh (BR-12). */
-  @IsOptional() @IsString() confirmationNote?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) confirmationNote?: string;
 }
 
 export class CancelSessionDto {
-  @IsString() @IsNotEmpty() reason: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) reason: string;
 }
 
 /** Gắn khách cho phiên walk-in: chọn hồ sơ có sẵn hoặc tạo mới theo SĐT (mục 22). */
 export class SessionCustomerDto {
-  @IsOptional() @IsInt() customerId?: number;
-  @IsOptional() @IsString() @IsNotEmpty() fullName?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) customerId?: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
 }
 
 export class ChairDto {
-  @IsOptional() @IsString() chair?: string | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) chair?: string | null;
 }
 
 export class ConfirmItemDto {
-  @IsString() @IsNotEmpty() confirmationNote: string;
-  @IsOptional() @IsInt() @Min(0) agreedPrice?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) confirmationNote: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) agreedPrice?: number;
 }
 
 @Injectable()

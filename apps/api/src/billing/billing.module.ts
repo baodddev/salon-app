@@ -9,31 +9,31 @@ import { InvoiceStatus, PaymentMethod, PromotionType, Role } from '../common/enu
 import { vnDateString } from '../common/time';
 
 export class AddProductDto {
-  @IsInt() productId: number;
-  @IsInt() @Min(1) quantity: number;
+  @IsInt({ message: '$property phải là số nguyên' }) productId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
 }
 
 export class PayDto {
-  @IsIn([PaymentMethod.CASH, PaymentMethod.TRANSFER]) method: PaymentMethod;
-  @IsInt() @Min(1) amount: number;
-  @IsOptional() @IsString() reference?: string;
-  @IsOptional() @IsBoolean() confirmed?: boolean;
+  @IsIn([PaymentMethod.CASH, PaymentMethod.TRANSFER], { message: '$property phải là một trong các giá trị cho phép' }) method: PaymentMethod;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) amount: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reference?: string;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) confirmed?: boolean;
 }
 
 export class ReasonDto {
-  @IsString() @IsNotEmpty() reason: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) reason: string;
   /** Hủy hóa đơn đã thu tiền: xác nhận đã hoàn tiền cho khách. */
-  @IsOptional() @IsBoolean() refund?: boolean;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) refund?: boolean;
 }
 
 export class AdjustmentDto {
-  @IsString() @IsNotEmpty() description: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) description: string;
   /** Âm = giảm giá, dương = phụ thu (VND). */
-  @IsInt() @NotEquals(0) amount: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) amount: number;
 }
 
 export class ResolvePaymentDto {
-  @IsBoolean() success: boolean;
+  @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) success: boolean;
 }
 
 export class RedeemPointsDto {
@@ -42,15 +42,15 @@ export class RedeemPointsDto {
 }
 
 export class PromotionDto {
-  @IsString() name: string;
-  @IsEnum(PromotionType) type: PromotionType;
-  @IsInt() @Min(0) value: number;
-  @IsOptional() @IsBoolean() memberOnly?: boolean;
-  @IsOptional() @IsBoolean() firstVisitOnly?: boolean;
-  @IsOptional() @IsString() serviceCategory?: string | null;
-  @IsOptional() @IsString() startDate?: string | null;
-  @IsOptional() @IsString() endDate?: string | null;
-  @IsOptional() @IsBoolean() active?: boolean;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
+  @IsEnum(PromotionType, { message: '$property phải là giá trị hợp lệ' }) type: PromotionType;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) value: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) memberOnly?: boolean;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) firstVisitOnly?: boolean;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) serviceCategory?: string | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) startDate?: string | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) endDate?: string | null;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class UpdatePromotionDto extends PartialType(PromotionDto) {}

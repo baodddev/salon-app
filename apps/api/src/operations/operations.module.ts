@@ -18,58 +18,58 @@ import { AuditService, CodeService } from '../common/shared.services';
 import { addMinutes, vnDateString, vnDayRange, vnTimeString } from '../common/time';
 
 export class ComplaintDto {
-  @IsString() subject: string;
-  @IsString() content: string;
-  @IsOptional() @IsInt() customerId?: number;
-  @IsOptional() @IsInt() invoiceId?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) subject: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) content: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) customerId?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) invoiceId?: number;
 }
 
 export class ComplaintUpdateDto {
-  @IsOptional() @IsEnum(ComplaintStatus) status?: ComplaintStatus;
-  @IsOptional() @IsInt() assigneeId?: number;
-  @IsOptional() @IsString() note?: string;
-  @IsOptional() @IsString() resolution?: string;
+  @IsOptional() @IsEnum(ComplaintStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ComplaintStatus;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) assigneeId?: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) resolution?: string;
 }
 
 export class EquipmentDto {
-  @IsString() code: string;
-  @IsString() name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) code: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
   /** Chi nhánh sở hữu thiết bị; bỏ trống = chi nhánh của người tạo. */
-  @IsOptional() @IsInt() branchId?: number;
-  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS)) kind?: string;
-  @IsOptional() @IsString() location?: string;
-  @IsOptional() @IsDateString() purchaseDate?: string;
-  @IsOptional() @IsInt() @Min(0) cost?: number;
-  @IsOptional() @IsEnum(EquipmentStatus) status?: EquipmentStatus;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) kind?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) location?: string;
+  @IsOptional() @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) purchaseDate?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) cost?: number;
+  @IsOptional() @IsEnum(EquipmentStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EquipmentStatus;
 }
 
 export class UpdateEquipmentDto extends PartialType(EquipmentDto) {}
 
 export class MaintenanceDto {
-  @IsDateString() date: string;
-  @IsString() description: string;
-  @IsInt() @Min(0) cost: number;
-  @IsOptional() @IsEnum(EquipmentStatus) newStatus?: EquipmentStatus;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) description: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) cost: number;
+  @IsOptional() @IsEnum(EquipmentStatus, { message: '$property phải là giá trị hợp lệ' }) newStatus?: EquipmentStatus;
 }
 
 export class ExpenseDto {
-  @IsDateString() date: string;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
   /** Chi nhánh hạch toán khoản chi; bỏ trống = chi nhánh của người ghi. */
-  @IsOptional() @IsInt() branchId?: number;
-  @IsString() category: string;
-  @IsInt() @Min(0, { message: 'Số tiền không được âm (BR-06)' }) amount: number;
-  @IsString() content: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) category: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Số tiền không được âm (BR-06)' }) amount: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) content: string;
 }
 
 export class UpdateExpenseDto extends PartialType(ExpenseDto) {}
 
 export class ConsultationDto {
-  @IsOptional() @IsInt() customerId?: number;
-  @IsString() needs: string;
-  @IsOptional() @IsString() hairCondition?: string;
-  @IsOptional() @IsInt() @Min(0) budget?: number;
-  @IsString() proposal: string;
-  @IsEnum(ConsultationResult) result: ConsultationResult;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) customerId?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) needs: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairCondition?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) budget?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) proposal: string;
+  @IsEnum(ConsultationResult, { message: '$property phải là giá trị hợp lệ' }) result: ConsultationResult;
 }
 
 const COMPLAINT_FLOW: Record<ComplaintStatus, ComplaintStatus[]> = {

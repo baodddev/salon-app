@@ -23,79 +23,79 @@ import { BusinessRulesConfig } from '../common/business-rules.config';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class EmployeeDto {
-  @IsString() fullName: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsEnum(EmployeePosition) position: EmployeePosition;
-  @IsOptional() @IsString() level?: string;
-  @IsOptional() @IsString() bio?: string;
-  @IsOptional() @IsEnum(EmployeeStatus) status?: EmployeeStatus;
-  @IsOptional() @IsBoolean() publicProfile?: boolean;
-  @IsOptional() @IsArray() @IsInt({ each: true }) skillIds?: number[];
+  @IsEnum(EmployeePosition, { message: '$property phải là giá trị hợp lệ' }) position: EmployeePosition;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) level?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) bio?: string;
+  @IsOptional() @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
+  @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) skillIds?: number[];
   /** Chi nhánh làm việc; bỏ trống = chi nhánh của người tạo, hoặc chi nhánh mặc định. */
-  @IsOptional() @IsInt() branchId?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   /** Chính sách hoa hồng riêng (0..1 trên giá dịch vụ); bỏ trống = theo từng dịch vụ. */
-  @IsOptional() @IsNumber() @Min(0) @Max(1) commissionRate?: number | null;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number | null;
   /** Lương cơ bản theo tháng (VND). */
-  @IsOptional() @IsInt() @Min(0) baseSalary?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) baseSalary?: number;
   /** Tạo luôn tài khoản đăng nhập (username = mã nhân viên) */
   @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
 }
 
 export class UpdateEmployeeDto {
-  @IsOptional() @IsString() fullName?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsOptional() @IsEnum(EmployeePosition) position?: EmployeePosition;
-  @IsOptional() @IsString() level?: string;
-  @IsOptional() @IsString() bio?: string;
-  @IsOptional() @IsEnum(EmployeeStatus) status?: EmployeeStatus;
-  @IsOptional() @IsBoolean() publicProfile?: boolean;
-  @IsOptional() @IsArray() @IsInt({ each: true }) skillIds?: number[];
-  @IsOptional() @IsInt() branchId?: number;
-  @IsOptional() @IsNumber() @Min(0) @Max(1) commissionRate?: number | null;
-  @IsOptional() @IsInt() @Min(0) baseSalary?: number;
+  @IsOptional() @IsEnum(EmployeePosition, { message: '$property phải là giá trị hợp lệ' }) position?: EmployeePosition;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) level?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) bio?: string;
+  @IsOptional() @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
+  @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) skillIds?: number[];
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
+  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number | null;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) baseSalary?: number;
   @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
 }
 
 export class UpdateMyProfileDto {
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsOptional() @IsString() bio?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) bio?: string;
 }
 
 export class ShiftDto {
-  @IsInt() employeeId: number;
-  @IsDateString() date: string;
-  @Matches(TIME) startTime: string;
-  @Matches(TIME) endTime: string;
-  @IsOptional() @IsEnum(ShiftStatus) status?: ShiftStatus;
-  @IsOptional() @IsString() note?: string;
+  @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) startTime: string;
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) endTime: string;
+  @IsOptional() @IsEnum(ShiftStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ShiftStatus;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class BulkShiftDto {
-  @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) employeeIds: number[];
-  @IsDateString() from: string;
-  @IsDateString() to: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) employeeIds: number[];
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) from: string;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) to: string;
   /** 0 = CN ... 6 = T7 */
-  @IsArray() @ArrayNotEmpty() @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) weekdays: number[];
-  @Matches(TIME) startTime: string;
-  @Matches(TIME) endTime: string;
+  @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) @Min(0, { each: true, message: 'Mỗi phần tử của $property phải lớn hơn hoặc bằng $constraint1' }) @Max(6, { each: true, message: 'Mỗi phần tử của $property phải nhỏ hơn hoặc bằng $constraint1' }) weekdays: number[];
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) startTime: string;
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) endTime: string;
 }
 
 export class UpdateShiftDto {
-  @IsOptional() @Matches(TIME) startTime?: string;
-  @IsOptional() @Matches(TIME) endTime?: string;
-  @IsOptional() @IsEnum(ShiftStatus) status?: ShiftStatus;
-  @IsOptional() @IsString() note?: string;
+  @IsOptional() @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) startTime?: string;
+  @IsOptional() @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) endTime?: string;
+  @IsOptional() @IsEnum(ShiftStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ShiftStatus;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class LeaveDecisionDto {
-  @IsOptional() @IsString() note?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
 }
 
 export class LeaveDto {
-  @IsDateString() date: string;
-  @Matches(TIME) from: string;
-  @Matches(TIME) to: string;
-  @IsOptional() @IsString() reason?: string;
+  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) from: string;
+  @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) to: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reason?: string;
 }
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {

@@ -6,15 +6,16 @@ import './app.css';
 import { AuthProvider } from '@salon/shared/auth';
 import { SalonDataProvider } from './lib/salon-data';
 import App from './App';
+import { LanguageProvider } from './lib/language';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <AuthProvider>
+    <LanguageProvider><AuthProvider>
       <SalonDataProvider>
         <BrowserRouter>
           <App />
         </BrowserRouter>
       </SalonDataProvider>
-    </AuthProvider>
+    </AuthProvider></LanguageProvider>
   </StrictMode>,
 );

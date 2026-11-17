@@ -1,10 +1,12 @@
 import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
+import { useLanguage } from '../lib/language';
 
 /** Menu tài khoản trên header: nút + danh sách lựa chọn, Esc / bấm ra ngoài để đóng. */
 export default function AccountMenu() {
   const { user, logout } = useAuth();
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
@@ -59,21 +61,21 @@ export default function AccountMenu() {
         <span className="acct-menu__avatar" aria-hidden="true">
           {firstName[0]?.toUpperCase()}
         </span>
-        <span>Tài khoản</span>
-        <span className="sr-only">của {user?.name}</span>
+        <span>{t('text002')}</span>
+        <span className="sr-only">{t('text003')} {user?.name}</span>
         <span className={`acct-menu__caret${open ? ' is-open' : ''}`} aria-hidden="true" />
       </button>
       {open && (
-        <div id={menuId} role="menu" aria-label="Tài khoản" className="acct-menu__list sheet">
+        <div id={menuId} role="menu" aria-label={t('text002')} className="acct-menu__list sheet">
           <div className="acct-menu__who small muted" role="presentation">
             {user?.name}
             {user?.username && <span className="acct-menu__user">{user.username}</span>}
           </div>
           <Link role="menuitem" to="/tai-khoan" className="acct-menu__item">
-            Tài khoản của tôi
+            {t('text004')}
           </Link>
           <Link role="menuitem" to="/doi-mat-khau" className="acct-menu__item">
-            Đổi mật khẩu
+            {t('text005')}
           </Link>
           <button
             role="menuitem"
@@ -85,7 +87,7 @@ export default function AccountMenu() {
               window.setTimeout(logout, 0);
             }}
           >
-            Đăng xuất
+            {t('text006')}
           </button>
         </div>
       )}
