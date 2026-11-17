@@ -117,6 +117,13 @@ export class SessionsService {
     return all.filter((s) => s.activeItems().some((i) => i.assignments.some((a) => a.employee.id === employeeId)));
   }
 
+  /** Thợ phải thuộc đúng chi nhánh của phiên: nhân sự, ca và thiết bị đều tính theo chi nhánh (SL-02, SL-07). */
+  private assertSameBranch(s: ServiceSession, e: Employee) {
+    if (s.branch?.id && e.branch?.id !== s.branch.id) {
+      throw new BusinessRuleError('BRANCH', `${e.fullName} thuộc chi nhánh khác — không phân công cho phiên ${s.code}`);
+    }
+  }
+
   private assertParticipant(s: ServiceSession, user: AuthUser) {
     if (user.role === Role.STYLIST || user.role === Role.ASSISTANT) {
       if (!s.activeItems().some((i) => i.assignments.some((a) => a.employee.id === user.employeeId))) {
@@ -167,6 +174,7 @@ export class SessionsService {
         throw new BusinessRuleError('BR-04', 'Thợ chính phải là stylist đang làm việc');
       }
       if (!lead.canPerform(service.id)) throw new BusinessRuleError('BR-04', `${lead.fullName} không có chuyên môn "${service.name}"`);
+      this.assertSameBranch(s, lead);
       const isDesk = user.role === Role.OWNER || user.role === Role.RECEPTIONIST;
       if (isDesk && s.status === SessionStatus.IN_SERVICE && !dto.confirmationNote) {
         throw new BusinessRuleError('BR-12', 'Cần ghi nhận khách đã đồng ý dịch vụ và giá phát sinh');
@@ -176,6 +184,7 @@ export class SessionsService {
       if (assistants.length !== assistantIds.length || assistants.some((a) => a.position !== EmployeePosition.ASSISTANT || !a.isWorking())) {
         throw new BusinessRuleError('BR-17', 'Thợ phụ không hợp lệ hoặc không còn làm việc');
       }
+      assistants.forEach((a) => this.assertSameBranch(s, a));
       const item = m.create(ServiceSessionItem, {
         session: s,
         service,
@@ -246,6 +255,7 @@ export class SessionsService {
         if (a.role === AssignmentRole.LEAD_STYLIST && (e.position !== EmployeePosition.STYLIST || !e.canPerform(item.service.id))) {
           throw new BusinessRuleError('BR-04', `${e.fullName} không thể làm thợ chính cho "${item.service.name}"`);
         }
+        this.assertSameBranch(session, e);
       }
       // Kiểm tra trước công thức chia (BR-19) theo cấu hình đã chốt của dòng, để báo lỗi sớm
       CommissionCalculator.compute(
