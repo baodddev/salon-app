@@ -5,11 +5,12 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsNotEm
 import { Between, DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
 import { Employee, LeaveRequest, WorkShift } from './employee.entities';
 import { AppointmentItem } from '../appointments/appointment.entities';
+import { ServiceAssignment } from '../sessions/session.entities';
 import { SalonService } from '../catalog/service.entity';
 import { UserAccount } from '../auth/user-account.entity';
 import { AuthService } from '../auth/auth.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus, Role, ShiftStatus, STAFF_ROLES } from '../common/enums';
+import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus, Role, SessionStatus, ShiftStatus, STAFF_ROLES } from '../common/enums';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
@@ -175,13 +176,20 @@ export class EmployeesService {
       Object.assign(e, rest);
       if (branchId && branchId !== before.branchId) {
         // Lịch đã đặt (kể cả đang phục vụ) vẫn thuộc chi nhánh cũ; engine chi nhánh mới không thấy nên có thể xếp trùng giờ.
-        const open = await m.count(AppointmentItem, {
-          where: [
-            { leadStylist: { id }, endAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
-            { assistant: { id }, endAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
-          ],
-        });
-        if (open) throw new BusinessRuleError('BRANCH', `Nhân viên còn ${open} lịch chưa phục vụ ở chi nhánh cũ — dời hoặc hủy trước khi chuyển chi nhánh`);
+        const now = this.appointments.now();
+        const [booked, serving] = await Promise.all([
+          m.count(AppointmentItem, {
+            where: [
+              { leadStylist: { id }, endAt: MoreThan(now), appointment: { status: In(BLOCKING_STATUSES) } },
+              { assistant: { id }, endAt: MoreThan(now), appointment: { status: In(BLOCKING_STATUSES) } },
+            ],
+          }),
+          // Đổi phân công trong phiên không cập nhật AppointmentItem, nên phải kiểm tra cả phân công thực tế.
+          m.count(ServiceAssignment, { where: { employee: { id }, item: { session: { status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE]) } } } }),
+        ]);
+        if (booked || serving) {
+          throw new BusinessRuleError('BRANCH', 'Nhân viên còn lịch hoặc phiên phục vụ ở chi nhánh cũ — dời, hoàn tất hoặc hủy trước khi chuyển chi nhánh');
+        }
         e.branch = await this.branches.get(branchId, m);
       }
       // Ca làm việc đi theo chi nhánh của nhân viên: khung giờ trống đọc ca theo chi nhánh (SL-07).
