@@ -7,6 +7,7 @@ import { customerName, useAction, useLoad } from '../../lib/util';
 import { useEmployees, useServices } from '../../lib/data';
 import type { Employee, Invoice, Service, Session, SessionItem } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
+import { CustomerPicker, type Contact } from '../../components/CustomerPicker';
 import { Empty, ErrorAlert, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
 
 type Dialog =
@@ -15,6 +16,7 @@ type Dialog =
   | { kind: 'assign'; item: SessionItem }
   | { kind: 'add'; session: Session }
   | { kind: 'cancel'; session: Session }
+  | { kind: 'customer'; session: Session }
   | null;
 
 export function assignmentText(i: SessionItem): string {
@@ -74,6 +76,9 @@ export function SessionsPage() {
       <div className="grid" style={{ ['--min' as string]: '360px' }}>
         {list.map((s) => {
           const editable = s.status === 'OPEN' || s.status === 'IN_SERVICE';
+          const canAttachCustomer = (editable || s.status === 'AWAITING_PAYMENT')
+            && (s.appointment === null || s.appointment.source === 'WALK_IN')
+            && (!s.customer || s.customer.phone === '0000000000');
           const items = s.items.filter((i) => i.status !== 'REMOVED');
           const removed = s.items.filter((i) => i.status === 'REMOVED');
           const total = items.reduce((t, i) => t + i.agreedPrice, 0);
@@ -147,6 +152,9 @@ export function SessionsPage() {
                 </div>
               </div>
               <div className="row">
+                {canAttachCustomer && (
+                  <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => setDialog({ kind: 'customer', session: s })}>Gắn khách</button>
+                )}
                 {s.status === 'OPEN' && (
                   <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => sessionAction(s, 'start')}>
                     Bắt đầu phục vụ
@@ -176,6 +184,14 @@ export function SessionsPage() {
         })}
       </div>
 
+      {dialog?.kind === 'customer' && (
+        <AttachCustomerDialog session={dialog.session} onClose={() => setDialog(null)} onDone={(session) => {
+          setDialog(null);
+          act.reset();
+          act.setMessage(`Đã gắn khách ${customerName(session.customer)} vào phiên ${session.code}`);
+          sessions.reload();
+        }} />
+      )}
       {dialog?.kind === 'confirm' && <ConfirmItemDialog item={dialog.item} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
       {dialog?.kind === 'remove' && <RemoveItemDialog item={dialog.item} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
       {dialog?.kind === 'assign' && <AssignDialog item={dialog.item} employees={emps.data ?? []} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
@@ -186,6 +202,39 @@ export function SessionsPage() {
         <AddItemDialog session={dialog.session} services={services.data ?? []} employees={emps.data ?? []} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />
       )}
     </div>
+  );
+}
+
+function AttachCustomerDialog({ session, onClose, onDone }: { session: Session; onClose: () => void; onDone: (session: Session) => void }) {
+  const [contact, setContact] = useState<Contact>({ fullName: session.walkInName ?? '', phone: '' });
+  const act = useAction();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (act.busy) return;
+    const fullName = contact.fullName.trim();
+    const phone = contact.phone.trim();
+    if (!contact.id && (!fullName || !phone)) return act.setError('Nhập họ tên và số điện thoại hoặc chọn khách cũ');
+    if (!contact.id && !/^(?!0+$)0\d{9,10}$/.test(phone)) return act.setError('Số điện thoại không hợp lệ');
+    const result = await act.run(() => api<Session>(`/sessions/${session.id}/customer`, {
+      method: 'PATCH',
+      body: contact.id ? { customerId: contact.id } : { fullName, phone },
+    }));
+    if (result) onDone(result);
+  }
+
+  return (
+    <Modal title="Gắn khách" eyebrow={`Phiên ${session.code}`} onClose={() => { if (!act.busy) onClose(); }} footer={
+      <>
+        <button type="button" className="btn btn-outline" disabled={act.busy} onClick={onClose}>Hủy bỏ</button>
+        <button type="submit" form="attach-customer" className="btn btn-gold" disabled={act.busy}>Lưu hồ sơ khách</button>
+      </>
+    }>
+      <form id="attach-customer" className="stack" onSubmit={submit}>
+        <CustomerPicker value={contact} onChange={setContact} />
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
   );
 }
 

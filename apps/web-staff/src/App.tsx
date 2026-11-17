@@ -13,6 +13,7 @@ import { ConsultationsPage } from './pages/ConsultationsPage';
 import { Loading } from './components/ui';
 import { TodayBoard } from './pages/reception/TodayBoard';
 import { SessionsPage } from './pages/reception/SessionsPage';
+import { WalkInQueuePage } from './pages/reception/WalkInQueuePage';
 import { InvoicesPage } from './pages/reception/InvoicesPage';
 import { InvoiceDetail } from './pages/reception/InvoiceDetail';
 import { CustomersPage } from './pages/reception/CustomersPage';
@@ -63,6 +64,7 @@ function ForcePasswordGuard() {
 const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[] = [
   { path: '/lich-hom-nay', roles: DESK, el: <TodayBoard />, title: 'Lịch hôm nay' },
   { path: '/phuc-vu', roles: DESK, el: <SessionsPage />, title: 'Đang phục vụ' },
+  { path: '/hang-cho-walk-in', roles: DESK, el: <WalkInQueuePage />, title: 'Hàng chờ walk-in' },
   { path: '/hoa-don', roles: DESK, el: <InvoicesPage />, title: 'Hóa đơn' },
   { path: '/hoa-don/:id', roles: DESK, el: <InvoiceDetail />, title: 'Hóa đơn' },
   { path: '/khach-hang', roles: DESK, el: <CustomersPage />, title: 'Khách hàng' },
