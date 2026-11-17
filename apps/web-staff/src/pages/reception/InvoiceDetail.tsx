@@ -1,18 +1,35 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '@salon/shared/api';
+import { useAuth } from '@salon/shared/auth';
 import { dateTime, INVOICE_STATUS, time, vnd } from '@salon/shared/format';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS } from '../../lib/labels';
 import { customerName, useAction, useLoad } from '../../lib/util';
 import { useProducts } from '../../lib/data';
-import type { Invoice, Payment } from '../../lib/types';
+import type { Invoice, InvoiceItem, Payment } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
 
-/** Màn POS: dòng hóa đơn, thêm sản phẩm, thanh toán tiền mặt / chuyển khoản. */
+/** Số tiền khách đã trả thật (tiền mặt, chuyển khoản) trừ phần đã hoàn; cọc không tính (khớp InvoiceRules.cashPaid ở API). */
+function refundableAmount(payments: Payment[]): number {
+  return payments.filter((p) => p.status === 'SUCCEEDED' && p.method !== 'DEPOSIT').reduce((t, p) => t + p.amount, 0);
+}
+
+/** Số tiền có dấu: "−50.000 ₫" cho giảm, "50.000 ₫" cho tăng. */
+const signedVnd = (n: number) => (n < 0 ? `−${vnd(-n)}` : vnd(n));
+
+function itemNote(it: InvoiceItem): string {
+  if (it.type === 'PRODUCT') return 'Sản phẩm bán lẻ';
+  if (it.type === 'ADJUSTMENT') return it.unitPrice < 0 ? 'Điều chỉnh · giảm giá' : 'Điều chỉnh · phụ thu';
+  return 'Dịch vụ · giá đã chốt';
+}
+
+/** Màn POS: dòng hóa đơn, thêm sản phẩm, điều chỉnh, thanh toán tiền mặt / chuyển khoản, hủy kèm hoàn tiền. */
 export function InvoiceDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const inv = useLoad(() => api<Invoice>(`/invoices/${id}`), [id]);
   const products = useProducts('RETAIL');
   const act = useAction();
@@ -23,6 +40,9 @@ export function InvoiceDetail() {
   const [reference, setReference] = useState('');
   const [seen, setSeen] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [adjKind, setAdjKind] = useState<'DISCOUNT' | 'SURCHARGE'>('DISCOUNT');
+  const [adjDesc, setAdjDesc] = useState('');
+  const [adjAmount, setAdjAmount] = useState('');
 
   const invoice = inv.data;
   const paidAmount = (invoice?.payments ?? []).filter((p) => p.status === 'SUCCEEDED').reduce((t, p) => t + p.amount, 0);
@@ -33,6 +53,10 @@ export function InvoiceDetail() {
   if (!invoice) return <div className="page"><ErrorAlert error={inv.error ?? 'Không tìm thấy hóa đơn'} /></div>;
 
   const editable = invoice.status === 'DRAFT' || invoice.status === 'PENDING';
+  const isOwner = user?.role === 'OWNER';
+  // Hóa đơn đã PAID (đã chốt hoa hồng, trừ kho) chỉ chủ salon được hủy (BR-10).
+  const cancellable = editable || (invoice.status === 'PAID' && isOwner);
+  const reissuable = invoice.status === 'CANCELLED' && invoice.session?.status === 'AWAITING_PAYMENT';
   const pending = invoice.payments.filter((p) => p.status === 'PROCESSING' || p.status === 'INITIATED');
   const sessionItems = invoice.session?.items ?? [];
   const update = (r: Invoice | { invoice: Invoice } | undefined) => {
@@ -72,6 +96,33 @@ export function InvoiceDetail() {
       setReference('');
       setSeen(false);
     }
+  }
+
+  async function addAdjustment(e: FormEvent) {
+    e.preventDefault();
+    const value = Number(adjAmount);
+    if (!adjDesc.trim()) return act.setError('Nhập mô tả cho dòng điều chỉnh');
+    if (!Number.isInteger(value) || value <= 0) return act.setError('Số tiền điều chỉnh phải là số nguyên lớn hơn 0');
+    const amount = adjKind === 'DISCOUNT' ? -value : value;
+    const r = await act.run(
+      () => api<Invoice>(`/invoices/${invoice!.id}/adjustments`, { body: { description: adjDesc.trim(), amount } }),
+      (x) => `Đã ${amount < 0 ? 'giảm' : 'phụ thu'} ${vnd(value)}. Tổng mới ${vnd(x.total)}.`,
+    );
+    update(r);
+    if (r) {
+      setAdjDesc('');
+      setAdjAmount('');
+    }
+  }
+
+  async function newInvoice() {
+    const r = await act.run(() => api<Invoice>(`/sessions/${invoice!.session!.id}/invoice`, { method: 'POST' }));
+    if (r) navigate(`/hoa-don/${r.id}`);
+  }
+
+  async function reopenSession() {
+    const r = await act.run(() => api(`/sessions/${invoice!.session!.id}/reopen`, { method: 'POST' }));
+    if (r) navigate('/phuc-vu');
   }
 
   async function resolve(p: Payment, success: boolean) {
@@ -115,18 +166,19 @@ export function InvoiceDetail() {
                       {it.quantity > 1 ? ` × ${it.quantity}` : ''}
                     </span>
                     <span className="muted small">
-                      {it.type === 'SERVICE' ? (si ? assignmentText(si) : 'Dịch vụ · giá đã chốt') : 'Sản phẩm bán lẻ'}
+                      {si ? assignmentText(si) : itemNote(it)}
                       {it.discount > 0 ? ` · giảm ${vnd(it.discount)}` : ''}
                     </span>
                   </div>
                   <div className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
-                    <span className="num">{vnd(it.unitPrice * it.quantity)}</span>
-                    {editable && it.type === 'PRODUCT' && (
+                    <span className="num">{signedVnd(it.unitPrice * it.quantity)}</span>
+                    {editable && it.type !== 'SERVICE' && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm icon-btn"
                         aria-label={`Bỏ ${it.description}`}
-                        onClick={async () => update(await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), 'Đã bỏ sản phẩm'))}
+                        disabled={act.busy}
+                        onClick={async () => update(await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), it.type === 'PRODUCT' ? 'Đã bỏ sản phẩm' : 'Đã bỏ dòng điều chỉnh'))}
                       >
                         <span aria-hidden="true">✕</span>
                       </button>
@@ -176,6 +228,29 @@ export function InvoiceDetail() {
             </form>
           )}
 
+          {editable && (
+            <form className="stack" onSubmit={addAdjustment} aria-label="Điều chỉnh hóa đơn">
+              <h3 className="step-title">Điều chỉnh</h3>
+              <Segmented<'DISCOUNT' | 'SURCHARGE'>
+                label="Loại điều chỉnh"
+                value={adjKind}
+                onChange={setAdjKind}
+                options={[{ value: 'DISCOUNT', label: 'Giảm giá' }, { value: 'SURCHARGE', label: 'Phụ thu' }]}
+              />
+              <div className="row add-product">
+                <label className="field grow">
+                  <span>Mô tả (được ghi nhật ký)</span>
+                  <input className="input" value={adjDesc} maxLength={200} onChange={(e) => setAdjDesc(e.target.value)} placeholder={adjKind === 'DISCOUNT' ? 'VD: Khách chờ lâu, giảm 50k' : 'VD: Tóc dài, phụ thu thuốc'} />
+                </label>
+                <label className="field">
+                  <span>Số tiền (₫)</span>
+                  <input className="input" type="number" min={1} step={1000} value={adjAmount} onChange={(e) => setAdjAmount(e.target.value)} />
+                </label>
+                <button type="submit" className="btn btn-outline" disabled={act.busy}>{adjKind === 'DISCOUNT' ? 'Giảm giá' : 'Phụ thu'}</button>
+              </div>
+            </form>
+          )}
+
           {invoice.payments.length > 0 && (
             <div className="stack" style={{ gap: 8 }}>
               <h3 className="step-title">Giao dịch</h3>
@@ -197,6 +272,15 @@ export function InvoiceDetail() {
           <h2 className="section-title">Thanh toán</h2>
           {invoice.status === 'PAID' && <div className="alert ok">Hóa đơn đã thanh toán đủ {vnd(invoice.total)}.</div>}
           {invoice.status === 'CANCELLED' && <div className="alert bad">Hóa đơn đã hủy.</div>}
+          {reissuable && (
+            <div className="subpanel stack" style={{ gap: 8 }}>
+              <span className="small">Phiên {invoice.session!.code} đang chờ thanh toán: lập hóa đơn mới, hoặc mở lại phiên để sửa dịch vụ trước.</span>
+              <div className="row">
+                <button type="button" className="btn btn-gold btn-sm" disabled={act.busy} onClick={newInvoice}>Lập hóa đơn mới</button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={reopenSession}>Mở lại phiên</button>
+              </div>
+            </div>
+          )}
 
           {pending.map((p) => (
             <div key={p.id} className="subpanel stack" style={{ gap: 8 }}>
@@ -244,11 +328,12 @@ export function InvoiceDetail() {
               </button>
             </form>
           )}
-          {editable && (
+          {cancellable && (
             <button type="button" className="btn btn-danger btn-sm" onClick={() => setCancelOpen(true)}>
               Hủy hóa đơn
             </button>
           )}
+          {invoice.status === 'PAID' && !isOwner && <p className="muted small" style={{ margin: 0 }}>Hóa đơn đã thanh toán chỉ chủ salon được hủy.</p>}
         </aside>
       </div>
 
@@ -257,13 +342,22 @@ export function InvoiceDetail() {
   );
 }
 
+/**
+ * Hủy hóa đơn. Đã thu tiền (tiền mặt / chuyển khoản) thì phải xác nhận "Đã hoàn tiền cho khách"
+ * và gửi `refund: true`; API ghi một giao dịch hoàn tiền âm. Lỗi API (vd không đủ quyền) hiện ngay trong hộp.
+ */
 function CancelInvoice({ invoice, onClose, onDone }: { invoice: Invoice; onClose: () => void; onDone: (i: Invoice) => void }) {
   const [reason, setReason] = useState('');
+  const [refunded, setRefunded] = useState(false);
   const act = useAction();
+  const refund = refundableAmount(invoice.payments);
+  const needsRefund = refund > 0;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!reason.trim()) return act.setError('Cần ghi lý do hủy');
-    const r = await act.run(() => api<Invoice>(`/invoices/${invoice.id}/cancel`, { body: { reason: reason.trim() } }));
+    if (needsRefund && !refunded) return act.setError(`Hóa đơn đã thu ${vnd(refund)}. Hoàn tiền cho khách rồi đánh dấu "Đã hoàn tiền cho khách".`);
+    const body = needsRefund ? { reason: reason.trim(), refund: true } : { reason: reason.trim() };
+    const r = await act.run(() => api<Invoice>(`/invoices/${invoice.id}/cancel`, { body }));
     if (r) onDone(r);
   }
   return (
@@ -273,11 +367,29 @@ function CancelInvoice({ invoice, onClose, onDone }: { invoice: Invoice; onClose
       footer={
         <>
           <button type="button" className="btn btn-outline" onClick={onClose}>Giữ hóa đơn</button>
-          <button type="submit" form="cancel-inv" className="btn btn-danger" disabled={act.busy}>Hủy hóa đơn</button>
+          <button type="submit" form="cancel-inv" className="btn btn-danger" disabled={act.busy || (needsRefund && !refunded)}>
+            {needsRefund ? `Hủy và hoàn ${vnd(refund)}` : 'Hủy hóa đơn'}
+          </button>
         </>
       }
     >
       <form id="cancel-inv" className="stack" onSubmit={submit}>
+        {invoice.status === 'PAID' && (
+          <div className="alert warn">
+            Hóa đơn đã thanh toán: hoa hồng, kho và lượt ghé sẽ được đảo lại. Phiên phục vụ về trạng thái chờ thanh toán để lập hóa đơn mới.
+          </div>
+        )}
+        {needsRefund && (
+          <div className="subpanel stack" style={{ gap: 8 }}>
+            <span>
+              Khách đã trả <strong>{vnd(refund)}</strong>. Hãy hoàn lại số tiền này cho khách trước khi hủy; hệ thống sẽ ghi một giao dịch hoàn tiền.
+            </span>
+            <label className="check">
+              <input type="checkbox" checked={refunded} onChange={(e) => setRefunded(e.target.checked)} />
+              <span>Đã hoàn tiền cho khách</span>
+            </label>
+          </div>
+        )}
         <label className="field">
           <span>Lý do hủy (bắt buộc, được ghi nhật ký)</span>
           <textarea className="input" rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
