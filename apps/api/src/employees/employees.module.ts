@@ -174,11 +174,11 @@ export class EmployeesService {
       const { skillIds, password, branchId, ...rest } = dto;
       Object.assign(e, rest);
       if (branchId && branchId !== before.branchId) {
-        // Lịch đã đặt vẫn thuộc chi nhánh cũ; engine chi nhánh mới không thấy nên có thể xếp trùng giờ.
+        // Lịch đã đặt (kể cả đang phục vụ) vẫn thuộc chi nhánh cũ; engine chi nhánh mới không thấy nên có thể xếp trùng giờ.
         const open = await m.count(AppointmentItem, {
           where: [
-            { leadStylist: { id }, startAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
-            { assistant: { id }, startAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
+            { leadStylist: { id }, endAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
+            { assistant: { id }, endAt: MoreThan(this.appointments.now()), appointment: { status: In(BLOCKING_STATUSES) } },
           ],
         });
         if (open) throw new BusinessRuleError('BRANCH', `Nhân viên còn ${open} lịch chưa phục vụ ở chi nhánh cũ — dời hoặc hủy trước khi chuyển chi nhánh`);
