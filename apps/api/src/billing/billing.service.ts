@@ -5,13 +5,14 @@ import { ServiceMaterial } from '../inventory/inventory.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
 import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
+import { InvoiceRules } from './invoice.rules';
 import { ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
 import { Appointment } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { InventoryTransaction, Product } from '../inventory/inventory.entities';
 import {
   AppointmentStatus, DepositStatus, InventoryTxType, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus,
-  ProductKind, PromotionType, Role, SessionItemStatus, SessionStatus,
+  ProductKind, PromotionType, SessionItemStatus, SessionStatus,
 } from '../common/enums';
 import { SalonService } from '../catalog/service.entity';
 import { AuthUser } from '../common/auth.decorators';
@@ -64,9 +65,7 @@ export class BillingService {
       if (!session) throw new NotFoundException('Không tìm thấy phiên phục vụ');
       const existing = await m.findOne(Invoice, { where: { session: { id: sessionId }, status: Not(InvoiceStatus.CANCELLED) } });
       if (existing) return existing;
-      if (session.status !== SessionStatus.AWAITING_PAYMENT) {
-        throw new BusinessRuleError('BR-11', 'Cần hoàn tất phục vụ trước khi lập hóa đơn');
-      }
+      InvoiceRules.assertSessionBillable(session.status);
       const done = session.items.filter((i) => i.status === SessionItemStatus.DONE);
       const inv = m.create(Invoice, {
         code: await this.codes.next('HD', m),
@@ -166,27 +165,17 @@ export class BillingService {
     });
   }
 
-  /** Số tiền khách đã thanh toán và chưa được hoàn (không tính khoản cọc giữ cho lịch). */
-  private cashPaid(inv: Invoice): number {
-    return inv.payments.filter((p) => p.status === PaymentStatus.SUCCEEDED && p.method !== PaymentMethod.DEPOSIT).reduce((s, p) => s + p.amount, 0);
-  }
-
   /**
    * Hủy hóa đơn. Hóa đơn đã thu tiền chỉ hủy được kèm hoàn tiền (`refund`): ghi một giao dịch REFUND âm,
    * còn tiền cọc quay về lịch hẹn để hóa đơn mới trừ lại. Hóa đơn đã PAID (đã chốt hoa hồng, trừ kho) chỉ chủ
-   * salon hủy được và hệ thống đảo toàn bộ ghi nhận, phiên quay về chờ thanh toán để lập hóa đơn mới.
+   * salon hủy được và hệ thống đảo toàn bộ ghi nhận; phiên về chờ thanh toán, lịch hẹn thôi COMPLETED để lập hóa đơn mới.
    */
   async cancel(invoiceId: number, reason: string, user: AuthUser, refund = false) {
     return this.ds.transaction(async (m) => {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (inv.status === InvoiceStatus.CANCELLED) return inv;
-      const wasPaid = inv.status === InvoiceStatus.PAID;
-      if (wasPaid && user.role !== Role.OWNER) throw new BusinessRuleError('BR-10', 'Chỉ chủ salon được hủy hóa đơn đã thanh toán');
-      const money = this.cashPaid(inv);
-      if (money > 0 && !refund) {
-        throw new BusinessRuleError('BR-10', `Hóa đơn đã thu ${money.toLocaleString('vi-VN')} ₫ — chỉ hủy được kèm hoàn tiền cho khách`);
-      }
+      const { refundAmount: money, wasPaid } = InvoiceRules.planCancel(inv, user.role, refund);
       const now = new Date();
       if (money > 0) {
         await m.save(m.create(Payment, {
@@ -227,7 +216,15 @@ export class BillingService {
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = false;
       await m.save(c);
     }
-    if (inv.session) await m.update(ServiceSession, inv.session.id, { status: SessionStatus.AWAITING_PAYMENT });
+    if (inv.session) {
+      // Phiên về chờ thanh toán, lịch hẹn thôi COMPLETED: mở lại phiên / lập hóa đơn mới được, thanh toán lại thì hoàn thành lần nữa.
+      const s = await m.findOneByOrFail(ServiceSession, { id: inv.session.id });
+      const next = InvoiceRules.statusAfterCancelPaid(s.appointment?.status ?? null);
+      await m.update(ServiceSession, s.id, { status: next.session });
+      if (s.appointment && next.appointment && next.appointment !== s.appointment.status) {
+        await m.update(Appointment, s.appointment.id, { status: next.appointment });
+      }
+    }
   }
 
   /** Dòng điều chỉnh thủ công (giảm giá > 0 không áp dụng khuyến mãi, hoặc phụ thu), bắt buộc có lý do và ghi audit (FR-13). */
@@ -235,14 +232,12 @@ export class BillingService {
     return this.ds.transaction(async (m) => {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
-      if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
-      if (!Number.isInteger(dto.amount) || dto.amount === 0) throw new BusinessRuleError('BR-06', 'Số tiền điều chỉnh phải khác 0');
-      if (inv.subtotal - inv.discountTotal + dto.amount < 0) throw new BusinessRuleError('BR-06', 'Giảm giá vượt quá tổng hóa đơn');
-      inv.items.push(m.create(InvoiceItem, { type: InvoiceItemType.ADJUSTMENT, refId: 0, description: dto.description.trim(), unitPrice: dto.amount, quantity: 1, discount: 0 }));
-      inv.recalculate();
+      const before = inv.total;
+      const item = inv.addAdjustment(dto.description, dto.amount);
       await m.save(inv);
-      await this.audit.log(user, 'INVOICE_ADJUST', 'Invoice', invoiceId, `${dto.amount < 0 ? 'Giảm' : 'Phụ thu'} ${Math.abs(dto.amount)} trên ${inv.code}: ${dto.description}`, { total: inv.total - dto.amount }, { total: inv.total }, m);
-      return this.get(invoiceId, m);
+      await this.audit.log(user, 'INVOICE_ADJUST', 'Invoice', invoiceId, `${dto.amount < 0 ? 'Giảm' : 'Phụ thu'} ${Math.abs(dto.amount)} trên ${inv.code}: ${item.description}`, { total: before }, { total: inv.total }, m);
+      // Hóa đơn đang chờ thu mà giảm giá đúng bằng số đã thu thì hoàn tất luôn.
+      return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
     });
   }
 

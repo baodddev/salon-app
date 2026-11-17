@@ -1,5 +1,6 @@
 import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
+import { BusinessRuleError } from '../common/business.error';
 import { AssignmentRole, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, PromotionType } from '../common/enums';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
@@ -65,6 +66,25 @@ export class Invoice extends BaseEntity {
 
   isEditable(): boolean {
     return this.status === InvoiceStatus.DRAFT || this.status === InvoiceStatus.PENDING;
+  }
+
+  /**
+   * Thêm dòng điều chỉnh thủ công (FR-13): `amount` âm = giảm giá, dương = phụ thu.
+   * Chỉ hóa đơn chưa chốt; tổng sau điều chỉnh không âm và không thấp hơn số khách đã trả.
+   */
+  addAdjustment(description: string, amount: number): InvoiceItem {
+    if (!this.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
+    const text = (description ?? '').trim();
+    if (!text) throw new BusinessRuleError('BR-06', 'Cần ghi mô tả cho dòng điều chỉnh');
+    if (!Number.isInteger(amount) || amount === 0) throw new BusinessRuleError('BR-06', 'Số tiền điều chỉnh phải là số nguyên khác 0');
+    const next = this.subtotal - this.discountTotal + amount;
+    if (next < 0) throw new BusinessRuleError('BR-06', 'Giảm giá vượt quá tổng hóa đơn');
+    const paid = this.paidAmount();
+    if (next < paid) throw new BusinessRuleError('BR-06', `Tổng sau điều chỉnh thấp hơn số đã thu (${paid.toLocaleString('vi-VN')} ₫)`);
+    const item = Object.assign(new InvoiceItem(), { type: InvoiceItemType.ADJUSTMENT, refId: 0, description: text, unitPrice: amount, quantity: 1, discount: 0 });
+    this.items = [...(this.items ?? []), item];
+    this.recalculate();
+    return item;
   }
 }
 
