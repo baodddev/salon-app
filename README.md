@@ -36,6 +36,21 @@ cd apps/web-customer && npm install && npm run dev     # http://localhost:5173
 cd apps/web-staff && npm install && npm run dev        # http://localhost:5174
 ```
 
+### Chạy bằng Docker
+
+Chỉ cần Docker, không cần cài Node.js. Một lệnh dựng CSDL, API và 2 web; lần đầu API tự tạo dữ liệu mẫu.
+
+```bash
+docker compose up -d --build      # Web khách :5173 · Web nhân viên :5174 · API :3000/api (Swagger /api/docs)
+docker compose logs -f api        # xem log API
+docker compose down               # dừng (thêm -v để xóa luôn dữ liệu CSDL)
+
+# E2E web khách (đặt lịch, đăng ký, đăng nhập) khi hệ thống đang chạy
+cd apps/web-customer && npm install && npx playwright install chromium && npm run test:e2e
+```
+
+Đặt `JWT_SECRET` trong biến môi trường hoặc file `.env` ở thư mục gốc trước khi chạy thật.
+
 Tài khoản mẫu (mật khẩu `123456`):
 
 | Vai trò | Đăng nhập |

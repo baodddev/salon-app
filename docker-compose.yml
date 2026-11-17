@@ -1,4 +1,5 @@
-# PostgreSQL + sao lưu định kỳ (NFR-09): docker compose up -d
+# Cả hệ thống: docker compose up -d --build  →  web khách :5173, web nhân viên :5174, API :3000
+# Chỉ CSDL (khi chạy code bằng npm): docker compose up -d db
 services:
   db:
     image: postgres:16
@@ -10,6 +11,44 @@ services:
       - "5432:5432"
     volumes:
       - salon-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "salon"]
+      interval: 2s
+      retries: 30
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile }
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      DB_HOST: db
+      DB_USER: salon
+      DB_PASSWORD: salon
+      DB_NAME: salon
+      JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret-in-production}
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3000/api/docs"]
+      interval: 3s
+      retries: 40
+    restart: unless-stopped
+
+  web-customer:
+    build: { context: ., dockerfile: apps/web-customer/Dockerfile }
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "5173:80"
+    restart: unless-stopped
+
+  web-staff:
+    build: { context: ., dockerfile: apps/web-staff/Dockerfile }
+    depends_on:
+      api: { condition: service_healthy }
+    ports:
+      - "5174:80"
+    restart: unless-stopped
 
   # Mỗi BACKUP_INTERVAL_HOURS giờ dump CSDL ra ./backups, giữ BACKUP_KEEP_DAYS ngày. Khôi phục: xem HANDOFF.md.
   backup:

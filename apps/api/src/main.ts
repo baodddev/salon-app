@@ -6,6 +6,8 @@ import { AppModule } from './app.module';
 import { DbErrorFilter } from './common/db-error.filter';
 
 export function configureApp(app: import('@nestjs/common').INestApplication) {
+  // Sau nginx (Docker) lấy IP khách từ X-Forwarded-For để rate limit đúng người; chỉ tin proxy trong mạng nội bộ.
+  app.getHttpAdapter().getInstance().set('trust proxy', 'uniquelocal');
   app.setGlobalPrefix('api');
   app.useGlobalFilters(new DbErrorFilter());
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
