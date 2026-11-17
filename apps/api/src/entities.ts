@@ -13,11 +13,12 @@ import {
 
 /** Toàn bộ lớp miền được ánh xạ xuống CSDL quan hệ. */
 export const ENTITIES = [
-  Branch, UserAccount, PasswordResetRequest, Customer, Employee, WorkShift, SalonService,
+  UserAccount, PasswordResetRequest, Customer, Employee, WorkShift, SalonService,
   Appointment, AppointmentItem, ServiceSession, ServiceSessionItem, ServiceAssignment,
   Invoice, InvoiceItem, Payment, Promotion, CommissionLine,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,
   Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog, CodeSequence,
+  Branch,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {
