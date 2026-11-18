@@ -12,6 +12,7 @@ import { Forbidden, NotFound } from './pages/ErrorPages';
 import { ConsultationsPage } from './pages/ConsultationsPage';
 import { Loading } from './components/ui';
 import { TodayBoard } from './pages/reception/TodayBoard';
+import { BranchCalendarPage } from './pages/reception/BranchCalendarPage';
 import { SessionsPage } from './pages/reception/SessionsPage';
 import { WalkInQueuePage } from './pages/reception/WalkInQueuePage';
 import { InvoicesPage } from './pages/reception/InvoicesPage';
@@ -22,6 +23,7 @@ import { InventoryPage } from './pages/reception/InventoryPage';
 import { PasswordRequestsPage } from './pages/reception/PasswordRequestsPage';
 import { Dashboard } from './pages/owner/Dashboard';
 import { EmployeesPage } from './pages/owner/EmployeesPage';
+import { BranchesPage } from './pages/owner/BranchesPage';
 import { NewEmployeePage } from './pages/owner/NewEmployeePage';
 import { AccountsPage } from './pages/owner/AccountsPage';
 import { ShiftsPage } from './pages/owner/ShiftsPage';
@@ -63,6 +65,7 @@ function ForcePasswordGuard() {
 
 const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[] = [
   { path: '/lich-hom-nay', roles: DESK, el: <TodayBoard />, title: 'Lịch hôm nay' },
+  { path: '/lich-theo-tho', roles: DESK, el: <BranchCalendarPage />, title: 'Lịch theo thợ' },
   { path: '/phuc-vu', roles: DESK, el: <SessionsPage />, title: 'Đang phục vụ' },
   { path: '/hang-cho-walk-in', roles: DESK, el: <WalkInQueuePage />, title: 'Hàng chờ walk-in' },
   { path: '/hoa-don', roles: DESK, el: <InvoicesPage />, title: 'Hóa đơn' },
@@ -74,6 +77,7 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/yeu-cau-mat-khau', roles: DESK, el: <PasswordRequestsPage />, title: 'Yêu cầu mật khẩu' },
   { path: '/tong-quan', roles: OWNER, el: <Dashboard />, title: 'Tổng quan' },
   { path: '/nhan-vien', roles: OWNER, el: <EmployeesPage />, title: 'Nhân viên' },
+  { path: '/chi-nhanh', roles: OWNER, el: <BranchesPage />, title: 'Chi nhánh' },
   { path: '/nhan-vien/tao-moi', roles: OWNER, el: <NewEmployeePage />, title: 'Thêm nhân viên' },
   { path: '/tai-khoan', roles: OWNER, el: <AccountsPage />, title: 'Tài khoản nhân viên' },
   { path: '/ca-lam', roles: OWNER, el: <ShiftsPage />, title: 'Ca làm việc' },

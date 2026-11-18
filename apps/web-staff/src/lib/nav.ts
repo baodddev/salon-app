@@ -17,11 +17,13 @@ const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 export const NAV: NavItem[] = [
   { to: '/tong-quan', label: 'Tổng quan', roles: OWNER },
   { to: '/lich-hom-nay', label: 'Lịch hôm nay', roles: DESK },
+  { to: '/lich-theo-tho', label: 'Lịch theo thợ', roles: DESK },
   { to: '/phuc-vu', label: 'Đang phục vụ', roles: DESK },
   { to: '/hang-cho-walk-in', label: 'Hàng chờ walk-in', roles: DESK },
   { to: '/hoa-don', label: 'Hóa đơn', roles: DESK },
   { to: '/khach-hang', label: 'Khách hàng', roles: DESK },
   { to: '/nhan-vien', label: 'Nhân viên', roles: OWNER },
+  { to: '/chi-nhanh', label: 'Chi nhánh', roles: OWNER },
   { to: '/ca-lam', label: 'Ca làm việc', roles: OWNER },
   { to: '/dich-vu', label: 'Dịch vụ & giá', roles: OWNER },
   { to: '/hoa-hong', label: 'Hoa hồng', roles: OWNER },
