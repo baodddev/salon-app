@@ -2,34 +2,55 @@ import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { EMPLOYEE_STATUS, POSITION_LABEL } from '../../lib/labels';
-import { useAction } from '../../lib/util';
-import { useEmployees, useServices } from '../../lib/data';
+import { useAction, useLoad } from '../../lib/util';
+import { useServices } from '../../lib/data';
+import { BranchStatus, branchLabel, useStaffBranch, type Branch } from '../../layout/StaffLayout';
 import type { Employee, Position, Service } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
-import { ErrorAlert, Field, Loading, PageHead, StatusBadge } from '../../components/ui';
+import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
+
+type EmployeeWithBranch = Employee & { branch: Branch | null };
 
 export function EmployeesPage() {
-  const emps = useEmployees();
+  const context = useStaffBranch();
+  const branch = context.selectedBranch;
+  return branch
+    ? <BranchEmployees key={branch.id} branch={branch} />
+    : <div className="page stack"><PageHead title="Nhân viên" actions={<EmployeeLinks />} /><BranchStatus {...context} /></div>;
+}
+
+function EmployeeLinks() {
+  return <><Link className="btn btn-outline" to="/tai-khoan">Tài khoản đăng nhập</Link><Link className="btn btn-gold" to="/nhan-vien/tao-moi">+ Thêm nhân viên</Link></>;
+}
+
+function BranchEmployees({ branch }: { branch: Branch }) {
+  const emps = useLoad(() => api<EmployeeWithBranch[]>('/employees'));
   const services = useServices(true);
-  const [editing, setEditing] = useState<Employee | 'new' | null>(null);
+  const [editing, setEditing] = useState<Employee | null>(null);
+  const [moving, setMoving] = useState<Employee | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const rows = emps.data?.filter((employee) => employee.branch?.id === branch.id);
 
   return (
     <div className="page stack">
       <PageHead
-        title="Nhân viên"
+        title={`Nhân viên · ${branchLabel(branch)}`}
         sub="Chuyên môn (kỹ năng) quyết định nhân viên nào được xếp làm thợ chính cho dịch vụ."
-        actions={<><Link className="btn btn-outline" to="/tai-khoan">Tài khoản đăng nhập</Link><Link className="btn btn-gold" to="/nhan-vien/tao-moi">+ Thêm nhân viên</Link></>}
+        actions={<EmployeeLinks />}
       />
       <ErrorAlert error={emps.error} />
+      {emps.error && <button type="button" className="btn btn-outline" onClick={emps.reload}>Tải lại nhân viên</button>}
+      <OkAlert message={message} />
       {emps.loading && !emps.data && <Loading />}
-      {emps.data && (
+      {!emps.error && rows?.length === 0 && <Empty>Chi nhánh chưa có nhân viên.</Empty>}
+      {!!rows?.length && (
         <div className="card flush table-wrap">
           <table className="table">
             <thead>
-              <tr><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Chuyên môn</th><th>Tài khoản</th><th>Trạng thái</th><th><span className="sr-only">Sửa</span></th></tr>
+              <tr><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Cấp bậc</th><th>Chuyên môn</th><th>Tài khoản</th><th>Trạng thái</th><th>Thao tác</th></tr>
             </thead>
             <tbody>
-              {emps.data.map((e) => (
+              {rows.map((e) => (
                 <tr key={e.id}>
                   <td className="small">{e.code}</td>
                   <td>{e.fullName}<div className="muted small">{e.phone ?? ''}</div></td>
@@ -38,14 +59,21 @@ export function EmployeesPage() {
                   <td className="small">{e.skills?.length ? `${e.skills.length} dịch vụ` : '—'}</td>
                   <td className="small">{e.username ?? <span className="muted">Chưa có</span>}</td>
                   <td><StatusBadge map={EMPLOYEE_STATUS} value={e.status} /></td>
-                  <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Sửa</button></td>
+                  <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Sửa</button>{' '}
+                    <button type="button" className="btn btn-outline btn-sm" disabled={emps.loading || !!emps.error} onClick={() => { setMoving(e); setMessage(null); }}>Điều chuyển</button></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {editing && editing !== 'new' && (
+      {moving && <TransferEmployee employee={moving} source={branch} onClose={() => setMoving(null)} onDone={(target) => {
+        setMoving(null);
+        setMessage(`Đã điều chuyển ${moving.fullName} đến ${target.name}.`);
+        emps.setData((current) => current?.filter((employee) => employee.id !== moving.id) ?? null);
+        void emps.reload();
+      }} />}
+      {editing && (
         <EmployeeForm
           emp={editing}
           services={services.data ?? []}
@@ -57,6 +85,46 @@ export function EmployeesPage() {
         />
       )}
     </div>
+  );
+}
+
+function TransferEmployee({ employee, source, onClose, onDone }: {
+  employee: Employee; source: Branch; onClose: () => void; onDone: (branch: Branch) => void;
+}) {
+  const { branches, loading, error, reloadBranches } = useStaffBranch();
+  const targets = branches.filter((branch) => branch.status === 'ACTIVE' && branch.id !== source.id);
+  const [targetId, setTargetId] = useState<number | null>(null);
+  const target = targets.find((branch) => branch.id === targetId);
+  const act = useAction();
+  const close = () => { if (!act.busy) onClose(); };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!target || loading || error || act.busy) return;
+    const saved = await act.run(() => api<EmployeeWithBranch>(`/employees/${employee.id}`, {
+      method: 'PATCH', body: { branchId: target.id },
+    }));
+    if (saved) onDone(target);
+  }
+
+  return (
+    <Modal title="Điều chuyển nhân viên" onClose={close} footer={<>
+      <button type="button" className="btn btn-outline" disabled={act.busy} onClick={close}>Hủy</button>
+      <button type="submit" form="transfer-form" className="btn btn-gold" disabled={!target || loading || !!error || act.busy}>Xác nhận</button>
+    </>}>
+      <form id="transfer-form" className="stack" onSubmit={submit}>
+        <p>{employee.code} · {employee.fullName} · {branchLabel(source)}</p>
+        <Field label="Chi nhánh đích">
+          <select className="input" value={target?.id ?? ''} disabled={!targets.length || act.busy} onChange={(e) => setTargetId(Number(e.target.value))}>
+            <option value="">Chọn chi nhánh</option>
+            {targets.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+          </select>
+        </Field>
+        {!targets.length && <p>Chưa có chi nhánh hoạt động khác để nhận nhân viên.</p>}
+        <ErrorAlert error={act.error ?? error} />
+        {error && <button type="button" className="btn btn-outline" onClick={reloadBranches}>Tải lại chi nhánh</button>}
+      </form>
+    </Modal>
   );
 }
 

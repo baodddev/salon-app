@@ -1,0 +1,119 @@
+import { useState, type FormEvent } from 'react';
+import { api } from '@salon/shared/api';
+import { Modal } from '../../components/Overlay';
+import { Empty, ErrorAlert, Field, OkAlert, PageHead } from '../../components/ui';
+import { BranchStatus, useStaffBranch, type Branch } from '../../layout/StaffLayout';
+import { useAction } from '../../lib/util';
+
+type Editor = { mode: 'create' } | { mode: 'view' | 'edit' | 'deactivate'; branch: Branch };
+
+export function BranchesPage() {
+  const catalog = useStaffBranch();
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  function saved(branch: Branch) {
+    setEditor(null);
+    setMessage(`Đã lưu chi nhánh ${branch.name} (${branch.code}).`);
+    void catalog.reloadBranches();
+  }
+
+  return (
+    <div className="page stack">
+      <PageHead title="Chi nhánh" actions={<button type="button" className="btn btn-gold" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'create' })}>+ Thêm chi nhánh</button>} />
+      <OkAlert message={message} />
+      {(catalog.loading || catalog.error) && <BranchStatus {...catalog} />}
+      {!catalog.loading && !catalog.error && !catalog.branches.length && <Empty>Chưa có chi nhánh.</Empty>}
+      {!!catalog.branches.length && (
+        <div className="card flush table-wrap">
+          <table className="table">
+            <thead><tr><th>Mã</th><th>Tên</th><th>Địa chỉ</th><th>Điện thoại</th><th>Giờ hoạt động</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+            <tbody>
+              {catalog.branches.map((branch) => (
+                <tr key={branch.id}>
+                  <td>{branch.code}</td><td>{branch.name}</td><td>{branch.address}</td><td>{branch.phone ?? '—'}</td>
+                  <td>{branch.openTime.slice(0, 5)}–{branch.closeTime.slice(0, 5)}</td>
+                  <td>{branch.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</td>
+                  <td>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditor({ mode: 'view', branch })}>Xem</button>{' '}
+                    <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'edit', branch })}>Sửa</button>{' '}
+                    {branch.status === 'ACTIVE' && <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'deactivate', branch })}>Ngừng hoạt động</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {editor && <BranchEditor editor={editor} onClose={() => setEditor(null)} onSaved={saved} />}
+    </div>
+  );
+}
+
+function BranchEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: () => void; onSaved: (branch: Branch) => void }) {
+  const branch = 'branch' in editor ? editor.branch : null;
+  const [form, setForm] = useState({
+    name: branch?.name ?? '',
+    address: branch?.address ?? '',
+    phone: branch?.phone ?? '',
+    openTime: branch?.openTime.slice(0, 5) ?? '08:00',
+    closeTime: branch?.closeTime.slice(0, 5) ?? '20:00',
+  });
+  const act = useAction();
+  const view = editor.mode === 'view';
+  const deactivate = editor.mode === 'deactivate';
+  const close = () => { if (!act.busy) onClose(); };
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (view || act.busy) return;
+    const name = form.name.trim();
+    const address = form.address.trim();
+    const phone = form.phone.trim();
+    const { openTime, closeTime } = form;
+    let body: Partial<Branch>;
+    if (deactivate) {
+      body = { status: 'INACTIVE' };
+    } else {
+      if (!name || name.length > 120) return act.setError('Nhập tên chi nhánh tối đa 120 ký tự.');
+      if (!address || address.length > 200) return act.setError('Nhập địa chỉ tối đa 200 ký tự.');
+      if (phone && !/^(?!0+$)0\d{9,10}$/.test(phone)) return act.setError('Số điện thoại không hợp lệ.');
+      if (!openTime || !closeTime || closeTime <= openTime) return act.setError('Giờ đóng cửa phải sau giờ mở cửa.');
+      body = branch ? {} : { name, address, openTime, closeTime, phone: phone || undefined };
+      if (branch) {
+        if (name !== branch.name) body.name = name;
+        if (address !== branch.address) body.address = address;
+        if ((phone || null) !== branch.phone) body.phone = phone || null;
+        if (openTime !== branch.openTime.slice(0, 5)) body.openTime = openTime;
+        if (closeTime !== branch.closeTime.slice(0, 5)) body.closeTime = closeTime;
+        if (!Object.keys(body).length) return onClose();
+      }
+    }
+    const saved = await act.run(() => branch
+      ? api<Branch>(`/branches/${branch.id}`, { method: 'PATCH', body })
+      : api<Branch>('/branches', { body }));
+    if (saved) onSaved(saved);
+  }
+
+  return (
+    <Modal title={deactivate ? 'Ngừng hoạt động' : view ? 'Chi tiết chi nhánh' : branch ? 'Sửa chi nhánh' : 'Thêm chi nhánh'} onClose={close}
+      footer={<>
+        <button type="button" className="btn btn-outline" disabled={act.busy} onClick={close}>{view ? 'Đóng' : 'Hủy'}</button>
+        {!view && <button type="submit" form="branch-form" className="btn btn-gold" disabled={act.busy}>{deactivate ? 'Ngừng hoạt động' : 'Lưu'}</button>}
+      </>}>
+      <form id="branch-form" className="stack" onSubmit={submit}>
+        {branch && <p>{branch.code} · {branch.name} · {branch.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</p>}
+        {deactivate ? <p>Xác nhận ngừng hoạt động chi nhánh này?</p> : (
+          <div className="form-grid">
+            <Field label="Tên"><input className="input" required maxLength={120} readOnly={view} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
+            <Field label="Địa chỉ"><input className="input" required maxLength={200} readOnly={view} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>
+            <Field label="Điện thoại"><input className="input" type="tel" readOnly={view} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
+            <Field label="Giờ mở cửa"><input className="input" type="time" required readOnly={view} value={form.openTime} onChange={(e) => setForm({ ...form, openTime: e.target.value })} /></Field>
+            <Field label="Giờ đóng cửa"><input className="input" type="time" required readOnly={view} value={form.closeTime} onChange={(e) => setForm({ ...form, closeTime: e.target.value })} /></Field>
+          </div>
+        )}
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
+  );
+}
