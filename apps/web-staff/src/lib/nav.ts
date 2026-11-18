@@ -15,6 +15,8 @@ const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 
 /** Menu theo vai trò, thứ tự hiển thị trên thanh điều hướng. */
 export const NAV: NavItem[] = [
+  { to: '/danh-gia', label: 'Đánh giá', roles: OWNER },
+  { to: '/tac-pham', label: 'Ảnh tác phẩm', roles: ['STYLIST'] },
   { to: '/tong-quan', label: 'Tổng quan', roles: OWNER },
   { to: '/lich-hom-nay', label: 'Lịch hôm nay', roles: DESK },
   { to: '/lich-theo-tho', label: 'Lịch theo thợ', roles: DESK },

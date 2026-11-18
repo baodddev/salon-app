@@ -1,3 +1,4 @@
+import StylistPortfolio from '../components/StylistPortfolio';
 import { translateCatalog, useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
 import { FormEvent, useMemo, useState } from 'react';
@@ -220,6 +221,8 @@ export default function Booking() {
               })}
             </div>
           </section>
+
+          {stylist && <section className="card"><StylistPortfolio key={stylist.id} id={stylist.id} /></section>}
 
           <section className="card stack" aria-labelledby="b-step3">
             <h2 id="b-step3" className="step-title">

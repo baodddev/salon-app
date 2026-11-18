@@ -1,3 +1,7 @@
+import { useEffect, useState } from 'react';
+import { api } from '@salon/shared/api';
+import type { Eligible } from './ReviewForm';
+import ReviewForm from './ReviewForm';
 import { date, vnd } from '@salon/shared/format';
 import type { InvoiceSummary } from '../lib/types';
 import { translateCatalog, useLanguage } from '../lib/language';
@@ -5,6 +9,9 @@ import { translateCatalog, useLanguage } from '../lib/language';
 /** Lịch sử sử dụng dịch vụ (hóa đơn đã thanh toán). */
 export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] | null }) {
   const { language, t } = useLanguage();
+  const [eligible, setEligible] = useState<Eligible[]>([]);
+  const [reviewError, setReviewError] = useState(false);
+  useEffect(() => { api<Eligible[]>('/reviews/eligible').then(setEligible).catch(() => setReviewError(true)); }, []);
   return (
     <section id="lich-su" className="card stack split__main" aria-labelledby="history-title">
       <h2 id="history-title">{t('text053')}</h2>
@@ -20,6 +27,7 @@ export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] 
                 <th scope="col">{t('text037')}</th>
                 <th scope="col">{t('text028')}</th>
                 <th scope="col">Stylist</th>
+                <th scope="col">{language === 'vi' ? 'Đánh giá' : 'Review'}</th>
                 <th scope="col" className="num">
                   {t('text056')}
                 </th>
@@ -34,6 +42,7 @@ export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] 
                   <td className="nowrap">{i.paidAt ? date(i.paidAt) : '—'}</td>
                   <td>{i.items.map((x) => (x.quantity > 1 ? `${translateCatalog(x.description, language)} ×${x.quantity}` : translateCatalog(x.description, language))).join(', ')}</td>
                   <td>{i.stylists.join(', ') || '—'}</td>
+                  <td><ReviewForm invoiceId={i.id} eligible={eligible.find(e => e.invoiceId === i.id)} /></td>
                   <td className="num strong">{vnd(i.total)}</td>
                   <td className="num">{i.code}</td>
                 </tr>
@@ -42,6 +51,7 @@ export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] 
           </table>
         </div>
       )}
+      {reviewError && <p role="alert">{language === 'vi' ? 'Không tải được thông tin đánh giá.' : 'Could not load review details.'}</p>}
       <p className="small muted">{t('text058')}</p>
     </section>
   );
