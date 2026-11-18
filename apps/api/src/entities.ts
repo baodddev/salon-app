@@ -1,4 +1,5 @@
 import { Review } from './reviews/reviews.module';
+import { PortfolioPhoto } from './portfolio/portfolio.module';
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
 import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
@@ -21,6 +22,7 @@ export const ENTITIES = [
   Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog, CodeSequence,
   Branch,
   Review,
+  PortfolioPhoto,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {
