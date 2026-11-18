@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { time, vnd } from '@salon/shared/format';
 import { ASSIGN_ROLE, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
+import { useDeskRealtime } from './useDeskRealtime';
 import { customerName, useAction, useLoad } from '../../lib/util';
 import { useEmployees, useServices } from '../../lib/data';
 import type { Employee, Invoice, Service, Session, SessionItem } from '../../lib/types';
@@ -30,6 +31,7 @@ export function SessionsPage() {
   const navigate = useNavigate();
   const sessions = useLoad(() => api<Session[]>('/sessions'));
   const freeChairs = useLoad(() => api<string[]>('/sessions/chairs/free'));
+  useDeskRealtime(() => Promise.all([sessions.reload(), freeChairs.reload()]), (event) => event.kind !== 'appointment.created');
   const emps = useEmployees();
   const services = useServices();
   const act = useAction();

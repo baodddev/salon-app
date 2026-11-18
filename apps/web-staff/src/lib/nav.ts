@@ -17,6 +17,7 @@ const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 export const NAV: NavItem[] = [
   { to: '/tong-quan', label: 'Tổng quan', roles: OWNER },
   { to: '/lich-hom-nay', label: 'Lịch hôm nay', roles: DESK },
+  { to: '/cham-cong', label: 'Chấm công tại quầy', roles: DESK },
   { to: '/lich-theo-tho', label: 'Lịch theo thợ', roles: DESK },
   { to: '/phuc-vu', label: 'Đang phục vụ', roles: DESK },
   { to: '/hang-cho-walk-in', label: 'Hàng chờ walk-in', roles: DESK },

@@ -12,6 +12,7 @@ import { Forbidden, NotFound } from './pages/ErrorPages';
 import { ConsultationsPage } from './pages/ConsultationsPage';
 import { Loading } from './components/ui';
 import { TodayBoard } from './pages/reception/TodayBoard';
+import { AttendancePage } from './pages/reception/AttendancePage';
 import { BranchCalendarPage } from './pages/reception/BranchCalendarPage';
 import { SessionsPage } from './pages/reception/SessionsPage';
 import { WalkInQueuePage } from './pages/reception/WalkInQueuePage';
@@ -65,6 +66,7 @@ function ForcePasswordGuard() {
 
 const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[] = [
   { path: '/lich-hom-nay', roles: DESK, el: <TodayBoard />, title: 'Lịch hôm nay' },
+  { path: '/cham-cong', roles: DESK, el: <AttendancePage />, title: 'Chấm công tại quầy' },
   { path: '/lich-theo-tho', roles: DESK, el: <BranchCalendarPage />, title: 'Lịch theo thợ' },
   { path: '/phuc-vu', roles: DESK, el: <SessionsPage />, title: 'Đang phục vụ' },
   { path: '/hang-cho-walk-in', roles: DESK, el: <WalkInQueuePage />, title: 'Hàng chờ walk-in' },

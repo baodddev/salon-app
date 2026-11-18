@@ -1,12 +1,14 @@
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
 import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
+import { AttendancePin, AttendancePolicy, AttendanceRecord } from './payroll/attendance.entities';
 import { Employee, LeaveRequest, PayrollAdjustment, WorkShift } from './employees/employee.entities';
 import { SalonService } from './catalog/service.entity';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointments/appointment.entities';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from './sessions/session.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing/billing.entities';
 import { InventoryTransaction, Product, ServiceMaterial } from './inventory/inventory.entities';
+import { Supplier } from './inventory/inventory.entities';
 import {
   AuditLog, CodeSequence, Complaint, ComplaintHistory, Consultation, Equipment, ExpenseRecord, MaintenanceRecord,
 } from './operations/operations.entities';
@@ -19,6 +21,8 @@ export const ENTITIES = [
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,
   Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog, CodeSequence,
   Branch,
+  AttendancePin, AttendancePolicy, AttendanceRecord,
+  Supplier,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {

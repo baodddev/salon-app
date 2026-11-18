@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { Between, DataSource, EntityManager, In, LessThan, MoreThan, Not } from 'typeorm';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
 import { Branch } from '../branches/branch.entity';
+import { DeskEvents } from '../realtime/realtime.module';
 import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
 import { ReminderMailer } from './mailer';
@@ -60,6 +61,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     private readonly codes: CodeService,
     private readonly audit: AuditService,
     private readonly branches: BranchesService,
+    private readonly deskEvents: DeskEvents,
     config: ConfigService,
   ) {
     this.mailer = ReminderMailer.fromEnv((key) => config.get(key));
@@ -260,7 +262,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   // ---------------------------------------------------------------- Đặt lịch
 
   async create(input: BookingInput, user: AuthUser | null) {
-    return this.ds.transaction(async (m) => {
+    const appointment = await this.ds.transaction(async (m) => {
       await this.lockDay(m, input.date);
       let customer: Customer;
       let source: AppointmentSource;
@@ -321,6 +323,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       const saved = await m.save(appt);
       return this.reload(saved.id, m);
     });
+    void this.deskEvents.publish('appointment.created', appointment);
+    return appointment;
   }
 
   /** Hồ sơ dùng chung cho khách walk-in không để lại thông tin; gắn khách thật ở phiên phục vụ sau (mục 22). */
@@ -604,9 +608,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   /** Check-in: đối chiếu lịch, tạo phiên phục vụ với phân công dự kiến (mục 3.4). */
   async checkIn(id: number, user: AuthUser, stylistId?: number | null) {
-    return this.ds.transaction(async (m) => {
-      const a = await this.reload(id, m);
+    const result = await this.ds.transaction(async (m) => {
       const now = this.now();
+      await this.lockDay(m, vnDateString(now));
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
+      const a = await this.reload(id, m);
       if (!a.canTransitionTo(AppointmentStatus.CHECKED_IN)) throw new BusinessRuleError('LIFECYCLE', `Không thể check-in lịch ${a.status}`);
       if (a.depositStatus === DepositStatus.REQUIRED) throw new BusinessRuleError('DEPOSIT', 'Lịch này cần đặt cọc trước khi check-in');
       if (vnDateString(now) !== vnDateString(a.startAt) || now < addMinutes(a.startAt, -this.rules.checkInEarlyMinutes)) {
@@ -615,7 +621,6 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       // Khách muốn đổi stylist khi tới: xếp lại đúng giờ hẹn với thợ mới.
       if (stylistId && a.items.some((i) => i.leadStylist.id !== stylistId)) {
         const date = vnDateString(a.startAt);
-        await this.lockDay(m, date);
         const { engine } = await this.buildEngine({ date, serviceIds: a.items.map((i) => i.service.id), stylistId, branchId: a.branch?.id ?? null }, m, a.id, addMinutes(a.startAt, -1));
         const r = engine.check(vnTimeString(a.startAt));
         if (!r.available) throw new BusinessRuleError(r.rule ?? 'BOOKING', r.reason ?? 'Stylist này không nhận được giờ hẹn');
@@ -642,6 +647,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       await this.audit.log(user, 'CHECK_IN', 'Appointment', id, `Check-in ${a.code}${delay > 0 ? ` trễ ${delay} phút` : ''}`, null, null, m);
       return Object.assign(session, { warnings });
     });
+    void this.deskEvents.publish('appointment.checked_in', result.appointment, result);
+    return result;
   }
 
   /** Cảnh báo lễ tân khi tồn kho không đủ vật tư theo định mức của các dịch vụ trong lịch (FR-18, ngoại lệ 9). */
@@ -685,7 +692,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   /** Khách walk-in (mục 3.3): kiểm tra khả năng phục vụ ngay; nếu không, gợi ý giờ trống. */
   async walkIn(input: WalkInInput, user: AuthUser) {
-    return this.ds.transaction(async (m) => {
+    const result = await this.ds.transaction(async (m) => {
       const now = this.now();
       const date = vnDateString(now);
       await this.lockDay(m, date);
@@ -728,6 +735,10 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       await this.audit.log(user, 'WALK_IN', 'ServiceSession', session.id, `Tiếp nhận walk-in ${session.code}`, null, null, m);
       return Object.assign(session, { warnings: await this.materialWarnings(m, full) });
     });
+    const operationId = `walk-in-${result.id}`;
+    void this.deskEvents.publish('appointment.created', result.appointment, result, operationId);
+    void this.deskEvents.publish('appointment.checked_in', result.appointment, result, operationId);
+    return result;
   }
 
   // ---------------------------------------------------------------- Dịch vụ phát sinh, ca kéo dài

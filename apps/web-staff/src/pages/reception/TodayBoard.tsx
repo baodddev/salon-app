@@ -1,4 +1,5 @@
 import { CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { useDeskRealtime } from './useDeskRealtime';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, shortDay, time, todayVN } from '@salon/shared/format';
@@ -109,15 +110,18 @@ export function TodayBoard() {
   const [now, setNow] = useState(nowMinutesVN());
 
   const board = useLoad(
-    () =>
-      Promise.all([
+    async () => ({
+      day,
+      data: await Promise.all([
         api<Appointment[]>('/appointments', { query: { date: day } }),
         api<Shift[]>('/shifts', { query: { from: day, to: day } }),
         api<Employee[]>('/employees'),
       ]),
+    }),
     [day],
   );
   const { reload } = board;
+  useDeskRealtime(reload, (event) => event.businessDate === day);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -127,7 +131,8 @@ export function TodayBoard() {
     return () => clearInterval(t);
   }, [reload]);
 
-  const [appts, shifts, employees] = board.data ?? [[], [], []];
+  const currentBoard = board.data?.day === day ? board.data.data : null;
+  const [appts, shifts, employees] = currentBoard ?? [[], [], []];
   const isToday = day === todayVN();
 
   const columns = useMemo(() => {
@@ -249,9 +254,9 @@ export function TodayBoard() {
 
       <OkAlert message={flash} />
       <ErrorAlert error={board.error} />
-      {board.loading && !board.data && <Loading />}
+      {board.loading && !currentBoard && <Loading />}
 
-      {board.data && (
+      {currentBoard && (
         <div className="timetable-box" role="region" aria-label="Bảng lịch theo stylist" tabIndex={0}>
           {columns.length === 0 ? (
             <div className="empty">Không có stylist nào có ca trong ngày này.</div>

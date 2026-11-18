@@ -1,4 +1,4 @@
-import { Column, Entity, ManyToOne, Unique } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { InventoryTxType, ProductKind } from '../common/enums';
 import { Employee } from '../employees/employee.entities';
@@ -48,11 +48,22 @@ export class Product extends BaseEntity {
   }
 }
 
+@Entity('suppliers')
+export class Supplier extends BaseEntity {
+  @Column({ length: 160 }) name: string;
+  @Column({ length: 160, unique: true, select: false }) normalizedName: string;
+  @Column({ default: true }) active: boolean;
+}
+
 /** Biến động kho. quantity có dấu: + nhập, - xuất. */
 @Entity('inventory_transactions')
+@Index('IDX_inventory_product_created', ['product', 'createdAt'])
 export class InventoryTransaction extends BaseEntity {
   @ManyToOne(() => Product, { eager: true })
   product: Product;
+
+  @ManyToOne(() => Supplier, { nullable: true, eager: true })
+  supplier: Supplier | null;
 
   @Column({ type: 'enum', enum: InventoryTxType })
   type: InventoryTxType;

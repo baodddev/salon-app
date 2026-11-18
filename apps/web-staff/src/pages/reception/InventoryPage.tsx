@@ -1,10 +1,10 @@
 import { FormEvent, useState } from 'react';
 import { api } from '@salon/shared/api';
+import { useAuth } from '@salon/shared/auth';
 import { dateTime, vnd } from '@salon/shared/format';
 import { TX_TYPE } from '../../lib/labels';
 import { useAction, useLoad } from '../../lib/util';
-import { useProducts } from '../../lib/data';
-import type { InventoryTx } from '../../lib/types';
+import type { InventoryTx, Product } from '../../lib/types';
 import { ErrorAlert, Field, Loading, OkAlert, PageHead, Section } from '../../components/ui';
 
 interface Line {
@@ -13,27 +13,106 @@ interface Line {
   unitCost: number;
 }
 
+type Supplier = { id: number; name: string; active: boolean };
+type StockBranch = { id: number; name: string; status: string };
+type Suggestion = { productId: number; consumed30d: number; suggestedQty: number };
+
+function SupplierEditor({ suppliers, onDone }: { suppliers: Supplier[]; onDone: () => Promise<unknown> }) {
+  const [editing, setEditing] = useState<Supplier | null>(null);
+  const [name, setName] = useState('');
+  const act = useAction();
+
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim() || act.busy) return;
+    const result = await act.run(() => api<Supplier>(editing ? `/inventory/suppliers/${editing.id}` : '/inventory/suppliers', {
+      method: editing ? 'PATCH' : 'POST', body: { name: name.trim() },
+    }), 'Đã lưu nhà cung cấp');
+    if (result) { setName(''); setEditing(null); await onDone(); }
+  }
+
+  async function toggle(supplier: Supplier) {
+    const result = await act.run(() => api<Supplier>(`/inventory/suppliers/${supplier.id}`, {
+      method: 'PATCH', body: { active: !supplier.active },
+    }), 'Đã cập nhật trạng thái nhà cung cấp');
+    if (result) await onDone();
+  }
+
+  return <Section title="Danh mục nhà cung cấp">
+    <div className="stack">
+      {suppliers.map((supplier) => <div className="row" key={supplier.id}>
+        <span>{supplier.name}{!supplier.active && ' · Ngừng dùng'}</span>
+        <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => { setEditing(supplier); setName(supplier.name); act.reset(); }}>Sửa</button>
+        <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => void toggle(supplier)}>{supplier.active ? 'Ngừng dùng' : 'Kích hoạt'}</button>
+      </div>)}
+      <form className="stack" onSubmit={save}>
+        <Field label={editing ? 'Đổi tên nhà cung cấp' : 'Tên nhà cung cấp mới'}><input className="input" required maxLength={160} value={name} onChange={(e) => setName(e.target.value)} /></Field>
+        <div className="row">
+          <button className="btn btn-outline" disabled={act.busy}>{editing ? 'Lưu tên' : 'Thêm nhà cung cấp'}</button>
+          {editing && <button type="button" className="btn btn-ghost" onClick={() => { setEditing(null); setName(''); }}>Hủy</button>}
+        </div>
+      </form>
+      <ErrorAlert error={act.error} /><OkAlert message={act.message} />
+    </div>
+  </Section>;
+}
+
 export function InventoryPage() {
-  const products = useProducts();
-  const txs = useLoad(() => api<InventoryTx[]>('/inventory/transactions'));
+  const { user } = useAuth();
+  return <InventoryScope key={user?.accountId} owner={user?.role === 'OWNER'} />;
+}
+
+function InventoryScope({ owner }: { owner: boolean }) {
+  const scope = useLoad(async () => {
+    const profile = await api<{ branch?: StockBranch }>('/employees/me');
+    const branches = owner ? await api<StockBranch[]>('/branches/all') : profile.branch ? [profile.branch] : [];
+    return { branches, defaultId: profile.branch?.id };
+  });
+  const [id, setId] = useState<number>();
+  const branches = scope.data?.branches ?? [];
+  const branch = branches.find((item) => item.id === (id ?? scope.data?.defaultId))
+    ?? branches.find((item) => item.status === 'ACTIVE') ?? branches[0];
+  return <div className="page stack">
+    <PageHead title="Kho" sub={branch?.name} />
+    <ErrorAlert error={scope.error ?? (!scope.loading && !branch ? 'Chưa xác định được chi nhánh kho' : null)} />
+    {scope.error && <button className="btn btn-outline" onClick={scope.reload}>Tải lại</button>}
+    {scope.loading && <Loading />}
+    {owner && branch && <Field label="Chi nhánh kho"><select className="input" value={branch.id} onChange={(e) => setId(Number(e.target.value))}>
+      {branches.map((item) => <option key={item.id} value={item.id}>{item.name}{item.status !== 'ACTIVE' ? ' (Ngừng hoạt động)' : ''}</option>)}
+    </select></Field>}
+    {branch && <BranchInventory key={branch.id} branch={branch} owner={owner} />}
+  </div>;
+}
+
+function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolean }) {
+  const branchId = branch.id;
+  const query = { branchId };
+  const products = useLoad(() => api<Product[]>('/inventory/products', { query }));
+  const txs = useLoad(() => api<(InventoryTx & { supplier?: Supplier | null })[]>('/inventory/transactions', { query }));
+  const suggestions = useLoad(() => api<{ items: Suggestion[] }>('/inventory/replenishment', { query }));
+  const suppliers = useLoad(() => api<Supplier[]>('/inventory/suppliers', { query: { includeInactive: owner } }));
+  const byProduct = new Map(suggestions.data?.items.map((item) => [item.productId, item]));
   const list = products.data ?? [];
   const low = list.filter((p) => p.active && p.stock <= p.minStock);
   const refresh = () => {
     products.reload();
     txs.reload();
+    suggestions.reload();
   };
 
   return (
-    <div className="page stack">
-      <PageHead eyebrow={`${list.length} mặt hàng · ${low.length} sắp hết`} title="Kho" sub="Sản phẩm bán lẻ và nguyên vật liệu dùng cho dịch vụ." />
+    <div className="stack">
+      <p>{list.length} mặt hàng · {low.length} sắp hết</p>
       <ErrorAlert error={products.error} />
+      <ErrorAlert error={suggestions.error} />
+      {suggestions.error && <button className="btn btn-outline" onClick={suggestions.reload}>Tải lại gợi ý nhập</button>}
       {products.loading && !products.data && <Loading />}
       {list.length > 0 && (
         <div className="card flush table-wrap">
           <table className="table">
             <thead>
               <tr>
-                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th>
+                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th><th>Tiêu thụ 30 ngày</th><th>Gợi ý nhập</th>
               </tr>
             </thead>
             <tbody>
@@ -46,17 +125,24 @@ export function InventoryPage() {
                   <td className="num">{p.stock} {p.unit}</td>
                   <td className="num">{p.minStock}</td>
                   <td>{!p.active ? <span className="badge neutral">Ngừng dùng</span> : p.stock <= p.minStock ? <span className="badge warn">Sắp hết</span> : <span className="badge ok">Đủ hàng</span>}</td>
+                  <td>{byProduct.has(p.id) ? `${byProduct.get(p.id)!.consumed30d} ${p.unit}` : '—'}</td>
+                  <td>{byProduct.has(p.id) ? `${byProduct.get(p.id)!.suggestedQty} ${p.unit}` : '—'}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      <div className="two-col even">
-        <ReceiptForm products={list} onDone={refresh} />
-        <MovementForm products={list} onDone={refresh} />
-      </div>
+      <ErrorAlert error={suppliers.error} />
+      {suppliers.error && <button className="btn btn-outline" onClick={suppliers.reload}>Tải lại nhà cung cấp</button>}
+      {owner && <SupplierEditor suppliers={suppliers.data ?? []} onDone={suppliers.reload} />}
+      {branch.status === 'ACTIVE' && <div className="two-col even">
+        <ReceiptForm products={list} branchId={branchId} suppliers={(suppliers.data ?? []).filter((item) => item.active)} onDone={refresh} />
+        <MovementForm products={list} branchId={branchId} onDone={refresh} />
+      </div>}
       <Section title="Biến động kho gần đây">
+        <ErrorAlert error={txs.error} />
+        {txs.error && <button className="btn btn-outline" onClick={txs.reload}>Tải lại biến động</button>}
         {txs.loading && !txs.data ? (
           <Loading />
         ) : (txs.data ?? []).length === 0 ? (
@@ -75,7 +161,7 @@ export function InventoryPage() {
                     <td className="small">{TX_TYPE[t.type] ?? t.type}</td>
                     <td className="num">{t.quantity > 0 ? `+${t.quantity}` : t.quantity}</td>
                     <td className="num">{t.stockAfter}</td>
-                    <td className="small muted">{t.note ?? t.reference ?? ''}</td>
+                    <td className="small muted">{[t.reference, t.supplier?.name, t.note].filter(Boolean).join(' · ')}</td>
                   </tr>
                 ))}
               </tbody>
@@ -87,25 +173,33 @@ export function InventoryPage() {
   );
 }
 
-function ReceiptForm({ products, onDone }: { products: { id: number; name: string; unit: string }[]; onDone: () => void }) {
+function ReceiptForm({ products, branchId, suppliers, onDone }: { products: Product[]; branchId: number; suppliers: Supplier[]; onDone: () => void }) {
   const [lines, setLines] = useState<Line[]>([{ productId: '', quantity: 1, unitCost: 0 }]);
   const [note, setNote] = useState('');
+  const [supplierId, setSupplierId] = useState<number>();
   const act = useAction();
   const set = (i: number, patch: Partial<Line>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   async function submit(e: FormEvent) {
     e.preventDefault();
     const valid = lines.filter((l) => l.productId && l.quantity > 0);
     if (!valid.length) return act.setError('Thêm ít nhất một dòng hợp lệ');
-    const r = await act.run(() => api('/inventory/receipts', { body: { lines: valid, note: note.trim() || undefined } }), `Đã nhập kho ${valid.length} dòng`);
+    const r = await act.run(() => api<{ reference: string }>('/inventory/receipts', { body: {
+      branchId, supplierId, lines: valid, note: note.trim() || undefined,
+    } }), (saved) => `Đã lưu phiếu ${saved.reference}`);
     if (r) {
       setLines([{ productId: '', quantity: 1, unitCost: 0 }]);
       setNote('');
+      setSupplierId(undefined);
       onDone();
     }
   }
   return (
     <Section title="Phiếu nhập kho">
       <form className="stack" onSubmit={submit}>
+        <Field label="Nhà cung cấp"><select className="input" value={supplierId ?? ''} onChange={(e) => setSupplierId(Number(e.target.value) || undefined)}>
+          <option value="">Chưa chọn</option>
+          {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+        </select></Field>
         {lines.map((l, i) => (
           <div key={i} className="receipt-line">
             <Field label={`Sản phẩm dòng ${i + 1}`}>
@@ -133,7 +227,7 @@ function ReceiptForm({ products, onDone }: { products: { id: number; name: strin
   );
 }
 
-function MovementForm({ products, onDone }: { products: { id: number; name: string }[]; onDone: () => void }) {
+function MovementForm({ products, branchId, onDone }: { products: Product[]; branchId: number; onDone: () => void }) {
   const [productId, setProductId] = useState<number | ''>('');
   const [type, setType] = useState<'USAGE' | 'DAMAGE' | 'ADJUSTMENT'>('USAGE');
   const [quantity, setQuantity] = useState(1);
@@ -145,7 +239,7 @@ function MovementForm({ products, onDone }: { products: { id: number; name: stri
     if (!quantity) return act.setError('Số lượng phải khác 0');
     if (!note.trim()) return act.setError('Cần ghi chú lý do');
     const q = type === 'ADJUSTMENT' ? quantity : -Math.abs(quantity);
-    const r = await act.run(() => api('/inventory/movements', { body: { productId, type, quantity: q, note: note.trim() } }), 'Đã ghi nhận biến động kho');
+    const r = await act.run(() => api('/inventory/movements', { body: { productId, branchId, type, quantity: q, note: note.trim() } }), 'Đã ghi nhận biến động kho');
     if (r) {
       setNote('');
       setQuantity(1);

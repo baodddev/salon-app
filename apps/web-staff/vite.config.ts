@@ -4,6 +4,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const apiTarget = process.env.SALON_STAFF_API_TARGET ?? 'http://localhost:3000';
 
 // /api được chuyển tiếp sang backend NestJS khi chạy dev
 export default defineConfig({
@@ -14,5 +15,5 @@ export default defineConfig({
     },
     dedupe: ['react', 'react-dom'],
   },
-  server: { port: 5174, proxy: { '/api': 'http://localhost:3000' } },
+  server: { port: 5174, proxy: { '/api/realtime': { target: apiTarget, ws: true }, '/api': apiTarget } },
 });
