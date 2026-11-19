@@ -36,13 +36,17 @@ export default function Booking() {
   const [params] = useSearchParams();
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
-  const { info, services, stylists, loading, error: dataError } = useSalonData();
+  const { info, branches, services, stylists: allStylists, loading, error: dataError } = useSalonData();
 
-  const initialService = Number(params.get('service')) || null;
+  const initialServices = (params.get('services') ?? params.get('service') ?? '').split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0);
+  const initialService = initialServices[0] ?? null;
+  const [branchId, setBranchId] = useState<number | null>(Number(params.get('branch')) || null);
+  const branch = branches.find((b) => b.id === branchId) ?? null;
+  const stylists = branch ? allStylists.filter((s) => s.branchId === branch.id) : [];
   const initialDate = params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date')!) ? params.get('date')! : todayVN(1);
-  const [selected, setSelected] = useState<number[]>(initialService ? [initialService] : []);
+  const [selected, setSelected] = useState<number[]>(initialServices);
   const [aud, setAud] = useState<'LONG' | 'SHORT' | null>(null);
-  const [stylistId, setStylistId] = useState<number | null>(null);
+  const [stylistId, setStylistId] = useState<number | null>(Number(params.get('stylist')) || null);
   const [date, setDate] = useState(initialDate);
   const [time, setTime] = useState<string | null>(params.get('time'));
   const [avail, setAvail] = useState<Availability | null>(null);
@@ -71,6 +75,8 @@ export default function Booking() {
 
   function toggleService(id: number) {
     setError(null);
+    setTime(null);
+    setAvail(null);
     const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
     setSelected(next);
     if (stylist && !canDo(stylist, next)) setStylistId(null);
@@ -79,8 +85,11 @@ export default function Booking() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!branch) return setError(t('Vui lòng chọn chi nhánh.', 'Please select a branch.'));
+    if (pickedIds.length !== selected.length) return setError(t('Một số dịch vụ không còn khả dụng, vui lòng bỏ chọn.', 'Some services are no longer available; please remove them.'));
+    if (stylistId && !stylist) return setError(t('Stylist không còn ở chi nhánh này, vui lòng chọn lại.', 'This stylist is no longer at this branch; please choose another.'));
     if (!pickedIds.length) return setError(t('text130'));
-    if (!time) return setError(t('text131'));
+    if (!time || !avail?.slots.some((slot) => slot.time === time && slot.available)) return setError(t('text131'));
     if (!isCustomer) {
       if (!fullName.trim()) return setError(t('text132'));
       if (!PHONE_RE.test(phone.replace(/\s/g, ''))) return setError(t('text133'));
@@ -92,6 +101,7 @@ export default function Booking() {
         body: {
           date,
           time,
+          branchId,
           serviceIds: pickedIds,
           stylistId: stylistId ?? undefined,
           note: note.trim() || undefined,
@@ -110,6 +120,7 @@ export default function Booking() {
   function reset() {
     setDone(null);
     setSelected([]);
+    setStylistId(null);
     setTime(null);
     setNote('');
     setConsent(false);
@@ -141,6 +152,19 @@ export default function Booking() {
 
       <form className="booking" onSubmit={submit} noValidate>
         <div className="booking__main stack gap-24">
+          <section className="card stack" aria-labelledby="branch-title">
+            <h2 id="branch-title" className="step-title">{t('Chọn chi nhánh', 'Choose a branch')}</h2>
+            {loading && <p className="muted">{t('text143')}</p>}
+            {!loading && !branches.length && <p className="muted">{t('Chưa có chi nhánh hoạt động.', 'No branches are currently open.')}</p>}
+            <div className="grid gap-12" style={{ ['--min' as string]: '200px' }}>
+              {branches.map((b) => <button key={b.id} type="button" className="pick" aria-pressed={branchId === b.id} onClick={() => {
+                if (branchId !== b.id) { setBranchId(b.id); setStylistId(null); setTime(null); setAvail(null); setError(null); }
+              }}><span className="pick__name">{b.name}</span><span className="small muted">{b.address}</span><span className="small muted">{b.openTime}–{b.closeTime}</span></button>)}
+            </div>
+            {branchId && !branch && !loading && <p className="alert warn">{t('Chi nhánh trước đây không còn hoạt động, vui lòng chọn chi nhánh khác.', 'The previous branch is no longer open; please choose another.')}</p>}
+          </section>
+          {selected.filter((id) => !services.some((s) => s.id === id)).map((id) => !loading && <div className="alert warn" key={id}>{t('Dịch vụ trước đây không còn khả dụng.', 'A previous service is no longer available.')} <button type="button" className="link-btn" onClick={() => setSelected((ids) => ids.filter((x) => x !== id))}>{t('Bỏ dịch vụ', 'Remove service')}</button></div>)}
+          {stylistId && !stylist && !loading && <div className="alert warn">{t('Stylist trước đây không còn khả dụng tại chi nhánh này.', 'The previous stylist is no longer available at this branch.')} <button type="button" className="link-btn" onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>{t('Chọn stylist khác', 'Choose another stylist')}</button></div>}
           <section className="card stack" aria-labelledby="b-step1">
             <div className="spread">
               <h2 id="b-step1" className="step-title">
@@ -179,7 +203,7 @@ export default function Booking() {
             {stylist && (
               <p className="small muted">
                 {t('text146')} <strong className="text">{stylist.fullName}</strong>.{' '}
-                <button type="button" className="link-btn" onClick={() => setStylistId(null)}>
+                <button type="button" className="link-btn" onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>
                   {t('text147')}
                 </button>
               </p>
@@ -192,7 +216,7 @@ export default function Booking() {
               {t('text149')}
             </h2>
             <div className="grid gap-12" style={{ ['--min' as string]: '150px' }}>
-              <button type="button" className="pick" aria-pressed={stylistId === null} onClick={() => setStylistId(null)}>
+              <button type="button" className="pick" aria-pressed={stylistId === null} onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>
                 <span className="pick__name">{t('text150')}</span>
                 <span className="small muted">{t('text151')}</span>
               </button>
@@ -207,7 +231,7 @@ export default function Booking() {
                     className="pick"
                     aria-pressed={stylistId === st.id}
                     disabled={!ok}
-                    onClick={() => setStylistId(st.id)}
+                    onClick={() => { if (stylistId !== st.id) { setStylistId(st.id); setTime(null); setAvail(null); } }}
                   >
                     <span className="pick__name">{st.fullName}</span>
                     <span className="small muted">{st.level ?? 'Stylist'}</span>
@@ -229,11 +253,12 @@ export default function Booking() {
               {t('text154')}
             </h2>
             <SlotPicker
-              serviceIds={pickedIds}
+              serviceIds={branch ? pickedIds : []}
+              branchId={branchId}
               stylistId={stylistId}
               date={date}
               time={time}
-              onDateChange={setDate}
+              onDateChange={(value) => { if (value !== date) { setDate(value); setAvail(null); } }}
               onTimeChange={setTime}
               onAvailability={setAvail}
               idPrefix="booking"
@@ -310,6 +335,7 @@ export default function Booking() {
             )}
           </div>
           <dl className="sum-meta">
+            <div className="sum-row"><dt className="muted">{t('Chi nhánh', 'Branch')}</dt><dd>{branch?.name ?? t('Chưa chọn', 'Not selected')}</dd></div>
             <div className="sum-row">
               <dt className="muted">Stylist</dt>
               <dd>{stylist?.fullName ?? t('text009')}</dd>
@@ -344,7 +370,7 @@ export default function Booking() {
               {translateStored(error)}
             </div>
           )}
-          <button type="submit" className="btn btn-gold btn-lg" disabled={submitting}>
+          <button type="submit" className="btn btn-gold btn-lg" disabled={submitting || !branch || !time || !avail?.slots.some((slot) => slot.time === time && slot.available)}>
             {submitting ? t('text049') : t('text171')}
           </button>
           <p className="small muted">

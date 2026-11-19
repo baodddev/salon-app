@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { vnd } from '@salon/shared/format';
 import type { SalonInfo } from '../lib/types';
 
 export default function PolicyContent({ info }: { info: SalonInfo | null }) {
@@ -21,7 +22,7 @@ export default function PolicyContent({ info }: { info: SalonInfo | null }) {
         <section id="an-han" className="stack gap-8"><h2 className="step-title">2. Grace period</h2><p>We hold your appointment for {grace} minutes. After that, if you have not arrived and we cannot contact you, it is recorded as a no-show and the stylist may serve another customer.</p></section>
         <section id="dat-coc" className="stack gap-8"><h2 className="step-title">3. No-shows and deposits</h2><ul className="policy__list">
           <li>Long or chemical services, including colouring, bleaching, perms and straightening, require a deposit.</li><li>Online bookings less than {lockH} hours ahead require a deposit.</li>
-          <li>Customers with two or more unannounced no-shows must pay a deposit for future bookings.</li><li>The deposit is approximately 20% of the estimate, with a minimum of 100,000 VND, and is deducted from your bill. Reception provides transfer details after confirmation.</li><li>Deposits may not be refunded for an unannounced no-show.</li></ul></section>
+          <li>Customers with two or more unannounced no-shows must pay a deposit for future bookings.</li><li>The deposit is {info ? `${info.depositRate}% of the estimate, with a minimum of ${vnd(info.depositMinAmount)}` : 'set by the salon'}, and is deducted from your bill. Reception provides transfer details after confirmation.</li><li>Deposits may not be refunded for an unannounced no-show.</li></ul></section>
         <section id="du-lieu" className="stack gap-8"><h2 className="step-title">4. Information collected</h2><p>We collect your name and phone number for bookings; your date of birth if provided; appointment, service and invoice history; hair notes and colour formulas; and feedback you send us. We do not collect payment card numbers, identity documents or your location.</p></section>
         <section id="muc-dich" className="stack gap-8"><h2 className="step-title">5. How information is used</h2><p>We use it to confirm and remind you of appointments, assign stylists, advise on services, issue invoices, apply member offers and handle feedback. We do not sell or share it with third parties for advertising.</p></section>
         <section id="ai-xem" className="stack gap-8"><h2 className="step-title">6. Who can access information</h2><p>Reception and the owner can access records needed for operations. Stylists and assistants can access information needed for assigned appointments. You can view your own profile, appointments, service history and feedback in your account. Staff use individual accounts and important actions are logged.</p></section>

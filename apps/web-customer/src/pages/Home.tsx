@@ -56,7 +56,7 @@ function TodaySlots({ services }: { services: Service[] }) {
         <ul className="today-slots" aria-label={cut ? t('availableFor', { p0: translateCatalog(cut.name, language) }) : undefined}>
           {free.map((s) => (
             <li key={s.time}>
-              <Link className="today-slot" to={`/dat-lich?service=${cut.id}&date=${today}&time=${s.time}`}>
+              <Link className="today-slot" to={`/dat-lich?service=${cut.id}&date=${today}&time=${s.time}${avail?.branch?.id ? `&branch=${avail.branch.id}` : ''}`}>
                 {s.time}
               </Link>
             </li>
@@ -118,8 +118,8 @@ function StylistCard({ st }: { st: Stylist }) {
 }
 
 export default function Home() {
-  const { t } = useLanguage();
-  const { info, services, stylists, loading, error } = useSalonData();
+  const { language, t } = useLanguage();
+  const { info, branches, services, stylists, loading, error } = useSalonData();
   const [aud, setAud] = useState<Exclude<Audience, 'ALL'>>('LONG');
   const shown = services.filter((s) => s.audience === aud || s.audience === 'ALL');
   const lockH = info?.cancelLockHours ?? 2;
@@ -174,6 +174,12 @@ export default function Home() {
             {t('text226')}
           </p>
         </div>
+      </section>
+
+      <section id="chi-nhanh" className="container section stack gap-28" aria-labelledby="branches-title">
+        <h2 id="branches-title" className="section-title">{language === 'vi' ? 'Chi nhánh' : 'Our branches'}</h2>
+        {loading ? <p className="muted">{t('text054')}</p> : branches.length === 0 ? <p className="muted">{language === 'vi' ? 'Chưa có chi nhánh hoạt động.' : 'No branches are currently open.'}</p> :
+          <div className="grid gap-24">{branches.map((b) => <article className="card stack gap-8" key={b.id}><h3>{b.name}</h3><p>{b.address}</p><p className="muted">{b.openTime}–{b.closeTime}</p><Link className="btn btn-outline" to={`/dat-lich?branch=${b.id}`}>{t('text129')}</Link></article>)}</div>}
       </section>
 
       <section id="stylist" className="container section stack gap-28">
