@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { vnd } from '@salon/shared/format';
 import type { SalonInfo } from '../lib/types';
 
 const SECTIONS = [
@@ -72,7 +73,7 @@ export default function PolicyContent({ info }: { info: SalonInfo | null }) {
               <li>Dịch vụ dài hoặc dùng hóa chất (nhuộm, tẩy, uốn, duỗi) cần đặt cọc trước.</li>
               <li>Lịch đặt trực tuyến sát giờ (dưới {lockH} giờ trước giờ hẹn) cần đặt cọc.</li>
               <li>Khách đã vắng mặt không báo trước từ 2 lần trở lên cần đặt cọc cho các lần đặt tiếp theo.</li>
-              <li>Mức cọc khoảng 20% giá tạm tính (tối thiểu 100.000 ₫), được trừ vào hóa đơn khi bạn sử dụng dịch vụ. Lễ tân gửi thông tin chuyển khoản sau khi xác nhận lịch.</li>
+              <li>Mức cọc {info ? `${info.depositRate}% giá tạm tính (tối thiểu ${vnd(info.depositMinAmount)})` : 'theo cấu hình của salon'}, được trừ vào hóa đơn khi bạn sử dụng dịch vụ. Lễ tân gửi thông tin chuyển khoản sau khi xác nhận lịch.</li>
               <li>Tiền cọc có thể không được hoàn lại nếu bạn vắng mặt mà không báo trước.</li>
             </ul>
           </section>

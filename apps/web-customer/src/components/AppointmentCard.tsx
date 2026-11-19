@@ -63,6 +63,7 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
         <p className="muted">
           {services} · {stylists ? `Stylist ${stylists}` : t('text009')}
         </p>
+        {appt.branch && <p className="small muted">{language === 'vi' ? 'Chi nhánh' : 'Branch'}: {appt.branch.name}</p>}
         {appt.stylistChangeNote && (
           <p className="small warn-ink">{t('text010')}</p>
         )}
@@ -101,6 +102,7 @@ export default function AppointmentCard({ appt, lockHours, hotline, onChanged }:
           <SlotPicker
             serviceIds={appt.items.map((i) => i.service.id)}
             stylistId={keepStylistId}
+            branchId={appt.branch?.id}
             excludeAppointmentId={appt.id}
             date={date}
             time={time}

@@ -57,6 +57,7 @@ test('đăng nhập sai mật khẩu bị báo lỗi, đúng mật khẩu thì v
 test('khách vãng lai đặt lịch thành công', async () => {
   const p = await page();
   await p.goto(`${BASE}/dat-lich`);
+  await p.locator('section[aria-labelledby="branch-title"] .pick').first().click();
   // Lấy giờ trống từ chính response availability mà trang vừa gọi, tránh đọc DOM cũ.
   async function freeTime(action) {
     const [res] = await Promise.all([p.waitForResponse((r) => r.url().includes('/api/appointments/availability')), action()]);

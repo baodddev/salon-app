@@ -210,6 +210,7 @@ export class CatalogService {
       fullName: e.fullName,
       level: e.level,
       bio: e.bio,
+      branchId: e.branch?.id ?? null,
       skills: e.skills.map((s) => ({ id: s.id, name: s.name, category: s.category })),
     }));
   }
