@@ -11,6 +11,8 @@ export interface User {
   username?: string;
   /** true: tài khoản mới tạo / vừa được cấp lại mật khẩu — phải đổi mật khẩu trước khi dùng tiếp. */
   mustChangePassword?: boolean;
+  /** Khách đã liên kết tài khoản Google (đăng nhập bằng Google được). */
+  googleLinked?: boolean;
 }
 
 interface AuthState {

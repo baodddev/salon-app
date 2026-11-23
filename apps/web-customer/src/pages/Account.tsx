@@ -13,6 +13,7 @@ import AppointmentCard from '../components/AppointmentCard';
 import HistoryTable from '../components/HistoryTable';
 import ProfileCard from '../components/ProfileCard';
 import FeedbackCard from '../components/FeedbackCard';
+import GoogleLinkCard from '../components/GoogleLinkCard';
 
 const INACTIVE = ['CANCELLED', 'NO_SHOW', 'COMPLETED'];
 
@@ -150,6 +151,7 @@ export default function Account() {
         <HistoryTable invoices={detail?.invoices ?? null} appointments={(appts ?? []).filter((a) => a.status === 'COMPLETED' && a.items.length > 0)} />
         <div className="split__side stack gap-24">
           {customer && <ProfileCard customer={customer} onSaved={loadDetail} />}
+          {user && <GoogleLinkCard linked={!!user.googleLinked} />}
           <FeedbackCard invoices={detail?.invoices ?? []} complaints={complaints} onSent={loadComplaints} />
         </div>
       </div>
