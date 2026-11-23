@@ -1,35 +1,26 @@
-import { CanActivate, ExecutionContext, HttpException, HttpStatus, Injectable, SetMetadata } from '@nestjs/common';
-import { Reflector } from '@nestjs/core';
+import { applyDecorators, ExecutionContext, Injectable, SetMetadata } from '@nestjs/common';
+import { Throttle, ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 
 export const RATE_LIMIT_KEY = 'rateLimit';
 
 /** Giới hạn `max` lần / `windowSec` giây cho mỗi IP trên endpoint này. */
-export const RateLimit = (max: number, windowSec: number) => SetMetadata(RATE_LIMIT_KEY, { max, windowSec });
+export const RateLimit = (max: number, windowSec: number) =>
+  applyDecorators(SetMetadata(RATE_LIMIT_KEY, true), Throttle({ default: { limit: max, ttl: windowSec * 1000 } }));
 
 /**
- * Cửa sổ trượt trong bộ nhớ theo IP + endpoint.
- * ponytail: chỉ đúng với một instance API; chạy nhiều instance thì chuyển sang Redis hoặc @nestjs/throttler.
+ * Cấu hình @nestjs/throttler. Giới hạn thật nằm ở từng `@RateLimit`; số mặc định dưới đây không dùng tới
+ * vì endpoint không gắn `@RateLimit` được bỏ qua.
+ * shortcut: bộ đếm trong bộ nhớ, chỉ đúng với một instance API; chạy nhiều instance thì thêm storage Redis.
  */
+export const RateLimitModule = ThrottlerModule.forRoot({
+  throttlers: [{ ttl: 60_000, limit: 60 }],
+  errorMessage: 'Thao tác quá nhanh, vui lòng thử lại sau ít phút',
+});
+
+/** Chỉ đếm các endpoint có `@RateLimit` (đăng nhập, đăng ký, quên mật khẩu, đặt lịch). */
 @Injectable()
-export class RateLimitGuard implements CanActivate {
-  private readonly hits = new Map<string, number[]>();
-
-  constructor(private readonly reflector: Reflector) {}
-
-  canActivate(ctx: ExecutionContext): boolean {
-    const cfg = this.reflector.get<{ max: number; windowSec: number } | undefined>(RATE_LIMIT_KEY, ctx.getHandler());
-    if (!cfg) return true;
-    const req = ctx.switchToHttp().getRequest();
-    const key = `${req.ip}|${req.method} ${req.route?.path ?? req.url}`;
-    const now = Date.now();
-    const recent = (this.hits.get(key) ?? []).filter((t) => now - t < cfg.windowSec * 1000);
-    if (recent.length >= cfg.max) {
-      this.hits.set(key, recent);
-      throw new HttpException({ statusCode: 429, message: 'Thao tác quá nhanh, vui lòng thử lại sau ít phút' }, HttpStatus.TOO_MANY_REQUESTS);
-    }
-    recent.push(now);
-    this.hits.set(key, recent);
-    if (this.hits.size > 5000) for (const [k, v] of this.hits) if (!v.some((t) => now - t < cfg.windowSec * 1000)) this.hits.delete(k);
-    return true;
+export class RateLimitGuard extends ThrottlerGuard {
+  protected async shouldSkip(ctx: ExecutionContext): Promise<boolean> {
+    return !this.reflector.get<boolean>(RATE_LIMIT_KEY, ctx.getHandler());
   }
 }

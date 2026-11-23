@@ -1,8 +1,9 @@
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
-import { FormEvent, useState } from 'react';
+import { SyntheticEvent, useState } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
+import { ApiError } from '@salon/shared/api';
 import { todayVN } from '@salon/shared/format';
 import { setFlash } from '../lib/flash';
 import { PASSWORD_HINT, validatePassword } from '../lib/password';
@@ -10,7 +11,7 @@ import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
 
 const PHONE_RE = /^0\d{9,10}$/;
-type Field = 'fullName' | 'phone' | 'password' | 'confirm' | 'consent';
+type Field = 'fullName' | 'phone' | 'password' | 'confirm' | 'consent' | 'otp';
 
 export default function Register() {
   const { language, t, translateStored } = useLanguage();
@@ -21,6 +22,9 @@ export default function Register() {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<{ text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // SĐT đã có lịch sử tại salon: API gửi OTP tới số đó và chỉ cho đăng ký khi nhập đúng mã
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState('');
 
   if (user?.role === 'CUSTOMER') return <Navigate to="/tai-khoan" replace />;
 
@@ -38,13 +42,15 @@ export default function Register() {
     if (!form.confirm) e.confirm = t('text260');
     else if (form.confirm !== form.password) e.confirm = t('text176');
     if (!consent) e.consent = t('text261');
+    if (otpSent && !/^\d{6}$/.test(otp.trim())) e.otp = t('Nhập mã OTP gồm 6 chữ số.', 'Enter the 6-digit code.');
     return e;
   }
 
-  async function submit(ev: FormEvent) {
+  async function submit(ev: SyntheticEvent, resend = false) {
     ev.preventDefault();
     setFormError(null);
     const e = validate();
+    if (resend) delete e.otp;
     setErrors(e);
     if (Object.keys(e).length) {
       document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -57,10 +63,16 @@ export default function Register() {
         phone: form.phone.replace(/\s/g, ''),
         password: form.password,
         birthDate: form.birthDate || undefined,
+        otp: otpSent && !resend ? otp.trim() : undefined,
       });
       setFlash('welcome');
       navigate('/tai-khoan', { replace: true });
     } catch (err) {
+      if (err instanceof ApiError && err.rule === 'OTP_REQUIRED') {
+        setOtpSent(true);
+        setOtp('');
+        return;
+      }
       setFormError({ text: customerError(err, language) });
     } finally {
       setBusy(false);
@@ -106,6 +118,33 @@ export default function Register() {
           />
           {err('phone')}
         </div>
+        {otpSent && (
+          <div className="field">
+            <label htmlFor="reg-otp" className="lbl">
+              {t('Mã OTP', 'Verification code')}
+            </label>
+            <p className="muted" role="status">
+              {t('Số điện thoại này đã có lịch sử tại salon. Nhập mã 6 số vừa gửi tới số này để xác minh bạn là chủ số.', 'This phone number has a salon history. Enter the 6-digit code we just sent to it to confirm it is yours.')}
+            </p>
+            <input
+              id="reg-otp"
+              className="input"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              maxLength={6}
+              value={otp}
+              onChange={(e) => {
+                setOtp(e.target.value);
+                setErrors((x) => ({ ...x, otp: undefined }));
+              }}
+              {...aria('otp')}
+            />
+            {err('otp')}
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={(e) => submit(e, true)}>
+              {t('Gửi lại mã', 'Resend code')}
+            </button>
+          </div>
+        )}
         <PasswordField label={t('text250')} value={form.password} onChange={set('password')} autoComplete="new-password" error={errors.password} showRules />
         <PasswordField label={t('text264')} value={form.confirm} onChange={set('confirm')} autoComplete="new-password" error={errors.confirm} />
         <div className="field">

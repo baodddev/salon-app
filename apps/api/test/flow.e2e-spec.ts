@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -274,5 +274,26 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     await http.get('/api/payroll').set(auth(desk)).expect(403);
     await http.get('/api/payroll?month=2026-13').set(auth(owner)).expect(400);
     await http.post('/api/payroll/adjustments').set(auth(owner)).send({ employeeId: empId, month, amount: 0, description: 'x' }).expect(400);
+  });
+
+  it('đăng ký trùng SĐT đã có lịch sử phải nhập OTP; gửi quá giới hạn thì nhận 429', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    // 0911000111 đã đặt lịch ở test đầu nên có lịch sử
+    const reg = (otp?: string) => http.post('/api/auth/register').send({ fullName: 'Khách E2E', phone: '0911000111', password: 'abc123', otp });
+    const need = await reg();
+    expect(need.status).toBe(409);
+    expect(need.body.rule).toBe('OTP_REQUIRED');
+    const code = String(log.mock.calls.at(-1)?.[0]).slice(-6);
+    log.mockRestore();
+    const wrong = await reg(code === '000000' ? '111111' : '000000');
+    expect(wrong.body.rule).toBe('OTP_INVALID');
+    const ok = await reg(code).expect(201);
+    expect(ok.body.user.role).toBe('CUSTOMER');
+
+    const spam = () => http.post('/api/auth/forgot-password').send({ phone: '0944000999', fullName: 'Spam' });
+    let last = await spam();
+    for (let i = 0; i < 5 && last.status !== 429; i++) last = await spam();
+    expect(last.status).toBe(429);
+    expect(last.body.message).toMatch(/quá nhanh/);
   });
 });

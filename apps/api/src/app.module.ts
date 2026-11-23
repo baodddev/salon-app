@@ -10,6 +10,7 @@ import { BranchesModule } from './branches/branches.module';
 import { LoyaltyModule } from './loyalty/loyalty.module';
 import { AuthGuard } from './common/auth.guard';
 import { RateLimitGuard } from './common/rate-limit';
+import { RateLimitModule } from './common/rate-limit';
 import { SharedModule } from './common/shared.services';
 import { AuthModule } from './auth/auth.module';
 import { CatalogModule } from './catalog/catalog.module';
@@ -35,6 +36,7 @@ import { PayrollModule } from './payroll/payroll.module';
       inject: [ConfigService],
       useFactory: (c: ConfigService) => ({ secret: c.get('JWT_SECRET', 'dev-secret'), signOptions: { expiresIn: '12h' } }),
     }),
+    RateLimitModule,
     ReviewsModule,
     PortfolioModule,
     SharedModule,
