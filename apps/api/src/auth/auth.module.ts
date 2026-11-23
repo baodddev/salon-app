@@ -46,6 +46,10 @@ export class GoogleLoginDto {
   @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã OTP gồm 6 chữ số' }) otp?: string;
 }
 
+export class GoogleLinkDto {
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Thiếu thông tin đăng nhập Google' }) credential: string;
+}
+
 export class ChangePasswordDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu hiện tại' }) oldPassword: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) newPassword: string;
@@ -112,7 +116,7 @@ export class AuthService {
     return bcrypt.hash(password, 10);
   }
 
-  toAuthUser(acc: UserAccount): AuthUser & { username: string; mustChangePassword: boolean } {
+  toAuthUser(acc: UserAccount): AuthUser & { username: string; mustChangePassword: boolean; googleLinked: boolean } {
     return {
       accountId: acc.id,
       role: acc.role,
@@ -121,12 +125,13 @@ export class AuthService {
       name: acc.employee?.fullName ?? acc.customer?.fullName ?? acc.username,
       username: acc.username,
       mustChangePassword: acc.mustChangePassword,
+      googleLinked: !!acc.googleSub,
     };
   }
 
   private issue(acc: UserAccount) {
     const user = this.toAuthUser(acc);
-    const { username, mustChangePassword, ...claims } = user;
+    const { username, mustChangePassword, googleLinked, ...claims } = user;
     return { accessToken: this.jwt.sign(claims), user };
   }
 
@@ -176,6 +181,15 @@ export class AuthService {
     this.requireOtp(dto.phone, dto.otp);
     await this.accounts.update(existing.id, { googleSub: g.sub });
     return this.finishLogin(existing);
+  }
+
+  /** Khách đang đăng nhập liên kết (hoặc đổi) tài khoản Google để lần sau đăng nhập bằng Google. */
+  async linkGoogle(user: AuthUser, dto: GoogleLinkDto) {
+    const g = await this.google.verify(dto.credential);
+    const owner = await this.accounts.findOne({ where: { googleSub: g.sub } });
+    if (owner && owner.id !== user.accountId) throw new ConflictException('Tài khoản Google này đã liên kết với số điện thoại khác');
+    await this.accounts.update(user.accountId, { googleSub: g.sub });
+    return { googleLinked: true };
   }
 
   /** Đăng ký thành viên (mục 3.4): dùng lại hồ sơ khách nếu SĐT đã có. */
@@ -355,6 +369,11 @@ export class AuthController {
   @Public() @RateLimit(20, 60) @Post('google')
   google(@Body() dto: GoogleLoginDto) {
     return this.auth.googleLogin(dto);
+  }
+
+  @Roles(Role.CUSTOMER) @Post('google/link')
+  linkGoogle(@CurrentUser() user: AuthUser, @Body() dto: GoogleLinkDto) {
+    return this.auth.linkGoogle(user, dto);
   }
 
   @Public() @RateLimit(10, 600) @Post('register')

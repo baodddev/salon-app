@@ -317,6 +317,17 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     expect((await google({ phone: '0901234567', otp: code === '000000' ? '111111' : '000000' })).body.rule).toBe('OTP_INVALID');
     expect((await google({ phone: '0901234567', otp: code }).expect(201)).body.user.username).toBe('0901234567');
     expect((await google().expect(201)).body.user.username).toBe('0901234567');
+
+    // Khách đang đăng nhập tự liên kết Google từ trang tài khoản
+    const cust = (await http.post('/api/auth/register').send({ fullName: 'Khách Liên Kết', phone: '0977000111', password: 'abc123' }).expect(201)).body.accessToken;
+    verify.mockResolvedValue({ sub: 'g-cu', email: null, name: 'Ai đó' });
+    expect((await http.post('/api/auth/google/link').set(auth(cust)).send({ credential: 'id-token' })).status).toBe(409);
+    verify.mockResolvedValue({ sub: 'g-lien-ket', email: null, name: 'Khách' });
+    await http.post('/api/auth/google/link').set(auth(cust)).send({ credential: 'id-token' }).expect(201);
+    expect((await http.get('/api/auth/me').set(auth(cust)).expect(200)).body.googleLinked).toBe(true);
+    const viaGoogle = await google().expect(201);
+    expect((await http.get('/api/auth/me').set(auth(viaGoogle.body.accessToken))).body.accountId).toBe((await http.get('/api/auth/me').set(auth(cust))).body.accountId);
+    await http.post('/api/auth/google/link').set(auth(owner)).send({ credential: 'id-token' }).expect(403);
     verify.mockRestore();
   });
 });

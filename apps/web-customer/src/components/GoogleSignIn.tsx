@@ -37,11 +37,53 @@ const loadGis = () =>
 
 type Payload = { credential: string; phone?: string; otp?: string };
 
+export const googleEnabled = !!CLIENT_ID;
+
+/** Vẽ nút Google (Google Identity Services) và trả ID token qua `onCredential`. */
+export function GoogleButton({ onCredential, text = 'continue_with' }: { onCredential: (credential: string) => void; text?: string }) {
+  const { language, t } = useLanguage();
+  const box = useRef<HTMLDivElement>(null);
+  const [failed, setFailed] = useState(false);
+  // Callback của Google giữ closure lúc khởi tạo, nên gọi qua ref để luôn dùng hàm mới nhất.
+  const cb = useRef(onCredential);
+  cb.current = onCredential;
+
+  useEffect(() => {
+    if (!CLIENT_ID) return;
+    let live = true;
+    loadGis().then(
+      () => {
+        if (!live || !box.current || !window.google) return;
+        window.google.accounts.id.initialize({ client_id: CLIENT_ID, callback: (r) => cb.current(r.credential) });
+        window.google.accounts.id.renderButton(box.current, {
+          theme: 'outline',
+          size: 'large',
+          text,
+          locale: language,
+          width: Math.min(400, Math.max(200, box.current.offsetWidth)),
+        });
+      },
+      () => live && setFailed(true),
+    );
+    return () => {
+      live = false;
+    };
+  }, [language, text]);
+
+  if (!CLIENT_ID) return null;
+  return failed ? (
+    <div className="alert bad" role="alert">
+      {t('Không tải được đăng nhập Google. Vui lòng thử lại sau.', 'Could not load Google sign-in. Please try again later.')}
+    </div>
+  ) : (
+    <div ref={box} />
+  );
+}
+
 /** Nút "Tiếp tục với Google", kèm bước nhập SĐT (lần đầu) và OTP (SĐT đã có tài khoản/lịch sử). Ẩn khi chưa cấu hình. */
 export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void }) {
   const { language, t, translateStored } = useLanguage();
   const { loginWithGoogle } = useAuth();
-  const box = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<'button' | 'phone' | 'otp'>('button');
   const [credential, setCredential] = useState('');
   const [phone, setPhone] = useState('');
@@ -64,37 +106,6 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
       setBusy(false);
     }
   }
-  // Callback của Google giữ closure lúc khởi tạo, nên gọi qua ref để luôn dùng `send` mới nhất.
-  const sendRef = useRef(send);
-  sendRef.current = send;
-
-  useEffect(() => {
-    if (!CLIENT_ID || step !== 'button') return;
-    let live = true;
-    loadGis().then(
-      () => {
-        if (!live || !box.current || !window.google) return;
-        window.google.accounts.id.initialize({
-          client_id: CLIENT_ID,
-          callback: (r) => {
-            setCredential(r.credential);
-            void sendRef.current({ credential: r.credential });
-          },
-        });
-        window.google.accounts.id.renderButton(box.current, {
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          locale: language,
-          width: Math.min(400, Math.max(200, box.current.offsetWidth)),
-        });
-      },
-      () => live && setError(t('Không tải được đăng nhập Google. Vui lòng thử lại sau.', 'Could not load Google sign-in. Please try again later.')),
-    );
-    return () => {
-      live = false;
-    };
-  }, [step, language]);
 
   if (!CLIENT_ID) return null;
 
@@ -123,7 +134,12 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
         <p className="muted small" style={{ textAlign: 'center' }}>
           {t('hoặc', 'or')}
         </p>
-        <div ref={box} aria-busy={busy || undefined} />
+        <GoogleButton
+          onCredential={(c) => {
+            setCredential(c);
+            void send({ credential: c });
+          }}
+        />
         {alert}
       </div>
     );

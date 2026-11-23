@@ -6,6 +6,8 @@ COPY apps/web-customer/package.json apps/web-customer/package-lock.json ./
 RUN npm ci
 COPY packages/shared /repo/packages/shared
 COPY apps/web-customer/ ./
+# Vite nhúng biến VITE_* lúc build; bỏ trống thì ẩn nút đăng nhập Google
+ARG VITE_GOOGLE_CLIENT_ID=
 RUN npm run build
 
 FROM nginx:1.27-alpine
