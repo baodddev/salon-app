@@ -51,6 +51,20 @@ cd apps/web-customer && npm install && npx playwright install chromium && npm ru
 
 Đặt `JWT_SECRET` trong biến môi trường hoặc file `.env` ở thư mục gốc trước khi chạy thật.
 
+### Đăng nhập bằng Google (tùy chọn)
+
+Chưa có Client ID thì nút Google tự ẩn, mọi chức năng khác vẫn chạy bình thường.
+
+1. Vào [Google Cloud Console](https://console.cloud.google.com), tạo hoặc chọn một project.
+2. **Google Auth Platform → Get started**: điền tên app và email, *Audience* chọn **External**.
+3. **Google Auth Platform → Clients → Create client**: loại **Web application**, *Authorized JavaScript origins* thêm `http://localhost:5173` (và domain thật khi triển khai). Không cần redirect URI, không cần client secret.
+4. Khi app còn ở chế độ *Testing*, chỉ email có trong **Audience → Test users** đăng nhập được; bấm **Publish app** để mở cho mọi người.
+5. Dán Client ID vào:
+   - `apps/api/.env` → `GOOGLE_CLIENT_ID=...`
+   - `apps/web-customer/.env` → `VITE_GOOGLE_CLIENT_ID=...`
+   - `.env` ở thư mục gốc → `GOOGLE_CLIENT_ID=...` (cho `docker compose`, truyền vào cả API và bản build web khách)
+6. Khởi động lại API và web khách (Docker: `docker compose up -d --build`).
+
 Tài khoản mẫu (mật khẩu `123456`):
 
 | Vai trò | Đăng nhập |
@@ -107,7 +121,8 @@ Tham số nghiệp vụ (giờ mở cửa, 2 giờ, 15 phút, ngưỡng no-show�
 
 ## Giới hạn hiện tại / hướng phát triển
 
-- Đăng ký thành viên chưa xác thực OTP số điện thoại (SMS/Zalo nằm ngoài phạm vi, mục 1.5.3).
+- OTP xác minh số điện thoại khi đăng ký gửi qua SMS giả lập (ghi log API), chưa nối SMS/Zalo thật (mục 1.5.3).
+- OTP, giới hạn tần suất và cache AuthGuard lưu trong bộ nhớ, chỉ đúng khi chạy một instance API.
 - Khách walk-in không để lại thông tin được gắn vào hồ sơ chung “Khách vãng lai”.
 - Nhắc lịch (FR-25) gửi qua kênh giả lập (log + popup web khách), chưa nối SMS/Zalo thật.
 - `DB_SYNC=true` tự tạo bảng khi phát triển; triển khai thật nên tắt và dùng migration.
