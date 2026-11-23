@@ -28,6 +28,10 @@ export class UserAccount extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
+  /** Mã tài khoản Google (claim `sub`) đã liên kết, để đăng nhập bằng Google. */
+  @Column({ type: 'varchar', length: 64, nullable: true, unique: true })
+  googleSub: string | null;
+
   @OneToOne(() => Employee, { nullable: true, eager: true })
   @JoinColumn()
   employee: Employee | null;

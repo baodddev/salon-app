@@ -5,6 +5,7 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { AppointmentsService } from '../src/appointments/appointments.service';
+import { GoogleVerifier } from '../src/auth/google';
 import { addMinutes, vnDateString, vnDateTime } from '../src/common/time';
 
 /**
@@ -295,5 +296,27 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     for (let i = 0; i < 5 && last.status !== 429; i++) last = await spam();
     expect(last.status).toBe(429);
     expect(last.body.message).toMatch(/quá nhanh/);
+  });
+
+  it('đăng nhập Google: lần đầu hỏi SĐT, liên kết tài khoản sẵn có phải nhập OTP, lần sau vào thẳng', async () => {
+    const verify = jest.spyOn(GoogleVerifier.prototype, 'verify');
+    const google = (body: object = {}) => http.post('/api/auth/google').send({ credential: 'id-token', ...body });
+
+    verify.mockResolvedValue({ sub: 'g-moi', email: 'khach.moi@gmail.com', name: 'Khách Google' });
+    expect((await google()).body.rule).toBe('GOOGLE_PHONE_REQUIRED');
+    const created = await google({ phone: '0966000111' }).expect(201);
+    expect(created.body.user).toMatchObject({ role: 'CUSTOMER', name: 'Khách Google', username: '0966000111' });
+    expect((await google().expect(201)).body.user.accountId).toBe(created.body.user.accountId);
+
+    // 0901234567 đã có tài khoản (seed): chỉ chủ số mới liên kết được
+    verify.mockResolvedValue({ sub: 'g-cu', email: null, name: 'Ai đó' });
+    const log = jest.spyOn(Logger.prototype, 'log');
+    expect((await google({ phone: '0901234567' })).body.rule).toBe('OTP_REQUIRED');
+    const code = String(log.mock.calls.at(-1)?.[0]).slice(-6);
+    log.mockRestore();
+    expect((await google({ phone: '0901234567', otp: code === '000000' ? '111111' : '000000' })).body.rule).toBe('OTP_INVALID');
+    expect((await google({ phone: '0901234567', otp: code }).expect(201)).body.user.username).toBe('0901234567');
+    expect((await google().expect(201)).body.user.username).toBe('0901234567');
+    verify.mockRestore();
   });
 });

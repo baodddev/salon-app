@@ -19,6 +19,8 @@ interface AuthState {
   login: (username: string, password: string) => Promise<User>;
   register: (data: { fullName: string; phone: string; password: string; birthDate?: string; otp?: string }) => Promise<User>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<User>;
+  /** credential = ID token từ nút Google; lần đầu API đòi thêm phone (và otp nếu SĐT đã có tài khoản/lịch sử). */
+  loginWithGoogle: (data: { credential: string; phone?: string; otp?: string }) => Promise<User>;
   logout: () => void;
 }
 
@@ -53,6 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r.user;
   }, []);
 
+  const loginWithGoogle = useCallback(async (data: { credential: string; phone?: string; otp?: string }) => {
+    const r = await api<{ accessToken: string; user: User }>('/auth/google', { body: data });
+    setToken(r.accessToken);
+    setUser(r.user);
+    return r.user;
+  }, []);
+
   const changePassword = useCallback(async (oldPassword: string, newPassword: string) => {
     const r = await api<{ accessToken: string; user: User }>('/auth/change-password', { body: { oldPassword, newPassword } });
     setToken(r.accessToken);
@@ -65,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
-  return <Ctx.Provider value={{ user, loading, login, register, changePassword, logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, loading, login, register, changePassword, loginWithGoogle, logout }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {
