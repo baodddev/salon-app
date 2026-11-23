@@ -23,7 +23,7 @@ export default function Register() {
   const [errors, setErrors] = useState<Partial<Record<Field, string>>>({});
   const [formError, setFormError] = useState<{ text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  // SĐT đã có lịch sử tại salon: API gửi OTP tới số đó và chỉ cho đăng ký khi nhập đúng mã
+  // API gửi OTP tới SĐT và chỉ cho đăng ký khi nhập đúng mã (xác minh chủ số)
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState('');
 
@@ -125,7 +125,7 @@ export default function Register() {
               {t('Mã OTP', 'Verification code')}
             </label>
             <p className="muted" role="status">
-              {t('Số điện thoại này đã có lịch sử tại salon. Nhập mã 6 số vừa gửi tới số này để xác minh bạn là chủ số.', 'This phone number has a salon history. Enter the 6-digit code we just sent to it to confirm it is yours.')}
+              {t('Nhập mã 6 số vừa gửi tới số điện thoại này để xác minh bạn là chủ số.', 'Enter the 6-digit code we just sent to this phone number to confirm it is yours.')}
             </p>
             <input
               id="reg-otp"

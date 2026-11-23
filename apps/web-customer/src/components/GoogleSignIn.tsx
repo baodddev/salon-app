@@ -80,7 +80,7 @@ export function GoogleButton({ onCredential, text = 'continue_with' }: { onCrede
   );
 }
 
-/** Nút "Tiếp tục với Google", kèm bước nhập SĐT (lần đầu) và OTP (SĐT đã có tài khoản/lịch sử). Ẩn khi chưa cấu hình. */
+/** Nút "Tiếp tục với Google", kèm bước nhập SĐT và OTP xác minh chủ số (lần đầu). Ẩn khi chưa cấu hình. */
 export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void }) {
   const { language, t, translateStored } = useLanguage();
   const { loginWithGoogle } = useAuth();
@@ -160,7 +160,7 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
             {t('Mã OTP', 'Verification code')}
           </label>
           <p className="muted small" role="status">
-            {t('Số điện thoại này đã có tài khoản hoặc lịch sử tại salon. Nhập mã 6 số vừa gửi tới số này để xác minh bạn là chủ số.', 'This phone number already has an account or salon history. Enter the 6-digit code we just sent to it to confirm it is yours.')}
+            {t('Nhập mã 6 số vừa gửi tới số điện thoại này để xác minh bạn là chủ số.', 'Enter the 6-digit code we just sent to this phone number to confirm it is yours.')}
           </p>
           <input id="google-otp" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} />
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void send({ credential, phone: phone.replace(/\s/g, '') })}>

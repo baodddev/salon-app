@@ -1,7 +1,8 @@
 // E2E web khách: đăng ký, đăng nhập, đặt lịch không cần tài khoản.
-// Cần hệ thống đang chạy và có dữ liệu mẫu (docker compose up -d --build). Chạy: npm run test:e2e
+// Cần hệ thống chạy bằng Docker (đọc OTP từ log container api) và có dữ liệu mẫu (docker compose up -d --build). Chạy: npm run test:e2e
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { execSync } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const BASE = process.env.E2E_BASE_URL ?? 'http://localhost:5173';
@@ -16,6 +17,17 @@ after(async () => {
   await browser?.close();
 });
 
+/** Mã OTP API vừa "gửi SMS" tới `phone`, đọc từ log container api (SMS là giả lập). */
+async function otpFor(phone) {
+  const root = new URL('../../..', import.meta.url);
+  for (let i = 0; i < 10; i++) {
+    const code = execSync('docker compose logs --no-color api', { cwd: root, encoding: 'utf8' }).match(new RegExp(`cho ${phone}: [0-9]{6}`, 'g'))?.at(-1)?.slice(-6);
+    if (code) return code;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  throw new Error(`Không thấy OTP gửi tới ${phone} trong log api`);
+}
+
 /** Mỗi test một context riêng để không dùng chung token đăng nhập. */
 async function page() {
   const ctx = await browser.newContext({ locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh' });
@@ -28,10 +40,13 @@ test('đăng ký thành viên mới rồi vào trang tài khoản', async () => 
   const p = await page();
   await p.goto(`${BASE}/dang-ky`);
   await p.getByLabel('Họ và tên').fill('Khách E2E');
-  await p.getByLabel('Số điện thoại (dùng để đăng nhập)').fill(randomPhone());
+  const phone = randomPhone();
+  await p.getByLabel('Số điện thoại (dùng để đăng nhập)').fill(phone);
   await p.getByLabel('Mật khẩu', { exact: true }).fill('e2e123');
   await p.getByLabel('Nhập lại mật khẩu', { exact: true }).fill('e2e123');
   await p.getByRole('checkbox').check();
+  await p.getByRole('button', { name: 'Đăng ký', exact: true }).click();
+  await p.getByLabel('Mã OTP').fill(await otpFor(phone));
   await p.getByRole('button', { name: 'Đăng ký', exact: true }).click();
   await p.waitForURL('**/tai-khoan');
   await p.getByRole('heading', { name: 'Xin chào, Khách E2E' }).waitFor();
