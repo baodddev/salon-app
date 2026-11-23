@@ -9,6 +9,7 @@ import { setFlash } from '../lib/flash';
 import { PASSWORD_HINT, validatePassword } from '../lib/password';
 import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 const PHONE_RE = /^0\d{9,10}$/;
 type Field = 'fullName' | 'phone' | 'password' | 'confirm' | 'consent' | 'otp';
@@ -187,6 +188,12 @@ export default function Register() {
         </p>
         <p className="sr-only">{t(PASSWORD_HINT, 'At least 6 characters, including letters and numbers.')}</p>
       </form>
+      <GoogleSignIn
+        onDone={() => {
+          setFlash('welcome');
+          navigate('/tai-khoan', { replace: true });
+        }}
+      />
     </AuthShell>
   );
 }
