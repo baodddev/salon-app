@@ -14,6 +14,8 @@ import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { AllowPasswordChange, AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { RateLimit } from '../common/rate-limit';
+import { forgetAccount } from '../common/auth.guard';
+import { OtpStore } from './otp';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { Appointment } from '../appointments/appointment.entities';
 import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
@@ -31,6 +33,8 @@ export class RegisterDto {
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  /** Bắt buộc khi SĐT đã có lịch sử tại salon (API trả rule OTP_REQUIRED và gửi mã). */
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã OTP gồm 6 chữ số' }) otp?: string;
 }
 
 export class ChangePasswordDto {
@@ -83,6 +87,8 @@ export function tempPassword(): string {
 
 @Injectable()
 export class AuthService {
+  private readonly otp = new OtpStore();
+
   constructor(
     @InjectRepository(UserAccount) private readonly accounts: Repository<UserAccount>,
     @InjectRepository(PasswordResetRequest) private readonly resets: Repository<PasswordResetRequest>,
@@ -146,11 +152,9 @@ export class AuthService {
       }
       let customer = await m.findOne(Customer, { where: { phone: dto.phone, isAnonymous: false } });
       if (customer) {
-        // Chưa có OTP nên không tự gắn tài khoản mới vào hồ sơ đã có lịch sử: người đăng ký có thể không phải chủ SĐT.
+        // Hồ sơ đã có lịch sử chỉ gắn vào tài khoản mới khi người đăng ký chứng minh là chủ SĐT bằng OTP.
         const hasHistory = customer.visitCount > 0 || customer.noShowCount > 0 || (await m.count(Appointment, { where: { customer: { id: customer.id } } })) > 0;
-        if (hasHistory) {
-          throw new BusinessRuleError('IDENTITY', 'Số điện thoại này đã có lịch sử tại salon. Vui lòng đến quầy hoặc gọi hotline để lễ tân xác minh và liên kết tài khoản.', HttpStatus.CONFLICT);
-        }
+        if (hasHistory) this.requireOtp(dto.phone, dto.otp);
       } else {
         customer = m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
       }
@@ -166,6 +170,19 @@ export class AuthService {
       acc.employee = null;
       return this.issue(acc);
     });
+  }
+
+  private requireOtp(phone: string, otp?: string) {
+    if (!otp) {
+      this.otp.send(phone);
+      throw new BusinessRuleError('OTP_REQUIRED', 'Số điện thoại này đã có lịch sử tại salon. Nhập mã OTP vừa gửi tới số này để xác minh.', HttpStatus.CONFLICT);
+    }
+    const result = this.otp.verify(phone, otp);
+    if (result === 'wrong') throw new BusinessRuleError('OTP_INVALID', 'Mã OTP không đúng');
+    if (result === 'expired') {
+      this.otp.send(phone);
+      throw new BusinessRuleError('OTP_INVALID', 'Mã OTP đã hết hạn. Chúng tôi vừa gửi mã mới tới số điện thoại này.');
+    }
   }
 
   /** Lễ tân/chủ salon xác minh khách tại quầy rồi tạo tài khoản cho hồ sơ đã có. Trả mật khẩu tạm một lần. */
@@ -192,6 +209,7 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.oldPassword, acc.passwordHash))) throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     if (dto.oldPassword === dto.newPassword) throw new ConflictException('Mật khẩu mới phải khác mật khẩu cũ');
     await this.accounts.update(acc.id, { passwordHash: await AuthService.hash(dto.newPassword), mustChangePassword: false });
+    forgetAccount(acc.id);
     acc.mustChangePassword = false;
     return this.issue(acc);
   }
@@ -240,6 +258,7 @@ export class AuthService {
     if (acc.id === user.accountId && dto.active === false) throw new ForbiddenException('Không thể tự khóa tài khoản của mình');
     if (dto.active != null) acc.active = dto.active;
     await this.accounts.update(id, { active: acc.active });
+    forgetAccount(id);
     await this.audit.log(user, acc.active ? 'ACCOUNT_UNLOCK' : 'ACCOUNT_LOCK', 'UserAccount', id, `${acc.active ? 'Mở khóa' : 'Khóa'} tài khoản "${acc.username}"`);
     return { id, active: acc.active };
   }
@@ -254,6 +273,7 @@ export class AuthService {
     if (user.role === Role.RECEPTIONIST && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
     const password = dto.newPassword ?? tempPassword();
     await this.accounts.update(id, { passwordHash: await AuthService.hash(password), mustChangePassword: true });
+    forgetAccount(id);
     await this.audit.log(user, 'PASSWORD_RESET', 'UserAccount', id, `Cấp lại mật khẩu cho "${acc.username}"`);
     return { username: acc.username, temporaryPassword: password };
   }

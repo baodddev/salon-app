@@ -17,7 +17,7 @@ interface AuthState {
   user: User | null;
   loading: boolean;
   login: (username: string, password: string) => Promise<User>;
-  register: (data: { fullName: string; phone: string; password: string; birthDate?: string }) => Promise<User>;
+  register: (data: { fullName: string; phone: string; password: string; birthDate?: string; otp?: string }) => Promise<User>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<User>;
   logout: () => void;
 }
@@ -46,7 +46,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return r.user;
   }, []);
 
-  const register = useCallback(async (data: { fullName: string; phone: string; password: string; birthDate?: string }) => {
+  const register = useCallback(async (data: { fullName: string; phone: string; password: string; birthDate?: string; otp?: string }) => {
     const r = await api<{ accessToken: string; user: User }>('/auth/register', { body: data });
     setToken(r.accessToken);
     setUser(r.user);
