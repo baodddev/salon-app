@@ -18,7 +18,6 @@ import { forgetAccount } from '../common/auth.guard';
 import { OtpStore } from './otp';
 import { GoogleVerifier } from './google';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
-import { Appointment } from '../appointments/appointment.entities';
 import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
@@ -34,7 +33,7 @@ export class RegisterDto {
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
-  /** Bắt buộc khi SĐT đã có lịch sử tại salon (API trả rule OTP_REQUIRED và gửi mã). */
+  /** Mã xác minh chủ SĐT: lần gửi đầu bỏ trống, API gửi mã và trả rule OTP_REQUIRED. */
   @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã OTP gồm 6 chữ số' }) otp?: string;
 }
 
@@ -164,8 +163,8 @@ export class AuthService {
   }
 
   /**
-   * Đăng nhập bằng Google. Lần đầu cần SĐT để gắn với hồ sơ khách: SĐT chưa có tài khoản thì đăng ký mới
-   * (như `registerCustomer`), SĐT đã có tài khoản khách thì phải nhập OTP gửi tới số đó mới được liên kết.
+   * Đăng nhập bằng Google. Lần đầu cần SĐT để gắn với hồ sơ khách và luôn phải nhập OTP gửi tới số đó:
+   * SĐT chưa có tài khoản thì đăng ký mới (như `registerCustomer`), đã có tài khoản khách thì liên kết.
    */
   async googleLogin(dto: GoogleLoginDto) {
     const g = await this.google.verify(dto.credential);
@@ -198,14 +197,10 @@ export class AuthService {
       if (await m.findOne(UserAccount, { where: { username: dto.phone } })) {
         throw new ConflictException('Số điện thoại đã có tài khoản — hãy đăng nhập hoặc dùng "Quên mật khẩu"');
       }
+      // Luôn xác minh chủ SĐT, kể cả số mới, để không ai đăng ký bằng số người khác rồi chiếm lịch sử sau này.
+      this.requireOtp(dto.phone, dto.otp);
       let customer = await m.findOne(Customer, { where: { phone: dto.phone, isAnonymous: false } });
-      if (customer) {
-        // Hồ sơ đã có lịch sử chỉ gắn vào tài khoản mới khi người đăng ký chứng minh là chủ SĐT bằng OTP.
-        const hasHistory = customer.visitCount > 0 || customer.noShowCount > 0 || (await m.count(Appointment, { where: { customer: { id: customer.id } } })) > 0;
-        if (hasHistory) this.requireOtp(dto.phone, dto.otp);
-      } else {
-        customer = m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
-      }
+      customer ??= m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
       customer.fullName = dto.fullName.trim();
       customer.email = customer.email ?? google?.email ?? null;
       customer.birthDate = dto.birthDate || customer.birthDate || null;
@@ -224,7 +219,7 @@ export class AuthService {
   private requireOtp(phone: string, otp?: string) {
     if (!otp) {
       this.otp.send(phone);
-      throw new BusinessRuleError('OTP_REQUIRED', 'Số điện thoại này đã có lịch sử tại salon. Nhập mã OTP vừa gửi tới số này để xác minh.', HttpStatus.CONFLICT);
+      throw new BusinessRuleError('OTP_REQUIRED', 'Nhập mã OTP vừa gửi tới số điện thoại này để xác minh bạn là chủ số.', HttpStatus.CONFLICT);
     }
     const result = this.otp.verify(phone, otp);
     if (result === 'wrong') throw new BusinessRuleError('OTP_INVALID', 'Mã OTP không đúng');
@@ -440,7 +435,7 @@ export class AccountsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserAccount, PasswordResetRequest, Customer, Employee, Appointment])],
+  imports: [TypeOrmModule.forFeature([UserAccount, PasswordResetRequest, Customer, Employee])],
   controllers: [AuthController, AccountsController],
   providers: [AuthService],
   exports: [AuthService],
