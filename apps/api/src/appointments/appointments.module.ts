@@ -5,7 +5,8 @@ import { Type } from 'class-transformer';
 import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
 import { AppointmentsService } from './appointments.service';
-import { AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
+import { AuthUser, BranchOf, CurrentUser, Public, Roles } from '../common/auth.decorators';
+import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
 import { vnDateString } from '../common/time';
 import { PHONE_MSG, PHONE_RE } from '../common/validation';
@@ -73,6 +74,7 @@ const STAFF_DESK = [Role.OWNER, Role.RECEPTIONIST];
 
 @ApiTags('appointments')
 @Controller('appointments')
+@BranchOf('appointments')
 export class AppointmentsController {
   constructor(private readonly svc: AppointmentsService) {}
 
@@ -94,7 +96,7 @@ export class AppointmentsController {
   /** Đặt lịch: khách vãng lai (không đăng nhập), thành viên hoặc lễ tân. */
   @Public() @RateLimit(30, 600) @Post()
   create(@Body() dto: BookingDto, @CurrentUser() user: AuthUser | null) {
-    return this.svc.create(dto, user);
+    return this.svc.create({ ...dto, branchId: branchScope(user, dto.branchId) }, user);
   }
 
   @Roles(Role.CUSTOMER) @Get('mine')
@@ -113,7 +115,7 @@ export class AppointmentsController {
     // Thợ chỉ thấy lịch của chính mình (SRS §22).
     return u.role === Role.STYLIST || u.role === Role.ASSISTANT
       ? this.svc.listForEmployee(u.employeeId!, d)
-      : this.svc.listByDate(d, branchId ? Number(branchId) : null);
+      : this.svc.listByDate(d, branchScope(u, branchId));
   }
 
   @Roles(...STAFF_DESK, Role.CUSTOMER) @Get(':id')
@@ -177,7 +179,7 @@ export class WalkInController {
 
   @Roles(...STAFF_DESK) @Post()
   create(@Body() dto: WalkInDto, @CurrentUser() u: AuthUser) {
-    return this.svc.walkIn(dto, u);
+    return this.svc.walkIn({ ...dto, branchId: branchScope(u, dto.branchId) }, u);
   }
 }
 

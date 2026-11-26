@@ -12,7 +12,7 @@ import { vnDateString, vnDayRange } from '../common/time';
 import { SalonService } from './service.entity';
 import { Employee } from '../employees/employee.entities';
 import { AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
-import { AppointmentStatus, BLOCKING_STATUSES, CommissionMode, EmployeePosition, EmployeeStatus, EQUIPMENT_KINDS, Role, ServiceStatus } from '../common/enums';
+import { AppointmentStatus, BLOCKING_STATUSES, CommissionMode, EmployeePosition, EmployeeStatus, DESK_ROLES, EQUIPMENT_KINDS, Role, ServiceStatus } from '../common/enums';
 import { AuditService } from '../common/shared.services';
 
 export class ServiceDto {
@@ -99,7 +99,7 @@ export class CatalogService {
 
   /** `all=true` (kèm dịch vụ ngừng) chỉ dành cho quản lý/lễ tân; khách và người ẩn danh chỉ thấy dịch vụ đang bán, không có hoa hồng. */
   async list(includeAll: boolean, u: AuthUser | null) {
-    const desk = !!u && (u.role === Role.OWNER || u.role === Role.RECEPTIONIST);
+    const desk = !!u && DESK_ROLES.includes(u.role);
     const rows = await this.services.find({
       where: includeAll && desk ? {} : { status: ServiceStatus.ACTIVE },
       order: { audience: 'ASC', category: 'ASC', basePrice: 'ASC' },
