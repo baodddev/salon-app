@@ -10,6 +10,7 @@ import { SalonService } from '../catalog/service.entity';
 import { UserAccount } from '../auth/user-account.entity';
 import { AuthService } from '../auth/auth.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
+import { branchScope } from '../common/branch-scope';
 import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus, Role, SessionStatus, ShiftStatus, STAFF_ROLES } from '../common/enums';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -100,6 +101,7 @@ export class LeaveDto {
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
   [EmployeePosition.OWNER]: Role.OWNER,
+  [EmployeePosition.BRANCH_MANAGER]: Role.BRANCH_MANAGER,
   [EmployeePosition.RECEPTIONIST]: Role.RECEPTIONIST,
   [EmployeePosition.STYLIST]: Role.STYLIST,
   [EmployeePosition.ASSISTANT]: Role.ASSISTANT,
@@ -120,8 +122,8 @@ export class EmployeesService {
     private readonly branches: BranchesService,
   ) {}
 
-  async list() {
-    const list = await this.employees.find({ relations: { skills: true }, order: { position: 'ASC', id: 'ASC' } });
+  async list(branchId?: number | null) {
+    const list = await this.employees.find({ where: branchId ? { branch: { id: branchId } } : {}, relations: { skills: true }, order: { position: 'ASC', id: 'ASC' } });
     const accs = await this.accounts.find({ where: { employee: { id: In(list.map((e) => e.id)) } } });
     return list.map((e) => ({ ...e, username: accs.find((a) => a.employee?.id === e.id)?.username ?? null }));
   }
@@ -231,9 +233,9 @@ export class EmployeesService {
     return this.myProfile(employeeId);
   }
 
-  listShifts(from: string, to: string, employeeId?: number) {
+  listShifts(from: string, to: string, employeeId?: number, branchId?: number | null) {
     return this.shifts.find({
-      where: { date: Between(from, to), ...(employeeId ? { employee: { id: employeeId } } : {}) },
+      where: { date: Between(from, to), ...(employeeId ? { employee: { id: employeeId } } : {}), ...(branchId ? { branch: { id: branchId } } : {}) },
       order: { date: 'ASC', startTime: 'ASC' },
     });
   }
@@ -402,8 +404,8 @@ export class EmployeesController {
   constructor(private readonly svc: EmployeesService) {}
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('employees')
-  list() {
-    return this.svc.list();
+  list(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.list(branchScope(u, branchId));
   }
 
   @Roles(...STAFF_ROLES) @Get('employees/me')
@@ -427,8 +429,8 @@ export class EmployeesController {
   }
 
   @Roles(...STAFF_ROLES) @Get('shifts')
-  shifts(@Query('from') from: string, @Query('to') to: string, @Query('employeeId') employeeId?: string) {
-    return this.svc.listShifts(from, to, employeeId ? Number(employeeId) : undefined);
+  shifts(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('employeeId') employeeId?: string, @Query('branchId') branchId?: string) {
+    return this.svc.listShifts(from, to, employeeId ? Number(employeeId) : undefined, branchScope(u, branchId));
   }
 
   @Roles(...STAFF_ROLES) @Get('shifts/mine')

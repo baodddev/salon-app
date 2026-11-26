@@ -48,8 +48,8 @@ export class BillingService {
     return inv;
   }
 
-  list(date?: string, status?: InvoiceStatus) {
-    const where: any = {};
+  list(date?: string, status?: InvoiceStatus, branchId?: number | null) {
+    const where: any = branchId ? { branch: { id: branchId } } : {};
     if (date) {
       const { from, to } = vnDayRange(date);
       where.createdAt = Between(from, to);

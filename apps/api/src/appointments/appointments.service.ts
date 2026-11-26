@@ -837,7 +837,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const e = await this.ds.manager.findOneBy(WalkInQueueEntry, { id });
     if (!e || e.status !== QueueStatus.WAITING) throw new NotFoundException('Khách không còn trong hàng chờ');
     const session = await this.walkIn(
-      { serviceIds: e.serviceIds, stylistId: e.stylistId, customer: e.phone ? { fullName: e.name, phone: e.phone } : undefined, walkInName: e.name },
+      { serviceIds: e.serviceIds, stylistId: e.stylistId, branchId: user.branchId, customer: e.phone ? { fullName: e.name, phone: e.phone } : undefined, walkInName: e.name },
       user,
     );
     await this.ds.manager.update(WalkInQueueEntry, e.id, { status: QueueStatus.SERVED, sessionId: session.id });

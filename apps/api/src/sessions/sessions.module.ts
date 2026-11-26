@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
@@ -13,8 +13,9 @@ import { AppointmentsModule } from '../appointments/appointments.module';
 import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Customer } from '../customers/customer.entity';
-import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { AppointmentStatus, AssignmentRole, EmployeePosition, Role, SessionItemStatus, SessionStatus } from '../common/enums';
+import { AuthUser, BranchOf, CurrentUser, Roles } from '../common/auth.decorators';
+import { branchScope } from '../common/branch-scope';
+import { AppointmentStatus, AssignmentRole, DESK_ROLES, EmployeePosition, Role, SessionItemStatus, SessionStatus } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { AuditService, CodeService } from '../common/shared.services';
 import { ANON_PHONE, PHONE_MSG, PHONE_RE } from '../common/validation';
@@ -105,9 +106,9 @@ export class SessionsService {
     });
   }
 
-  listActive() {
+  listActive(branchId?: number | null) {
     return this.ds.manager.find(ServiceSession, {
-      where: { status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE, SessionStatus.AWAITING_PAYMENT]) },
+      where: { status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE, SessionStatus.AWAITING_PAYMENT]), ...(branchId ? { branch: { id: branchId } } : {}) },
       order: { createdAt: 'ASC' },
     });
   }
@@ -175,7 +176,7 @@ export class SessionsService {
       }
       if (!lead.canPerform(service.id)) throw new BusinessRuleError('BR-04', `${lead.fullName} không có chuyên môn "${service.name}"`);
       this.assertSameBranch(s, lead);
-      const isDesk = user.role === Role.OWNER || user.role === Role.RECEPTIONIST;
+      const isDesk = DESK_ROLES.includes(user.role);
       if (isDesk && s.status === SessionStatus.IN_SERVICE && !dto.confirmationNote) {
         throw new BusinessRuleError('BR-12', 'Cần ghi nhận khách đã đồng ý dịch vụ và giá phát sinh');
       }
@@ -366,12 +367,13 @@ export class SessionsService {
 
 @ApiTags('sessions')
 @Controller('sessions')
+@BranchOf('service_sessions')
 export class SessionsController {
   constructor(private readonly svc: SessionsService) {}
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get()
-  active() {
-    return this.svc.listActive();
+  active(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.listActive(branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('chairs/free')

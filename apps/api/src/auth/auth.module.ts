@@ -83,6 +83,7 @@ export class HandleResetRequestDto {
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
   [EmployeePosition.OWNER]: Role.OWNER,
+  [EmployeePosition.BRANCH_MANAGER]: Role.BRANCH_MANAGER,
   [EmployeePosition.RECEPTIONIST]: Role.RECEPTIONIST,
   [EmployeePosition.STYLIST]: Role.STYLIST,
   [EmployeePosition.ASSISTANT]: Role.ASSISTANT,
@@ -121,6 +122,7 @@ export class AuthService {
       role: acc.role,
       employeeId: acc.employee?.id ?? null,
       customerId: acc.customer?.id ?? null,
+      branchId: acc.employee?.branch?.id ?? null,
       name: acc.employee?.fullName ?? acc.customer?.fullName ?? acc.username,
       username: acc.username,
       mustChangePassword: acc.mustChangePassword,
@@ -136,7 +138,7 @@ export class AuthService {
 
   private withHash(where: string, params: Record<string, unknown>) {
     return this.accounts.createQueryBuilder('a').addSelect('a.passwordHash')
-      .leftJoinAndSelect('a.employee', 'e').leftJoinAndSelect('a.customer', 'c').where(where, params);
+      .leftJoinAndSelect('a.employee', 'e').leftJoinAndSelect('e.branch', 'b').leftJoinAndSelect('a.customer', 'c').where(where, params);
   }
 
   async login(dto: LoginDto) {
@@ -314,7 +316,7 @@ export class AuthService {
   async resetPassword(id: number, dto: ResetPasswordDto, user: AuthUser) {
     const acc = await this.accounts.findOne({ where: { id } });
     if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
-    if (user.role === Role.RECEPTIONIST && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
+    if (user.role !== Role.OWNER && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
     const password = dto.newPassword ?? tempPassword();
     await this.accounts.update(id, { passwordHash: await AuthService.hash(password), mustChangePassword: true });
     forgetAccount(id);

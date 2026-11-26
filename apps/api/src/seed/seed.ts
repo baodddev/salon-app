@@ -82,7 +82,7 @@ async function main() {
     m.create(UserAccount, {
       username: e === owner ? 'owner' : e === reception ? 'letan' : e.code,
       passwordHash: hash,
-      role: { OWNER: Role.OWNER, RECEPTIONIST: Role.RECEPTIONIST, STYLIST: Role.STYLIST, ASSISTANT: Role.ASSISTANT }[e.position],
+      role: { OWNER: Role.OWNER, BRANCH_MANAGER: Role.BRANCH_MANAGER, RECEPTIONIST: Role.RECEPTIONIST, STYLIST: Role.STYLIST, ASSISTANT: Role.ASSISTANT }[e.position],
       employee: e,
     }),
   ));

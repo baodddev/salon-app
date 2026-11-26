@@ -141,7 +141,7 @@ export async function runHistory() {
   // ---------------------------------------------------------------- Tài khoản, nhân sự
   await ds.query(tables.map((t) => `UPDATE "${t}" SET "createdAt" = '${sqlTime(vnDateTime(addDays(START, -1), '08:00').getTime())}', "updatedAt" = '${sqlTime(vnDateTime(addDays(START, -1), '08:00').getTime())}'`).join(';'));
   const accounts = await m.find(UserAccount);
-  const userOf = (a: UserAccount): AuthUser => ({ accountId: a.id, role: a.role, employeeId: a.employee?.id ?? null, customerId: a.customer?.id ?? null, name: a.employee?.fullName ?? a.customer?.fullName ?? a.username });
+  const userOf = (a: UserAccount): AuthUser => ({ accountId: a.id, role: a.role, employeeId: a.employee?.id ?? null, customerId: a.customer?.id ?? null, branchId: a.employee?.branch?.id ?? null, name: a.employee?.fullName ?? a.customer?.fullName ?? a.username });
   const reception = userOf(accounts.find((a) => a.role === Role.RECEPTIONIST)!);
   const owner = userOf(accounts.find((a) => a.role === Role.OWNER)!);
   const byEmp = new Map(accounts.filter((a) => a.employee).map((a) => [a.employee!.id, userOf(a)]));
