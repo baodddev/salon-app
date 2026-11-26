@@ -1,3 +1,5 @@
+import { ReviewsModule } from './reviews/reviews.module';
+import { PortfolioModule } from './portfolio/portfolio.module';
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
@@ -34,6 +36,8 @@ import { RealtimeModule } from './realtime/realtime.module';
       inject: [ConfigService],
       useFactory: (c: ConfigService) => ({ secret: c.get('JWT_SECRET', 'dev-secret'), signOptions: { expiresIn: '12h' } }),
     }),
+    ReviewsModule,
+    PortfolioModule,
     SharedModule,
     BranchesModule,
     LoyaltyModule,

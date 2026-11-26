@@ -1,0 +1,9 @@
+import { useEffect, useState } from 'react';
+import { api } from '@salon/shared/api';
+import { useLanguage } from '../lib/language';
+type ReviewData = { average: number | null; count: number; reviews: { id: number; rating: number; comment: string }[] };
+export default function StylistPortfolio({ id }: { id: number }) {
+  const { language } = useLanguage(); const vi = language === 'vi'; const [data, setData] = useState<ReviewData | null>(null); const [photos, setPhotos] = useState<{ id: number }[]>([]); const [error, setError] = useState(false);
+  useEffect(() => { setData(null); setPhotos([]); setError(false); Promise.all([api<ReviewData>(`/reviews/stylist/${id}`), api<{ id: number }[]>(`/portfolio/stylist/${id}`)]).then(([r, p]) => { setData(r); setPhotos(p); }).catch(() => setError(true)); }, [id]);
+  return <div className="stack gap-12"><h3>{vi ? 'Đánh giá và tác phẩm' : 'Reviews and portfolio'}</h3>{error && <p role="alert">{vi ? 'Không tải được thông tin thợ.' : 'Could not load stylist details.'}</p>}{data && <><p>{data.average === null ? (vi ? 'Chưa có đánh giá' : 'No reviews yet') : `★ ${data.average.toFixed(1)} / 5 (${data.count})`}</p>{data.reviews.map(r => <p key={r.id}>★ {r.rating} {r.comment}</p>)}</>}{photos.length === 0 && !error && <p>{vi ? 'Chưa có ảnh tác phẩm' : 'No portfolio photos yet'}</p>}<div className="grid gap-12" style={{ ['--min' as string]: '220px' }}>{photos.map(p => <div key={p.id} className="row gap-12"><figure><img src={`/api/portfolio/${p.id}/before`} alt={vi ? 'Trước' : 'Before'} style={{ width: '100%', maxWidth: 180 }} /><figcaption>{vi ? 'Trước' : 'Before'}</figcaption></figure><figure><img src={`/api/portfolio/${p.id}/after`} alt={vi ? 'Sau' : 'After'} style={{ width: '100%', maxWidth: 180 }} /><figcaption>{vi ? 'Sau' : 'After'}</figcaption></figure></div>)}</div></div>;
+}

@@ -1,3 +1,5 @@
+import { ReviewsPage } from './pages/owner/ReviewsPage';
+import { PortfolioPage } from './pages/stylist/PortfolioPage';
 import { ReactElement, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Role, useAuth } from '@salon/shared/auth';
@@ -65,6 +67,8 @@ function ForcePasswordGuard() {
 }
 
 const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[] = [
+  { path: '/danh-gia', roles: OWNER, el: <ReviewsPage />, title: 'Đánh giá' },
+  { path: '/tac-pham', roles: ['STYLIST'], el: <PortfolioPage />, title: 'Ảnh tác phẩm' },
   { path: '/lich-hom-nay', roles: DESK, el: <TodayBoard />, title: 'Lịch hôm nay' },
   { path: '/cham-cong', roles: DESK, el: <AttendancePage />, title: 'Chấm công tại quầy' },
   { path: '/lich-theo-tho', roles: DESK, el: <BranchCalendarPage />, title: 'Lịch theo thợ' },
