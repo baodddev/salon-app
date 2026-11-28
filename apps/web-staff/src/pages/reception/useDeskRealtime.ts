@@ -5,6 +5,7 @@ export interface DeskEvent {
   eventId: string;
   operationId?: string;
   businessDate: string;
+  branchId: number;
   appointmentId?: number;
 }
 

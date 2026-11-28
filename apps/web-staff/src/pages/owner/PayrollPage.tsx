@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { api } from '@salon/shared/api';
 import { date, dateTime, vnd } from '@salon/shared/format';
 import { POSITION_LABEL } from '../../lib/labels';
@@ -180,6 +180,25 @@ function MyAttendance({ month }: { month: string }) {
   const [password, setPassword] = useState('');
   const [pin, setPin] = useState('');
   const action = useAction();
+  const qrAction = useAction();
+  const [qr, setQr] = useState<{ image: string; checkout: boolean; expiresAt: number } | null>(null);
+
+  useEffect(() => {
+    if (!qr) return;
+    const timer = window.setTimeout(() => setQr(null), Math.max(0, qr.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [qr]);
+
+  async function showQr(checkout: boolean) {
+    setQr(null);
+    const generated = await qrAction.run(async () => {
+      const { toDataURL } = await import('qrcode');
+      const requestedAt = Date.now();
+      const { token, expiresIn } = await api<{ token: string; expiresIn: number }>('/attendance/mine/qr', { body: { checkout } });
+      return { image: await toDataURL(token, { width: 320 }), checkout, expiresAt: requestedAt + expiresIn * 1000 };
+    });
+    if (generated) setQr(generated);
+  }
 
   async function setPersonalPin(event: FormEvent) {
     event.preventDefault();
@@ -208,6 +227,15 @@ function MyAttendance({ month }: { month: string }) {
           </table>
         </div>}
       </>}
+      <div className="row">
+        <button type="button" className="btn btn-outline" disabled={qrAction.busy} onClick={() => void showQr(false)}>Tạo QR vào ca</button>
+        <button type="button" className="btn btn-outline" disabled={qrAction.busy} onClick={() => void showQr(true)}>Tạo QR ra ca</button>
+      </div>
+      <ErrorAlert error={qrAction.error} />
+      {qr && <div className="stack">
+        <p>Mã QR {qr.checkout ? 'ra ca' : 'vào ca'} có hiệu lực 60 giây. Đưa mã cho lễ tân quét tại quầy.</p>
+        <img src={qr.image} width={320} height={320} style={{ maxWidth: '100%', height: 'auto' }} alt={qr.checkout ? 'Mã QR ra ca' : 'Mã QR vào ca'} />
+      </div>}
       <form className="stack" onSubmit={setPersonalPin}>
         <Field label="Mật khẩu hiện tại"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
         <Field label="PIN chấm công mới (6 chữ số)"><input className="input" type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" autoComplete="new-password" required value={pin} onChange={(e) => setPin(e.target.value)} /></Field>

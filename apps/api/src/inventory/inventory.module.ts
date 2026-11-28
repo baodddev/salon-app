@@ -280,7 +280,8 @@ export class InventoryController {
   constructor(private readonly svc: InventoryService) {}
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('replenishment')
-  replenishment(@Query('branchId', ParseIntPipe) branchId: number) {
+  replenishment(@Query('branchId', ParseIntPipe) branchId: number, @CurrentUser() u: AuthUser) {
+    branchScope(u, branchId);
     return this.svc.replenishment(branchId);
   }
 

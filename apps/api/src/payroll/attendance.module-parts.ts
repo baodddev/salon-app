@@ -1,5 +1,6 @@
 import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, OnModuleInit, Post, Put, Query } from '@nestjs/common';
-import { IsString, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
+import { JwtService } from '@nestjs/jwt';
 import { DataSource, IsNull } from 'typeorm';
 import * as bcrypt from 'bcryptjs';
 import { UserAccount } from '../auth/user-account.entity';
@@ -12,9 +13,12 @@ import { AuditService } from '../common/shared.services';
 import { AttendancePin, AttendancePolicy, AttendanceRecord } from './attendance.entities';
 import { attendanceForShift } from './attendance-calculation';
 
-const PAID = [Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT];
+const PAID = [Role.RECEPTIONIST, Role.BRANCH_MANAGER, Role.STYLIST, Role.ASSISTANT];
 const DESK = [Role.OWNER, Role.RECEPTIONIST];
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+const QR_AUDIENCE = 'salon-attendance';
+const QR_LIFETIME_SECONDS = 60;
+type QrClaims = { employeeId: number; branchId: number; date: string; checkout: boolean };
 
 function shiftTime(minutes: number) {
   return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
@@ -26,15 +30,20 @@ class PinDto {
 class SetPinDto extends PinDto {
   @IsString() @MaxLength(200) currentPassword: string;
 }
-class PunchDto extends PinDto {
-  @IsString() @MaxLength(20) employeeCode: string;
+class PunchDto {
+  @IsOptional() @IsString() @MaxLength(20) employeeCode?: string;
+  @IsOptional() @Matches(/^\d{6}$/) pin?: string;
+  @IsOptional() @IsString() @MaxLength(1024) qrToken?: string;
+}
+class QrDto {
+  @IsBoolean() checkout: boolean;
 }
 
 @Injectable()
 export class AttendanceService implements OnModuleInit {
   private readonly failures = new Map<string, { count: number; expires: number }>();
 
-  constructor(private readonly ds: DataSource, private readonly audit: AuditService) {}
+  constructor(private readonly ds: DataSource, private readonly audit: AuditService, private readonly jwt: JwtService) {}
 
   async onModuleInit() {
     await this.ds.createQueryBuilder().insert().into(AttendancePolicy)
@@ -88,44 +97,82 @@ export class AttendanceService implements OnModuleInit {
     }) };
   }
 
-  async punch(dto: PunchDto, user: AuthUser, checkout: boolean) {
-    const now = new Date();
-    const date = vnDateString(now);
-    const effectiveDate = await this.effectiveDate();
-    const code = dto.employeeCode.trim().toUpperCase();
+  async issueQr(user: AuthUser, checkout: boolean) {
+    const employee = await this.ds.manager.findOneBy(Employee, { id: user.employeeId! });
+    if (!employee?.branch || employee.branch.status !== 'ACTIVE' || employee.status === EmployeeStatus.INACTIVE) {
+      throw new ForbiddenException('Nhân viên chưa thuộc chi nhánh đang hoạt động');
+    }
+    const claims: QrClaims = { employeeId: employee.id, branchId: employee.branch.id, checkout, date: vnDateString(new Date()) };
+    const token = await this.jwt.signAsync(claims, { audience: QR_AUDIENCE, expiresIn: QR_LIFETIME_SECONDS });
+    return { token, expiresIn: QR_LIFETIME_SECONDS };
+  }
+
+  private async verifyQr(token: string, checkout: boolean, date: string) {
+    let claims: QrClaims;
+    try {
+      claims = await this.jwt.verifyAsync<QrClaims>(token, { audience: QR_AUDIENCE });
+    } catch {
+      throw new ForbiddenException('Mã QR không hợp lệ hoặc đã hết hạn');
+    }
+    if (!Number.isInteger(claims.employeeId) || !Number.isInteger(claims.branchId)
+      || claims.checkout !== checkout || claims.date !== date) {
+      throw new ForbiddenException('Mã QR không hợp lệ cho thao tác này');
+    }
+    return claims;
+  }
+
+  private async verifyPin(employeeCode: string, enteredPin: string, now: Date) {
+    const code = employeeCode.trim().toUpperCase();
     for (const [key, entry] of this.failures) if (entry.expires <= now.getTime()) this.failures.delete(key);
     const attempt = this.failures.get(code);
     if ((attempt?.count ?? 0) >= 5) throw new ForbiddenException('Tạm khóa chấm công vì nhập sai PIN nhiều lần');
     const employee = await this.ds.manager.findOneBy(Employee, { code });
     const pin = employee && await this.ds.manager.createQueryBuilder(AttendancePin, 'pin')
       .addSelect('pin.pinHash').where('pin.employeeId = :id', { id: employee.id }).getOne();
-    if (!employee || !pin || !await bcrypt.compare(dto.pin, pin.pinHash)) {
+    if (!employee || !pin || !await bcrypt.compare(enteredPin, pin.pinHash)) {
       if (this.failures.size >= 3000 && !attempt) this.failures.delete(this.failures.keys().next().value!);
       this.failures.set(code, { count: (attempt?.count ?? 0) + 1, expires: attempt?.expires ?? now.getTime() + 300_000 });
       throw new ForbiddenException('Mã nhân viên hoặc PIN không hợp lệ');
     }
     this.failures.delete(code);
+    return { employeeId: employee.id, pinHash: pin.pinHash };
+  }
 
+  async punch(dto: PunchDto, user: AuthUser, checkout: boolean) {
+    const now = new Date();
+    const date = vnDateString(now);
+    if (dto.qrToken ? dto.employeeCode != null || dto.pin != null : !dto.employeeCode?.trim() || !dto.pin) {
+      throw new BadRequestException('Dùng mã QR hoặc mã nhân viên và PIN');
+    }
+    const qr = dto.qrToken ? await this.verifyQr(dto.qrToken, checkout, date) : null;
+    const pin = qr ? null : await this.verifyPin(dto.employeeCode!, dto.pin!, now);
+    const employeeId = qr?.employeeId ?? pin!.employeeId;
+    const effectiveDate = await this.effectiveDate();
     return this.ds.transaction(async (m) => {
-      await m.query('SELECT id FROM employees WHERE id = $1 FOR UPDATE', [employee.id]);
-      const credential = await m.createQueryBuilder(AttendancePin, 'pin').addSelect('pin.pinHash')
-        .where('pin.employeeId = :id', { id: employee.id }).getOne();
-      if (credential?.pinHash !== pin.pinHash) throw new ForbiddenException('Mã nhân viên hoặc PIN không hợp lệ');
+      await m.query('SELECT id FROM employees WHERE id = $1 FOR UPDATE', [employeeId]);
+      if (pin) {
+        const credential = await m.createQueryBuilder(AttendancePin, 'pin').addSelect('pin.pinHash')
+          .where('pin.employeeId = :id', { id: employeeId }).getOne();
+        if (credential?.pinHash !== pin.pinHash) throw new ForbiddenException('Mã nhân viên hoặc PIN không hợp lệ');
+      }
       const desk = await m.findOneBy(Employee, { id: user.employeeId! });
-      const current = await m.findOneByOrFail(Employee, { id: employee.id });
+      const current = await m.findOneByOrFail(Employee, { id: employeeId });
       const branch = desk?.branch;
       if (!branch || branch.status !== 'ACTIVE') throw new ForbiddenException('Quầy chưa thuộc chi nhánh đang hoạt động');
-      const account = await m.findOneBy(UserAccount, { employee: { id: employee.id } });
+      if (qr && (qr.branchId !== branch.id || qr.branchId !== current.branch?.id)) {
+        throw new ForbiddenException('Mã QR không thuộc chi nhánh của quầy');
+      }
+      const account = await m.findOneBy(UserAccount, { employee: { id: employeeId } });
       if (!account?.active || account.mustChangePassword || !PAID.includes(account.role) || current.status === EmployeeStatus.INACTIVE) {
         throw new ForbiddenException('Tài khoản nhân viên không thể chấm công');
       }
-      const open = await m.findOneBy(AttendanceRecord, { employeeId: employee.id, checkedOutAt: IsNull() });
+      const open = await m.findOneBy(AttendanceRecord, { employeeId, checkedOutAt: IsNull() });
       if (!checkout && open && open.workDate !== date) throw new BadRequestException(`Chưa chấm ra ca ngày ${open.workDate}`);
       if (!open && current.branch?.id !== branch.id) throw new ForbiddenException('Nhân viên không thuộc chi nhánh của quầy');
       if (open && open.branchId !== branch.id) throw new ForbiddenException('Ca đã mở ở chi nhánh khác');
 
       const shifts = open ? [await m.findOneByOrFail(WorkShift, { id: open.workShiftId })]
-        : await m.findBy(WorkShift, { employee: { id: employee.id }, date, branch: { id: branch.id } });
+        : await m.findBy(WorkShift, { employee: { id: employeeId }, date, branch: { id: branch.id } });
       if (shifts.length !== 1) throw new BadRequestException('Không xác định được một ca làm việc tại quầy');
       const shift = shifts[0];
       await m.query('SELECT id FROM work_shifts WHERE id = $1 FOR UPDATE', [shift.id]);
@@ -164,6 +211,9 @@ export class AttendanceController {
 
   @Roles(...PAID) @Get('mine')
   mine(@CurrentUser() user: AuthUser, @Query('month') month?: string) { return this.service.mine(user, month); }
+
+  @Roles(...PAID) @RateLimit(30, 60) @Post('mine/qr')
+  issueQr(@Body() dto: QrDto, @CurrentUser() user: AuthUser) { return this.service.issueQr(user, dto.checkout); }
 
   @Roles(...DESK) @RateLimit(60, 60) @Post('clock-in')
   clockIn(@Body() dto: PunchDto, @CurrentUser() user: AuthUser) { return this.service.punch(dto, user, false); }

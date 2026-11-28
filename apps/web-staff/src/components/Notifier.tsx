@@ -17,7 +17,7 @@ const POLL_MS = 15_000;
 const SHOW_MS = 10_000;
 
 /** Popup góc màn hình: lịch mới / lịch bị hủy / trạng thái giao dịch. Poll /notifications theo mốc thời gian server. */
-export function Notifier() {
+export function Notifier({ branchId }: { branchId?: number }) {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const since = useRef<string | null>(null);
@@ -38,11 +38,12 @@ export function Notifier() {
       });
       if (fresh.length) setNotes((xs) => [...xs, ...fresh].slice(-5));
     }
-    const socket = user.role === 'OWNER' || user.role === 'RECEPTIONIST'
+    const socket = branchId && (user.role === 'OWNER' || user.role === 'RECEPTIONIST')
       ? io({ path: '/api/realtime', transports: ['websocket'], auth: (done) => done({ token: getToken() }) })
       : null;
     socket?.on('connect', () => dispatchDeskEvent(null));
     socket?.on('desk.changed', (event: DeskEvent) => {
+      if (event.branchId !== branchId) return;
       dispatchDeskEvent(event);
       const title = event.operationId ? 'Đã tiếp nhận khách walk-in'
         : { 'appointment.created': 'Có lịch hẹn mới', 'appointment.checked_in': 'Khách đã check-in', 'session.completed': 'Dịch vụ đã hoàn thành' }[event.kind];
@@ -51,7 +52,7 @@ export function Notifier() {
     });
     const tick = async () => {
       try {
-        const r = await api<{ now: string; items: Note[] }>('/notifications', { query: { since: since.current } });
+        const r = await api<{ now: string; items: Note[] }>('/notifications', { query: { since: since.current, branchId } });
         if (!alive) return;
         since.current = r.now;
         show(r.items);
@@ -66,7 +67,7 @@ export function Notifier() {
       socket?.disconnect();
       window.clearInterval(t);
     };
-  }, [user?.accountId, user?.role]);
+  }, [user?.accountId, user?.role, branchId]);
 
   if (!user) return null;
   const craft = user.role === 'STYLIST' || user.role === 'ASSISTANT';

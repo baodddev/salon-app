@@ -246,17 +246,19 @@ export class OperationsService {
 
   // ---- Thông báo popup: suy ra từ lịch hẹn / giao dịch thay đổi sau mốc `since`.
   // Client poll định kỳ và khử trùng theo `key`, nên không cần bảng thông báo riêng.
-  async notifications(sinceQ: string | undefined, user: AuthUser) {
+  async notifications(sinceQ: string | undefined, user: AuthUser, branchId?: string) {
     const [{ now }] = await this.ds.query('SELECT now() AS now');
     const since = sinceQ ? new Date(sinceQ) : null;
     if (!since || isNaN(since.getTime())) return { now, items: [] };
     const from = new Date(Math.max(since.getTime(), Date.now() - 24 * 3600_000));
     const desk = DESK_ROLES.includes(user.role);
     const customer = user.role === Role.CUSTOMER;
+    const deskBranch = desk ? branchScope(user, branchId) : null;
+    if (desk && user.role !== Role.OWNER && !deskBranch) return { now, items: [] };
     const fmt = (d: Date) => `${vnTimeString(d)} ${vnDateString(d).split('-').reverse().join('/')}`;
     const money = (v: unknown) => `${Number(v).toLocaleString('vi-VN')} ₫`;
 
-    // Khách: lịch của mình (cả khi salon xác nhận). Thợ: lịch có mình phụ trách. Quầy: tất cả.
+    // Khách và thợ thấy lịch liên quan đến mình, quầy thấy lịch của chi nhánh.
     const params: unknown[] = [from, customer ? ['CANCELLED', 'CONFIRMED'] : ['CANCELLED']];
     let scope = '';
     if (customer) {
@@ -265,6 +267,9 @@ export class OperationsService {
     } else if (!desk) {
       params.push(user.employeeId);
       scope = 'AND EXISTS (SELECT 1 FROM appointment_items i WHERE i."appointmentId" = a.id AND $3 IN (i."leadStylistId", i."assistantId"))';
+    } else if (deskBranch) {
+      params.push(deskBranch);
+      scope = 'AND a."branchId" = $3';
     }
     const appts = await this.ds.query(
       `SELECT a.id, a.code, a."startAt", a.status, a."statusReason", a."createdAt" >= $1 AS "isNew", c."fullName",
@@ -292,14 +297,15 @@ export class OperationsService {
       }
     }
 
-    // Trạng thái giao dịch thanh toán (FR-31): quầy thấy mọi giao dịch, khách thấy giao dịch của mình.
+    // Trạng thái thanh toán theo khách hoặc chi nhánh quầy (FR-31).
     if (desk || customer) {
       const pays = await this.ds.query(
         `SELECT p.id, p.status, p.amount, p.method, i.id "invoiceId", i.code
          FROM payments p JOIN invoices i ON i.id = p."invoiceId"
-         WHERE p."updatedAt" >= $1 AND p.status <> 'INITIATED' ${customer ? 'AND i."customerId" = $2' : ''}
+         WHERE p."updatedAt" >= $1 AND p.status <> 'INITIATED'
+         ${customer ? 'AND i."customerId" = $2' : deskBranch ? 'AND i."branchId" = $2' : ''}
          ORDER BY p."updatedAt"`,
-        customer ? [from, user.customerId] : [from],
+        customer ? [from, user.customerId] : deskBranch ? [from, deskBranch] : [from],
       );
       const PAY = {
         PROCESSING: { tone: 'warn', title: 'Giao dịch chờ xác nhận' },
@@ -404,8 +410,8 @@ export class OperationsController {
   }
 
   @Roles(...STAFF_ROLES, Role.CUSTOMER) @Get('notifications')
-  notifications(@Query('since') since: string | undefined, @CurrentUser() u: AuthUser) {
-    return this.svc.notifications(since, u);
+  notifications(@Query('since') since: string | undefined, @CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.notifications(since, u, branchId);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST) @Post('consultations')

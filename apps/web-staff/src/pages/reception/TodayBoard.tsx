@@ -8,6 +8,7 @@ import type { Appointment, Employee, Shift } from '../../lib/types';
 import { ErrorAlert, Loading, OkAlert, PageHead } from '../../components/ui';
 import { AppointmentDrawer } from './AppointmentDrawer';
 import { BookingModal, WalkInModal } from './BookingModals';
+import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
 
 const OPEN = 8 * 60;
 const CLOSE = 20 * 60;
@@ -101,6 +102,12 @@ function buildBlocks(appts: Appointment[]): Block[] {
 }
 
 export function TodayBoard() {
+  const scope = useStaffBranch();
+  if (!scope.selectedBranch || scope.error) return <BranchStatus {...scope} />;
+  return <BranchTodayBoard key={scope.selectedBranch.id} branchId={scope.selectedBranch.id} />;
+}
+
+function BranchTodayBoard({ branchId }: { branchId: number }) {
   const navigate = useNavigate();
   const [day, setDay] = useState(todayVN());
   const [selected, setSelected] = useState<number | null>(null);
@@ -113,15 +120,15 @@ export function TodayBoard() {
     async () => ({
       day,
       data: await Promise.all([
-        api<Appointment[]>('/appointments', { query: { date: day } }),
-        api<Shift[]>('/shifts', { query: { from: day, to: day } }),
-        api<Employee[]>('/employees'),
+        api<Appointment[]>('/appointments', { query: { date: day, branchId } }),
+        api<Shift[]>('/shifts', { query: { from: day, to: day, branchId } }),
+        api<Employee[]>('/employees', { query: { branchId } }),
       ]),
     }),
-    [day],
+    [day, branchId],
   );
   const { reload } = board;
-  useDeskRealtime(reload, (event) => event.businessDate === day);
+  useDeskRealtime(reload, (event) => event.branchId === branchId && event.businessDate === day);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -362,10 +369,11 @@ export function TodayBoard() {
         </details>
       )}
 
-      {selectedAppt && <AppointmentDrawer key={selectedAppt.id} appt={selectedAppt} employees={employees} onClose={() => setSelected(null)} onChanged={reload} />}
+      {selectedAppt && <AppointmentDrawer key={selectedAppt.id} appt={selectedAppt} employees={employees} branchId={branchId} onClose={() => setSelected(null)} onChanged={reload} />}
       {modal === 'booking' && (
         <BookingModal
           defaultDate={day}
+          branchId={branchId}
           onClose={() => setModal('none')}
           onDone={(a) => {
             setModal('none');
@@ -379,6 +387,7 @@ export function TodayBoard() {
       )}
       {modal === 'walkin' && (
         <WalkInModal
+          branchId={branchId}
           onClose={() => setModal('none')}
           onDone={(s) => {
             setModal('none');

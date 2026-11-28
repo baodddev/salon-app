@@ -1,17 +1,17 @@
 import { FormEvent, useState } from 'react';
 import { api } from '@salon/shared/api';
 import { todayVN } from '@salon/shared/format';
-import { useAction } from '../../lib/util';
-import { isStylist, useEmployees, useServices } from '../../lib/data';
-import type { Appointment, Session } from '../../lib/types';
+import { useAction, useLoad } from '../../lib/util';
+import { isStylist, useServices } from '../../lib/data';
+import type { Appointment, Employee, Session } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading } from '../../components/ui';
 import { SlotPicker } from '../../components/SlotPicker';
 import { ServicePicker } from '../../components/ServicePicker';
 import { Contact, CustomerPicker } from '../../components/CustomerPicker';
 
-function StylistSelect({ value, onChange, label = 'Stylist' }: { value: number | null; onChange: (v: number | null) => void; label?: string }) {
-  const emps = useEmployees();
+function StylistSelect({ value, onChange, label = 'Stylist', branchId }: { value: number | null; onChange: (v: number | null) => void; label?: string; branchId?: number }) {
+  const emps = useLoad(() => api<Employee[]>('/employees', { query: { branchId } }), [branchId]);
   return (
     <label className="field">
       <span>{label}</span>
@@ -30,7 +30,7 @@ function StylistSelect({ value, onChange, label = 'Stylist' }: { value: number |
 export { StylistSelect };
 
 /** "+ Đặt lịch": lễ tân đặt cho khách (lịch được xác nhận ngay). */
-export function BookingModal({ defaultDate, onClose, onDone }: { defaultDate: string; onClose: () => void; onDone: (a: Appointment) => void }) {
+export function BookingModal({ defaultDate, branchId, onClose, onDone }: { defaultDate: string; branchId?: number; onClose: () => void; onDone: (a: Appointment) => void }) {
   const services = useServices();
   const [contact, setContact] = useState<Contact>({ fullName: '', phone: '' });
   const [serviceIds, setServiceIds] = useState<number[]>([]);
@@ -47,7 +47,7 @@ export function BookingModal({ defaultDate, onClose, onDone }: { defaultDate: st
     if (!time) return act.setError('Chọn khung giờ');
     const r = await act.run(() =>
       api<Appointment>('/appointments', {
-        body: { date, time, serviceIds, stylistId: stylistId ?? undefined, note: note.trim() || undefined, customer: { fullName: contact.fullName.trim(), phone: contact.phone.trim() } },
+        body: { date, time, branchId, serviceIds, stylistId: stylistId ?? undefined, note: note.trim() || undefined, customer: { fullName: contact.fullName.trim(), phone: contact.phone.trim() } },
       }),
     );
     if (r) onDone(r);
@@ -77,14 +77,14 @@ export function BookingModal({ defaultDate, onClose, onDone }: { defaultDate: st
         {services.loading ? <Loading /> : <ServicePicker services={services.data ?? []} value={serviceIds} onChange={(v) => { setServiceIds(v); setTime(null); }} />}
         <h3 className="step-title">3 · Thợ & ngày</h3>
         <div className="form-grid">
-          <StylistSelect value={stylistId} onChange={(v) => { setStylistId(v); setTime(null); }} />
+          <StylistSelect branchId={branchId} value={stylistId} onChange={(v) => { setStylistId(v); setTime(null); }} />
           <label className="field">
             <span>Ngày hẹn</span>
             <input className="input" type="date" min={todayVN()} value={date} onChange={(e) => { setDate(e.target.value); setTime(null); }} />
           </label>
         </div>
         <h3 className="step-title">4 · Giờ trống</h3>
-        <SlotPicker date={date} serviceIds={serviceIds} stylistId={stylistId} value={time} onChange={setTime} />
+        <SlotPicker date={date} branchId={branchId} serviceIds={serviceIds} stylistId={stylistId} value={time} onChange={setTime} />
         <label className="field">
           <span>Ghi chú (không bắt buộc)</span>
           <textarea className="input" rows={2} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -96,7 +96,7 @@ export function BookingModal({ defaultDate, onClose, onDone }: { defaultDate: st
 }
 
 /** "+ Khách walk-in": kiểm tra phục vụ ngay; nếu không được API trả 422 kèm giờ trống gần nhất. */
-export function WalkInModal({ onClose, onDone }: { onClose: () => void; onDone: (s: Session) => void }) {
+export function WalkInModal({ branchId, onClose, onDone }: { branchId?: number; onClose: () => void; onDone: (s: Session) => void }) {
   const services = useServices();
   const [contact, setContact] = useState<Contact>({ fullName: '', phone: '' });
   const [serviceIds, setServiceIds] = useState<number[]>([]);
@@ -112,6 +112,7 @@ export function WalkInModal({ onClose, onDone }: { onClose: () => void; onDone: 
     const r = await act.run(() =>
       api<Session>('/walk-ins', {
         body: {
+          branchId,
           serviceIds,
           stylistId: stylistId ?? undefined,
           customer: hasContact ? { fullName: contact.fullName.trim(), phone: contact.phone.trim() } : undefined,
@@ -142,7 +143,7 @@ export function WalkInModal({ onClose, onDone }: { onClose: () => void; onDone: 
       <form id="walkin-form" className="stack" onSubmit={submit}>
         <h3 className="step-title">Dịch vụ khách muốn làm</h3>
         {services.loading ? <Loading /> : <ServicePicker services={services.data ?? []} value={serviceIds} onChange={setServiceIds} />}
-        <StylistSelect value={stylistId} onChange={setStylistId} label="Stylist khách chọn (nếu có)" />
+        <StylistSelect branchId={branchId} value={stylistId} onChange={setStylistId} label="Stylist khách chọn (nếu có)" />
         <h3 className="step-title">Thông tin khách</h3>
         <CustomerPicker value={contact} onChange={setContact} optional />
         {!(contact.fullName && contact.phone) && (

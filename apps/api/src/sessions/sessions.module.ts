@@ -88,8 +88,8 @@ export class SessionsService {
   }
 
   /** Ghế trống của chi nhánh mà nhân viên đang làm việc. */
-  async chairs(user: AuthUser) {
-    const branch = await this.branches.resolve(null, user.employeeId);
+  async chairs(user: AuthUser, branchId?: string) {
+    const branch = await this.branches.resolve(branchScope(user, branchId), user.employeeId);
     return freeChairs(this.ds.manager, branch.id);
   }
 
@@ -382,8 +382,8 @@ export class SessionsController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('chairs/free')
-  chairs(@CurrentUser() u: AuthUser) {
-    return this.svc.chairs(u);
+  chairs(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.chairs(u, branchId);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Patch(':id/chair')
