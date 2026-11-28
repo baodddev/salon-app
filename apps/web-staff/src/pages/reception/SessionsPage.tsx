@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { time, vnd } from '@salon/shared/format';
 import { ASSIGN_ROLE, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
+import { useDeskRealtime } from './useDeskRealtime';
+import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
 import { customerName, useAction, useLoad } from '../../lib/util';
-import { useEmployees, useServices } from '../../lib/data';
+import { useServices } from '../../lib/data';
 import type { Employee, Invoice, Service, Session, SessionItem } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { CustomerPicker, type Contact } from '../../components/CustomerPicker';
@@ -27,10 +29,18 @@ export function assignmentText(i: SessionItem): string {
 
 /** Phiên phục vụ đang mở (lễ tân điều phối). */
 export function SessionsPage() {
+  const scope = useStaffBranch();
+  if (!scope.selectedBranch || scope.error) return <BranchStatus {...scope} />;
+  return <BranchSessions key={scope.selectedBranch.id} branchId={scope.selectedBranch.id} />;
+}
+
+function BranchSessions({ branchId }: { branchId: number }) {
   const navigate = useNavigate();
-  const sessions = useLoad(() => api<Session[]>('/sessions'));
-  const freeChairs = useLoad(() => api<string[]>('/sessions/chairs/free'));
-  const emps = useEmployees();
+  const sessions = useLoad(() => api<Session[]>('/sessions', { query: { branchId } }), [branchId]);
+  const freeChairs = useLoad(() => api<string[]>('/sessions/chairs/free', { query: { branchId } }), [branchId]);
+  useDeskRealtime(() => Promise.all([sessions.reload(), freeChairs.reload()]),
+    (event) => event.branchId === branchId && event.kind !== 'appointment.created');
+  const emps = useLoad(() => api<Employee[]>('/employees', { query: { branchId } }), [branchId]);
   const services = useServices();
   const act = useAction();
   const [dialog, setDialog] = useState<Dialog>(null);

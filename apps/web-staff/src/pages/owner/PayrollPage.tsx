@@ -1,11 +1,15 @@
-import { FormEvent, useState } from 'react';
+import { FormEvent, useEffect, useState } from 'react';
 import { api } from '@salon/shared/api';
-import { date, vnd } from '@salon/shared/format';
+import { date, dateTime, vnd } from '@salon/shared/format';
 import { POSITION_LABEL } from '../../lib/labels';
 import { monthNow, useAction, useLoad } from '../../lib/util';
-import type { PayrollDetail, PayrollRow } from '../../lib/types';
+import type { PayrollDetail as BaseDetail, PayrollRow as BaseRow } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
-import { ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
+import { ErrorAlert, Field, Loading, OkAlert, PageHead } from '../../components/ui';
+
+type AttendanceTotals = { workedUnits: number; absentDays: number; attendanceDeduction: number; earnedBaseSalary: number; missingCheckoutCount: number };
+type PayrollRow = BaseRow & AttendanceTotals;
+type PayrollDetail = BaseDetail & AttendanceTotals;
 
 const MonthInput = ({ month, onChange }: { month: string; onChange: (m: string) => void }) => (
   <label className="row" style={{ gap: 8 }}>
@@ -20,12 +24,16 @@ function Breakdown({ d }: { d: PayrollDetail }) {
       <table className="table">
         <tbody>
           <tr><td>Lương cơ bản</td><td className="num">{vnd(d.baseSalary)}</td></tr>
+          <tr><td>Giảm theo công</td><td className="num">{vnd(d.attendanceDeduction)}</td></tr>
+          <tr><td>Lương cơ bản thực hưởng</td><td className="num">{vnd(d.earnedBaseSalary)}</td></tr>
           <tr><td>Hoa hồng đã chốt</td><td className="num">{vnd(d.commission)}</td></tr>
           <tr><td>Thưởng / phạt / tạm ứng</td><td className="num">{vnd(d.adjustments)}</td></tr>
           <tr><td><strong>Thực nhận</strong></td><td className="num"><strong>{vnd(d.net)}</strong></td></tr>
         </tbody>
       </table>
       <span className="muted small">{d.shifts} ca làm trong tháng</span>
+      <span className="small">{d.workedUnits.toLocaleString('vi-VN', { maximumFractionDigits: 2 })} công ghi nhận · {d.absentDays} ca vắng</span>
+      {d.missingCheckoutCount > 0 && <span className="badge warn">Tạm tính · {d.missingCheckoutCount} ca thiếu giờ ra</span>}
     </div>
   );
 }
@@ -87,17 +95,17 @@ export function PayrollPage() {
   const rows = useLoad(() => api<PayrollRow[]>('/payroll', { query: { month } }), [month]);
   const [open, setOpen] = useState<PayrollRow | null>(null);
   const list = rows.data ?? [];
-  const sum = (k: 'baseSalary' | 'commission' | 'adjustments' | 'net') => list.reduce((s, r) => s + r[k], 0);
+  const sum = (k: 'baseSalary' | 'attendanceDeduction' | 'earnedBaseSalary' | 'commission' | 'adjustments' | 'net') => list.reduce((s, r) => s + r[k], 0);
 
   return (
     <div className="page stack">
-      <PageHead title="Bảng lương" sub="Thực nhận = lương cơ bản + hoa hồng đã chốt + thưởng/phạt/tạm ứng. Lương cơ bản đặt ở trang Nhân viên." actions={<MonthInput month={month} onChange={setMonth} />} />
+      <PageHead title="Bảng lương" sub="Thực nhận gồm lương cơ bản sau giảm công, hoa hồng đã chốt và các khoản điều chỉnh." actions={<MonthInput month={month} onChange={setMonth} />} />
       <ErrorAlert error={rows.error} />
       {rows.loading && !rows.data && <Loading />}
       <div className="card flush table-wrap">
         <table className="table">
           <thead>
-            <tr><th>Nhân viên</th><th className="num">Ca</th><th className="num">Lương cơ bản</th><th className="num">Hoa hồng</th><th className="num">Điều chỉnh</th><th className="num">Thực nhận</th><th /></tr>
+            <tr><th>Nhân viên</th><th className="num">Ca</th><th className="num">Lương cơ bản</th><th className="num">Giảm công</th><th className="num">Lương theo công</th><th className="num">Hoa hồng</th><th className="num">Điều chỉnh</th><th className="num">Thực nhận</th><th /></tr>
           </thead>
           <tbody>
             {list.map((r) => (
@@ -105,9 +113,11 @@ export function PayrollPage() {
                 <td>{r.fullName}<div className="muted small">{POSITION_LABEL[r.position]}</div></td>
                 <td className="num">{r.shifts}</td>
                 <td className="num">{vnd(r.baseSalary)}</td>
+                <td className="num">{vnd(r.attendanceDeduction)}</td>
+                <td className="num">{vnd(r.earnedBaseSalary)}</td>
                 <td className="num">{vnd(r.commission)}</td>
                 <td className="num">{vnd(r.adjustments)}</td>
-                <td className="num"><strong>{vnd(r.net)}</strong></td>
+                <td className="num"><strong>{vnd(r.net)}</strong>{r.missingCheckoutCount > 0 && <div className="small">Tạm tính · thiếu giờ ra</div>}</td>
                 <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setOpen(r)}>Chi tiết</button></td>
               </tr>
             ))}
@@ -115,6 +125,8 @@ export function PayrollPage() {
               <tr>
                 <td><strong>Tổng</strong></td><td />
                 <td className="num">{vnd(sum('baseSalary'))}</td>
+                <td className="num">{vnd(sum('attendanceDeduction'))}</td>
+                <td className="num">{vnd(sum('earnedBaseSalary'))}</td>
                 <td className="num">{vnd(sum('commission'))}</td>
                 <td className="num">{vnd(sum('adjustments'))}</td>
                 <td className="num"><strong>{vnd(sum('net'))}</strong></td><td />
@@ -134,6 +146,7 @@ export function MyPayroll() {
   return (
     <div className="page stack">
       <PageHead title="Lương của tôi" actions={<MonthInput month={month} onChange={setMonth} />} />
+      <MyAttendance key={month} month={month} />
       <ErrorAlert error={d.error} />
       {d.loading && !d.data && <Loading />}
       {d.data && (
@@ -151,5 +164,84 @@ export function MyPayroll() {
         </section>
       )}
     </div>
+  );
+}
+
+type PunchDay = { shiftId: number; date: string; branchId: number; branchName: string; startTime: string; endTime: string;
+  checkedInAt?: string; checkedOutAt?: string; late: boolean; early: boolean; status: string };
+
+const ATTENDANCE_STATUS: Record<string, string> = {
+  LEGACY: 'Chưa áp dụng chấm công', PENDING: 'Chưa kết thúc ca', OPEN: 'Đang trong ca',
+  COMPLETE: 'Đủ hai mốc', MISSING_CHECKOUT: 'Thiếu giờ ra', ABSENT: 'Vắng',
+};
+
+function MyAttendance({ month }: { month: string }) {
+  const history = useLoad(() => api<{ effectiveDate: string; pinConfigured: boolean; rows: PunchDay[] }>('/attendance/mine', { query: { month } }));
+  const [password, setPassword] = useState('');
+  const [pin, setPin] = useState('');
+  const action = useAction();
+  const qrAction = useAction();
+  const [qr, setQr] = useState<{ image: string; checkout: boolean; expiresAt: number } | null>(null);
+
+  useEffect(() => {
+    if (!qr) return;
+    const timer = window.setTimeout(() => setQr(null), Math.max(0, qr.expiresAt - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [qr]);
+
+  async function showQr(checkout: boolean) {
+    setQr(null);
+    const generated = await qrAction.run(async () => {
+      const { toDataURL } = await import('qrcode');
+      const requestedAt = Date.now();
+      const { token, expiresIn } = await api<{ token: string; expiresIn: number }>('/attendance/mine/qr', { body: { checkout } });
+      return { image: await toDataURL(token, { width: 320 }), checkout, expiresAt: requestedAt + expiresIn * 1000 };
+    });
+    if (generated) setQr(generated);
+  }
+
+  async function setPersonalPin(event: FormEvent) {
+    event.preventDefault();
+    if (action.busy || !/^\d{6}$/.test(pin)) return;
+    const saved = await action.run(() => api('/attendance/mine/pin', { method: 'PUT', body: { currentPassword: password, pin } }), 'Đã lưu PIN cá nhân');
+    setPassword('');
+    setPin('');
+    if (saved) void history.reload();
+  }
+
+  return (
+    <section className="card stack">
+      <h2 className="section-title">Chấm công của tôi</h2>
+      <ErrorAlert error={history.error} />
+      {history.loading && !history.data && <Loading />}
+      {history.data && <>
+        <p className="small">Tính công từ ngày {history.data.effectiveDate} · {history.data.pinConfigured ? 'Đã đặt PIN' : 'Chưa đặt PIN'}</p>
+        {history.data.rows.length === 0 ? <p>Chưa có ca trong tháng.</p> : <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Ngày</th><th>Chi nhánh</th><th>Ca</th><th>Giờ vào</th><th>Giờ ra</th><th>Trạng thái</th></tr></thead>
+            <tbody>{history.data.rows.map((row) => <tr key={row.shiftId}>
+              <td>{row.date}</td><td>{row.branchName}</td><td>{row.startTime}–{row.endTime}</td>
+              <td>{row.checkedInAt ? dateTime(row.checkedInAt) : '—'}</td><td>{row.checkedOutAt ? dateTime(row.checkedOutAt) : '—'}</td>
+              <td>{ATTENDANCE_STATUS[row.status]}{row.late && ' · Đi muộn'}{row.early && ' · Về sớm'}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>}
+      </>}
+      <div className="row">
+        <button type="button" className="btn btn-outline" disabled={qrAction.busy} onClick={() => void showQr(false)}>Tạo QR vào ca</button>
+        <button type="button" className="btn btn-outline" disabled={qrAction.busy} onClick={() => void showQr(true)}>Tạo QR ra ca</button>
+      </div>
+      <ErrorAlert error={qrAction.error} />
+      {qr && <div className="stack">
+        <p>Mã QR {qr.checkout ? 'ra ca' : 'vào ca'} có hiệu lực 60 giây. Đưa mã cho lễ tân quét tại quầy.</p>
+        <img src={qr.image} width={320} height={320} style={{ maxWidth: '100%', height: 'auto' }} alt={qr.checkout ? 'Mã QR ra ca' : 'Mã QR vào ca'} />
+      </div>}
+      <form className="stack" onSubmit={setPersonalPin}>
+        <Field label="Mật khẩu hiện tại"><input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></Field>
+        <Field label="PIN chấm công mới (6 chữ số)"><input className="input" type="password" inputMode="numeric" maxLength={6} pattern="[0-9]{6}" autoComplete="new-password" required value={pin} onChange={(e) => setPin(e.target.value)} /></Field>
+        <ErrorAlert error={action.error} /><OkAlert message={action.message} />
+        <div><button className="btn btn-outline" disabled={action.busy}>Lưu PIN cá nhân</button></div>
+      </form>
+    </section>
   );
 }

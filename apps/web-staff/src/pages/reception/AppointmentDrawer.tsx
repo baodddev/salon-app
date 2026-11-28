@@ -28,7 +28,7 @@ interface StylistOption {
 const GRACE = 15;
 
 /** Ngăn kéo chi tiết lịch hẹn + thao tác theo trạng thái. */
-export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { appt: Appointment; employees: Employee[]; onClose: () => void; onChanged: () => void }) {
+export function AppointmentDrawer({ appt, employees, onClose, onChanged, branchId }: { appt: Appointment; employees: Employee[]; onClose: () => void; onChanged: () => void; branchId?: number }) {
   const act = useAction();
   const [panel, setPanel] = useState<'none' | 'reschedule' | 'cancel' | 'checkin'>('none');
   const [options, setOptions] = useState<StylistOption[] | null>(null);
@@ -221,7 +221,7 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged }: { app
               </label>
               <StylistSelect value={rStylist} onChange={(v) => { setRStylist(v); setRTime(null); }} />
             </div>
-            <SlotPicker date={rDate} serviceIds={appt.items.map((i) => i.service.id)} stylistId={rStylist} value={rTime} onChange={setRTime} excludeAppointmentId={appt.id} />
+            <SlotPicker date={rDate} branchId={branchId} serviceIds={appt.items.map((i) => i.service.id)} stylistId={rStylist} value={rTime} onChange={setRTime} excludeAppointmentId={appt.id} />
             <label className="field">
               <span>Lý do (không bắt buộc)</span>
               <input className="input" value={reason} onChange={(e) => setReason(e.target.value)} />

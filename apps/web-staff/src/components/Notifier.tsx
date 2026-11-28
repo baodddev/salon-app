@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api } from '@salon/shared/api';
+import { api, getToken } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
+import { io } from 'socket.io-client';
+import { dispatchDeskEvent, type DeskEvent } from '../pages/reception/useDeskRealtime';
 
 interface Note {
   key: string;
@@ -15,7 +17,7 @@ const POLL_MS = 15_000;
 const SHOW_MS = 10_000;
 
 /** Popup góc màn hình: lịch mới / lịch bị hủy / trạng thái giao dịch. Poll /notifications theo mốc thời gian server. */
-export function Notifier() {
+export function Notifier({ branchId }: { branchId?: number }) {
   const { user } = useAuth();
   const [notes, setNotes] = useState<Note[]>([]);
   const since = useRef<string | null>(null);
@@ -24,15 +26,36 @@ export function Notifier() {
   useEffect(() => {
     if (!user) return;
     since.current = null; // lần gọi đầu chỉ lấy mốc, không hiện chuyện cũ
+    seen.current.clear();
+    setNotes([]);
     let alive = true;
+    function show(items: Note[]) {
+      const fresh = items.filter((note) => {
+        if (seen.current.has(note.key)) return false;
+        seen.current.add(note.key);
+        while (seen.current.size > 500) seen.current.delete(seen.current.values().next().value!);
+        return true;
+      });
+      if (fresh.length) setNotes((xs) => [...xs, ...fresh].slice(-5));
+    }
+    const socket = branchId && (user.role === 'OWNER' || user.role === 'RECEPTIONIST')
+      ? io({ path: '/api/realtime', transports: ['websocket'], auth: (done) => done({ token: getToken() }) })
+      : null;
+    socket?.on('connect', () => dispatchDeskEvent(null));
+    socket?.on('desk.changed', (event: DeskEvent) => {
+      if (event.branchId !== branchId) return;
+      dispatchDeskEvent(event);
+      const title = event.operationId ? 'Đã tiếp nhận khách walk-in'
+        : { 'appointment.created': 'Có lịch hẹn mới', 'appointment.checked_in': 'Khách đã check-in', 'session.completed': 'Dịch vụ đã hoàn thành' }[event.kind];
+      const key = event.operationId ?? (event.kind === 'appointment.created' ? `appt-${event.appointmentId}-new` : event.eventId);
+      show([{ key, title, tone: 'info', body: event.businessDate }]);
+    });
     const tick = async () => {
       try {
-        const r = await api<{ now: string; items: Note[] }>('/notifications', { query: { since: since.current } });
+        const r = await api<{ now: string; items: Note[] }>('/notifications', { query: { since: since.current, branchId } });
         if (!alive) return;
         since.current = r.now;
-        const fresh = r.items.filter((n) => !seen.current.has(n.key));
-        fresh.forEach((n) => seen.current.add(n.key));
-        if (fresh.length) setNotes((xs) => [...xs, ...fresh].slice(-5));
+        show(r.items);
       } catch {
         /* mất kết nối: thử lại ở lượt sau */
       }
@@ -41,9 +64,10 @@ export function Notifier() {
     const t = window.setInterval(tick, POLL_MS);
     return () => {
       alive = false;
+      socket?.disconnect();
       window.clearInterval(t);
     };
-  }, [user?.accountId]);
+  }, [user?.accountId, user?.role, branchId]);
 
   if (!user) return null;
   const craft = user.role === 'STYLIST' || user.role === 'ASSISTANT';

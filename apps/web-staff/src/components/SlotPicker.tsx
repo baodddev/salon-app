@@ -11,14 +11,15 @@ interface Props {
   value: string | null;
   onChange: (time: string) => void;
   excludeAppointmentId?: number;
+  branchId?: number;
 }
 
 /** Chọn khung giờ trống từ GET /appointments/availability. */
-export function SlotPicker({ date, serviceIds, stylistId, value, onChange, excludeAppointmentId }: Props) {
+export function SlotPicker({ date, serviceIds, stylistId, value, onChange, excludeAppointmentId, branchId }: Props) {
   const ready = !!date && serviceIds.length > 0;
   const { data, error, loading } = useLoad<Availability | null>(
-    () => (ready ? api<Availability>('/appointments/availability', { query: { date, serviceIds: serviceIds.join(','), stylistId: stylistId ?? undefined, excludeAppointmentId } }) : Promise.resolve(null)),
-    [date, serviceIds.join(','), stylistId, ready, excludeAppointmentId],
+    () => (ready ? api<Availability>('/appointments/availability', { query: { date, serviceIds: serviceIds.join(','), stylistId: stylistId ?? undefined, excludeAppointmentId, branchId } }) : Promise.resolve(null)),
+    [date, serviceIds.join(','), stylistId, ready, excludeAppointmentId, branchId],
   );
   if (!ready) return <p className="muted small">Chọn dịch vụ và ngày để xem giờ trống.</p>;
   if (loading && !data) return <Loading label="Đang tìm giờ trống…" />;

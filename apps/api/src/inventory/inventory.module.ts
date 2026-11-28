@@ -1,10 +1,10 @@
-import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, Min, NotEquals, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, NotEquals, ValidateNested } from 'class-validator';
 import { DataSource, Like } from 'typeorm';
-import { InventoryTransaction, Product } from './inventory.entities';
+import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
 import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
@@ -41,9 +41,19 @@ export class ReceiptLineDto {
 }
 
 export class ReceiptDto {
+  @IsOptional() @IsInt() @Min(1) supplierId?: number;
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => ReceiptLineDto) lines: ReceiptLineDto[];
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+}
+
+class SupplierDto {
+  @IsString() @MaxLength(160) name: string;
+}
+
+class UpdateSupplierDto {
+  @IsOptional() @IsString() @MaxLength(160) name?: string;
+  @IsOptional() @IsBoolean() active?: boolean;
 }
 
 export class TransferLineDto {
@@ -90,6 +100,49 @@ export class InventoryService {
     return all.filter((p) => p.isLow());
   }
 
+  suppliers(includeInactive: boolean) {
+    return this.ds.manager.find(Supplier, { where: includeInactive ? {} : { active: true }, order: { name: 'ASC', id: 'ASC' } });
+  }
+
+  async saveSupplier(dto: SupplierDto | UpdateSupplierDto, user: AuthUser, id?: number) {
+    return this.ds.transaction(async (m) => {
+      const supplier = id === undefined ? m.create(Supplier, { active: true })
+        : await m.findOne(Supplier, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!supplier) throw new NotFoundException('Không tìm thấy nhà cung cấp');
+      if (dto.name != null) {
+        supplier.name = dto.name.trim();
+        if (!supplier.name) throw new BadRequestException('Nhập tên nhà cung cấp');
+        supplier.normalizedName = supplier.name.toLowerCase();
+      }
+      if ('active' in dto && dto.active != null) supplier.active = dto.active;
+      try {
+        await m.save(supplier);
+      } catch (error) {
+        if ((error as { code?: string }).code === '23505') throw new ConflictException('Tên nhà cung cấp đã tồn tại');
+        throw error;
+      }
+      await this.audit.log(user, id ? 'SUPPLIER_UPDATE' : 'SUPPLIER_CREATE', 'Supplier', supplier.id, supplier.name, null, dto, m);
+      return { id: supplier.id, name: supplier.name, active: supplier.active };
+    });
+  }
+
+  async replenishment(branchId: number) {
+    await this.branches.get(branchId);
+    const to = new Date();
+    const from = new Date(to.getTime() - 30 * 86_400_000);
+    const rows: { productId: number; stock: number; minStock: number; consumed30d: string }[] = await this.ds.query(
+      `SELECT p.id AS "productId", p.stock, p."minStock", COALESCE(SUM(-t.quantity), 0) AS "consumed30d"
+       FROM products p LEFT JOIN inventory_transactions t ON t."productId" = p.id
+         AND t."createdAt" >= $2 AND t."createdAt" < $3 AND t.quantity < 0 AND t.type IN ('SALE','USAGE')
+         AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.code = t.reference AND i.status = 'CANCELLED')
+       WHERE p."branchId" = $1 AND p.active GROUP BY p.id ORDER BY p.id`, [branchId, from, to],
+    );
+    return { branchId, from, to, items: rows.map((row) => {
+      const consumed30d = Number(row.consumed30d);
+      return { ...row, consumed30d, suggestedQty: Math.max(0, Math.max(row.minStock, consumed30d) - row.stock) };
+    }) };
+  }
+
   async create(dto: ProductDto, user: AuthUser) {
     const { branchId, ...rest } = dto;
     const branch = await this.branches.resolve(branchId, user.employeeId);
@@ -124,6 +177,10 @@ export class InventoryService {
     return this.ds.transaction(async (m) => {
       const ref = await this.codes.next('PN', m);
       const branch = await this.branches.resolve(dto.branchId, user.employeeId, m);
+      const supplier = dto.supplierId == null ? null : await m.findOne(Supplier, {
+        where: { id: dto.supplierId, active: true }, lock: { mode: 'pessimistic_read' },
+      });
+      if (dto.supplierId != null && !supplier) throw new BadRequestException('Nhà cung cấp không tồn tại hoặc đã ngừng dùng');
       const out: InventoryTransaction[] = [];
       for (const l of dto.lines) {
         await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [l.productId]);
@@ -132,10 +189,10 @@ export class InventoryService {
         this.assertBranch(p, branch.id, branch);
         p.stock += l.quantity;
         await m.save(p);
-        out.push(await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
+        out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
       }
-      await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref} tại ${branch.name}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, dto.lines, m);
-      return { reference: ref, branch, transactions: out };
+      await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref} tại ${branch.name}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, { lines: dto.lines, supplierId: supplier?.id }, m);
+      return { reference: ref, branch, supplier, transactions: out };
     });
   }
 
@@ -222,6 +279,25 @@ export class InventoryService {
 export class InventoryController {
   constructor(private readonly svc: InventoryService) {}
 
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('replenishment')
+  replenishment(@Query('branchId', ParseIntPipe) branchId: number, @CurrentUser() u: AuthUser) {
+    branchScope(u, branchId);
+    return this.svc.replenishment(branchId);
+  }
+
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('suppliers')
+  suppliers(@Query('includeInactive') include: string | undefined, @CurrentUser() user: AuthUser) {
+    return this.svc.suppliers(user.role === Role.OWNER && include === 'true');
+  }
+
+  @Roles(Role.OWNER) @Post('suppliers')
+  createSupplier(@Body() dto: SupplierDto, @CurrentUser() user: AuthUser) { return this.svc.saveSupplier(dto, user); }
+
+  @Roles(Role.OWNER) @Patch('suppliers/:id')
+  updateSupplier(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateSupplierDto, @CurrentUser() user: AuthUser) {
+    return this.svc.saveSupplier(dto, user, id);
+  }
+
   @Roles(...STAFF_ROLES) @Get('products')
   list(@CurrentUser() u: AuthUser, @Query('kind') kind?: ProductKind, @Query('branchId') branchId?: string) {
     return this.svc.list(kind, branchScope(u, branchId));
@@ -270,7 +346,7 @@ export class InventoryController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Product, InventoryTransaction])],
+  imports: [TypeOrmModule.forFeature([Product, InventoryTransaction, Supplier])],
   controllers: [InventoryController],
   providers: [InventoryService],
 })

@@ -10,6 +10,7 @@ import { SalonService } from '../catalog/service.entity';
 import { Employee } from '../employees/employee.entities';
 import { Appointment } from '../appointments/appointment.entities';
 import { AppointmentsModule } from '../appointments/appointments.module';
+import { DeskEvents } from '../realtime/realtime.module';
 import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Customer } from '../customers/customer.entity';
@@ -70,6 +71,7 @@ export class SessionsService {
     private readonly appts: AppointmentsService,
     private readonly codes: CodeService,
     private readonly branches: BranchesService,
+    private readonly deskEvents: DeskEvents,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -86,8 +88,8 @@ export class SessionsService {
   }
 
   /** Ghế trống của chi nhánh mà nhân viên đang làm việc. */
-  async chairs(user: AuthUser) {
-    const branch = await this.branches.resolve(null, user.employeeId);
+  async chairs(user: AuthUser, branchId?: string) {
+    const branch = await this.branches.resolve(branchScope(user, branchId), user.employeeId);
     return freeChairs(this.ds.manager, branch.id);
   }
 
@@ -343,7 +345,8 @@ export class SessionsService {
 
   /** Hoàn tất phục vụ: dịch vụ đã xác nhận -> DONE; chuyển sang chờ thanh toán (BR-11). */
   async complete(id: number, user: AuthUser) {
-    return this.ds.transaction(async (m) => {
+    const result = await this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       this.assertParticipant(s, user);
       if (!s.isEditable()) throw new BusinessRuleError('LIFECYCLE', 'Phiên đã hoàn tất hoặc bị hủy');
@@ -362,6 +365,8 @@ export class SessionsService {
       await m.save(s);
       return this.get(id, m);
     });
+    void this.deskEvents.publish('session.completed', result.appointment, result);
+    return result;
   }
 }
 
@@ -377,8 +382,8 @@ export class SessionsController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('chairs/free')
-  chairs(@CurrentUser() u: AuthUser) {
-    return this.svc.chairs(u);
+  chairs(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.chairs(u, branchId);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Patch(':id/chair')

@@ -57,6 +57,7 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
 
   let serviceIds: Record<string, number> = {};
   let appointmentId: number;
+  let paidDate: string;
 
   it('tính khung giờ khả dụng và đặt lịch không cần tài khoản', async () => {
     const services = (await http.get('/api/services').expect(200)).body;
@@ -148,6 +149,8 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     expect(dup.body.duplicate).toBe(true);
     const done = await http.post(`/api/payments/${pending.body.payment.id}/resolve`).set(auth(desk)).send({ success: true }).expect(201);
     expect(done.body.invoice.status).toBe('PAID');
+    expect(done.body.invoice.paidAt).toEqual(expect.any(String));
+    paidDate = vnDateString(new Date(done.body.invoice.paidAt));
 
     const after = (await http.get('/api/inventory/products?kind=RETAIL').set(auth(desk))).body.find((p: any) => p.sku === 'SP-001');
     expect(after.stock).toBe(serum.stock - 1);
@@ -156,12 +159,12 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
   });
 
   it('hoa hồng được chốt và stylist chỉ xem được của mình', async () => {
-    const month = date.slice(0, 7);
+    const month = paidDate.slice(0, 7);
     const mine = await http.get(`/api/commissions/mine?month=${month}`).set(auth(stylistToken)).expect(200);
     expect(mine.body.lines.length).toBeGreaterThanOrEqual(3);
     expect(mine.body.lines.find((l: any) => l.serviceName === 'Nhuộm tóc').amount).toBe(35000); // 500k × 10% × 70%
     await http.get('/api/reports/summary').set(auth(stylistToken)).expect(403);
-    const rep = await http.get(`/api/reports/summary?from=${vnDateString(new Date())}&to=${date}`).set(auth(owner)).expect(200);
+    const rep = await http.get(`/api/reports/summary?from=${paidDate}&to=${paidDate}`).set(auth(owner)).expect(200);
     expect(rep.body.revenue).toBeGreaterThan(0);
   });
 
@@ -262,7 +265,7 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
   });
 
   it('bảng lương: lương cơ bản + hoa hồng + điều chỉnh; chỉ chủ xem được của mọi người', async () => {
-    const month = date.slice(0, 7);
+    const month = paidDate.slice(0, 7);
     const mine = (await http.get(`/api/commissions/mine?month=${month}`).set(auth(stylistToken)).expect(200)).body;
     const me = (await http.get('/api/auth/me').set(auth(stylistToken)).expect(200)).body;
     const empId = me.employeeId ?? me.user?.employeeId;

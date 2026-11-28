@@ -1,4 +1,5 @@
 import { CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { useDeskRealtime } from './useDeskRealtime';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, shortDay, time, todayVN } from '@salon/shared/format';
@@ -7,6 +8,7 @@ import type { Appointment, Employee, Shift } from '../../lib/types';
 import { ErrorAlert, Loading, OkAlert, PageHead } from '../../components/ui';
 import { AppointmentDrawer } from './AppointmentDrawer';
 import { BookingModal, WalkInModal } from './BookingModals';
+import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
 
 const OPEN = 8 * 60;
 const CLOSE = 20 * 60;
@@ -100,6 +102,12 @@ function buildBlocks(appts: Appointment[]): Block[] {
 }
 
 export function TodayBoard() {
+  const scope = useStaffBranch();
+  if (!scope.selectedBranch || scope.error) return <BranchStatus {...scope} />;
+  return <BranchTodayBoard key={scope.selectedBranch.id} branchId={scope.selectedBranch.id} />;
+}
+
+function BranchTodayBoard({ branchId }: { branchId: number }) {
   const navigate = useNavigate();
   const [day, setDay] = useState(todayVN());
   const [selected, setSelected] = useState<number | null>(null);
@@ -109,15 +117,18 @@ export function TodayBoard() {
   const [now, setNow] = useState(nowMinutesVN());
 
   const board = useLoad(
-    () =>
-      Promise.all([
-        api<Appointment[]>('/appointments', { query: { date: day } }),
-        api<Shift[]>('/shifts', { query: { from: day, to: day } }),
-        api<Employee[]>('/employees'),
+    async () => ({
+      day,
+      data: await Promise.all([
+        api<Appointment[]>('/appointments', { query: { date: day, branchId } }),
+        api<Shift[]>('/shifts', { query: { from: day, to: day, branchId } }),
+        api<Employee[]>('/employees', { query: { branchId } }),
       ]),
-    [day],
+    }),
+    [day, branchId],
   );
   const { reload } = board;
+  useDeskRealtime(reload, (event) => event.branchId === branchId && event.businessDate === day);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -127,7 +138,8 @@ export function TodayBoard() {
     return () => clearInterval(t);
   }, [reload]);
 
-  const [appts, shifts, employees] = board.data ?? [[], [], []];
+  const currentBoard = board.data?.day === day ? board.data.data : null;
+  const [appts, shifts, employees] = currentBoard ?? [[], [], []];
   const isToday = day === todayVN();
 
   const columns = useMemo(() => {
@@ -249,9 +261,9 @@ export function TodayBoard() {
 
       <OkAlert message={flash} />
       <ErrorAlert error={board.error} />
-      {board.loading && !board.data && <Loading />}
+      {board.loading && !currentBoard && <Loading />}
 
-      {board.data && (
+      {currentBoard && (
         <div className="timetable-box" role="region" aria-label="Bảng lịch theo stylist" tabIndex={0}>
           {columns.length === 0 ? (
             <div className="empty">Không có stylist nào có ca trong ngày này.</div>
@@ -357,10 +369,11 @@ export function TodayBoard() {
         </details>
       )}
 
-      {selectedAppt && <AppointmentDrawer key={selectedAppt.id} appt={selectedAppt} employees={employees} onClose={() => setSelected(null)} onChanged={reload} />}
+      {selectedAppt && <AppointmentDrawer key={selectedAppt.id} appt={selectedAppt} employees={employees} branchId={branchId} onClose={() => setSelected(null)} onChanged={reload} />}
       {modal === 'booking' && (
         <BookingModal
           defaultDate={day}
+          branchId={branchId}
           onClose={() => setModal('none')}
           onDone={(a) => {
             setModal('none');
@@ -374,6 +387,7 @@ export function TodayBoard() {
       )}
       {modal === 'walkin' && (
         <WalkInModal
+          branchId={branchId}
           onClose={() => setModal('none')}
           onDone={(s) => {
             setModal('none');

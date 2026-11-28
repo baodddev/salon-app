@@ -91,6 +91,7 @@ function BranchOutlet({ owner, accountId }: { owner: boolean; accountId: number 
         </header>
       )}
       <Outlet context={context} />
+      {selectedBranch && <Notifier key={selectedBranch.id} branchId={selectedBranch.id} />}
     </>
   );
 }
@@ -150,7 +151,7 @@ export function StaffLayout({ theme, onToggleTheme }: Props) {
           ? <BranchOutlet key={`${user.accountId}:${user.role}`} owner={user.role === 'OWNER'} accountId={user.accountId} />
           : <Outlet />}
       </main>
-      {!user.mustChangePassword && <Notifier />}
+      {!user.mustChangePassword && user.role !== 'OWNER' && user.role !== 'RECEPTIONIST' && <Notifier />}
     </div>
   );
 }

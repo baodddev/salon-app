@@ -3,7 +3,11 @@ import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { IsInt, IsNotEmpty, IsString, Matches, MaxLength, NotEquals } from 'class-validator';
 import { DataSource } from 'typeorm';
-import { Employee, PayrollAdjustment } from '../employees/employee.entities';
+import { Employee, PayrollAdjustment, WorkShift } from '../employees/employee.entities';
+import { Between } from 'typeorm';
+import { AttendanceController, AttendanceService } from './attendance.module-parts';
+import { AttendanceRecord } from './attendance.entities';
+import { attendanceDeduction, attendanceForShift } from './attendance-calculation';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { Role } from '../common/enums';
 import { AuditService } from '../common/shared.services';
@@ -25,7 +29,7 @@ export class AdjustmentDto {
  */
 @Injectable()
 export class PayrollService {
-  constructor(@InjectDataSource() private readonly ds: DataSource, private readonly audit: AuditService) {}
+  constructor(@InjectDataSource() private readonly ds: DataSource, private readonly audit: AuditService, private readonly attendance: AttendanceService) {}
 
   private month(q?: string) {
     const m = q ?? vnDateString(new Date()).slice(0, 7);
@@ -47,12 +51,33 @@ export class PayrollService {
        FROM employees e WHERE e.position <> 'OWNER' ${employeeId ? 'AND e.id = $6' : ''} ORDER BY e.id`,
       [vnDayRange(from).from, vnDayRange(to).to, month, from, to, ...(employeeId ? [employeeId] : [])],
     );
+    const now = new Date();
+    const [effectiveDate, shifts, records] = await Promise.all([
+      this.attendance.effectiveDate(),
+      this.ds.manager.findBy(WorkShift, { date: Between(from, to), ...(employeeId ? { employee: { id: employeeId } } : {}) }),
+      this.ds.manager.findBy(AttendanceRecord, { workDate: Between(from, to), ...(employeeId ? { employeeId } : {}) }),
+    ]);
+    const byShift = new Map(records.map((record) => [record.workShiftId, record]));
+    const byEmployee = new Map<number, ReturnType<typeof attendanceForShift>[]>();
+    for (const shift of shifts) {
+      const group = byEmployee.get(shift.employee.id) ?? [];
+      group.push(attendanceForShift(shift, byShift.get(shift.id), effectiveDate, now));
+      byEmployee.set(shift.employee.id, group);
+    }
     return rows
       .map((r) => {
         const o = { ...r, baseSalary: Number(r.baseSalary), commission: Number(r.commission), adjustments: Number(r.adjustments), shifts: Number(r.shifts) };
-        return { ...o, month, net: o.baseSalary + o.commission + o.adjustments };
+        const days = byEmployee.get(o.employeeId) ?? [];
+        const workedUnits = days.reduce((total, day) => total + day.workedUnits, 0);
+        const absentDays = days.filter((day) => day.status === 'ABSENT').length;
+        const missingCheckoutCount = days.filter((day) => day.status === 'MISSING_CHECKOUT').length;
+        const deduction = attendanceDeduction(o.baseSalary, days.reduce((total, day) => total + day.missingUnits, 0));
+        const earnedBaseSalary = o.baseSalary - deduction;
+        return { ...o, month, workedUnits, absentDays, missingCheckoutCount, attendanceDeduction: deduction,
+          earnedBaseSalary, isProvisional: missingCheckoutCount > 0, net: earnedBaseSalary + o.commission + o.adjustments };
       })
-      .filter((r) => employeeId || r.status !== 'INACTIVE' || r.commission || r.adjustments);
+      .filter((r) => employeeId || r.status !== 'INACTIVE' || r.commission || r.adjustments
+        || byEmployee.get(r.employeeId)?.some((day) => ['OPEN', 'COMPLETE', 'MISSING_CHECKOUT'].includes(day.status)));
   }
 
   /** Một nhân viên kèm danh sách khoản điều chỉnh. */
@@ -114,7 +139,7 @@ export class PayrollController {
 
 @Module({
   imports: [TypeOrmModule.forFeature([Employee, PayrollAdjustment])],
-  controllers: [PayrollController],
-  providers: [PayrollService],
+  controllers: [PayrollController, AttendanceController],
+  providers: [PayrollService, AttendanceService],
 })
 export class PayrollModule {}
