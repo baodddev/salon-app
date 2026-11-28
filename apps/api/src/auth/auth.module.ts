@@ -7,15 +7,17 @@ import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
 import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 import * as bcrypt from 'bcryptjs';
-import { randomInt } from 'crypto';
+import { randomBytes, randomInt } from 'crypto';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
 import { PasswordResetRequest, UserAccount } from './user-account.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { AllowPasswordChange, AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { RateLimit } from '../common/rate-limit';
+import { forgetAccount } from '../common/auth.guard';
+import { OtpStore } from './otp';
+import { GoogleVerifier } from './google';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
-import { Appointment } from '../appointments/appointment.entities';
 import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
@@ -31,6 +33,20 @@ export class RegisterDto {
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  /** Mã xác minh chủ SĐT: lần gửi đầu bỏ trống, API gửi mã và trả rule OTP_REQUIRED. */
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã OTP gồm 6 chữ số' }) otp?: string;
+}
+
+export class GoogleLoginDto {
+  /** ID token từ Google Identity Services */
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Thiếu thông tin đăng nhập Google' }) credential: string;
+  /** Bắt buộc ở lần đầu (API trả rule GOOGLE_PHONE_REQUIRED) */
+  @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
+  @IsOptional() @Matches(/^\d{6}$/, { message: 'Mã OTP gồm 6 chữ số' }) otp?: string;
+}
+
+export class GoogleLinkDto {
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Thiếu thông tin đăng nhập Google' }) credential: string;
 }
 
 export class ChangePasswordDto {
@@ -67,6 +83,7 @@ export class HandleResetRequestDto {
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
   [EmployeePosition.OWNER]: Role.OWNER,
+  [EmployeePosition.BRANCH_MANAGER]: Role.BRANCH_MANAGER,
   [EmployeePosition.RECEPTIONIST]: Role.RECEPTIONIST,
   [EmployeePosition.STYLIST]: Role.STYLIST,
   [EmployeePosition.ASSISTANT]: Role.ASSISTANT,
@@ -83,6 +100,9 @@ export function tempPassword(): string {
 
 @Injectable()
 export class AuthService {
+  private readonly otp = new OtpStore();
+  private readonly google = new GoogleVerifier();
+
   constructor(
     @InjectRepository(UserAccount) private readonly accounts: Repository<UserAccount>,
     @InjectRepository(PasswordResetRequest) private readonly resets: Repository<PasswordResetRequest>,
@@ -96,27 +116,29 @@ export class AuthService {
     return bcrypt.hash(password, 10);
   }
 
-  toAuthUser(acc: UserAccount): AuthUser & { username: string; mustChangePassword: boolean } {
+  toAuthUser(acc: UserAccount): AuthUser & { username: string; mustChangePassword: boolean; googleLinked: boolean } {
     return {
       accountId: acc.id,
       role: acc.role,
       employeeId: acc.employee?.id ?? null,
       customerId: acc.customer?.id ?? null,
+      branchId: acc.employee?.branch?.id ?? null,
       name: acc.employee?.fullName ?? acc.customer?.fullName ?? acc.username,
       username: acc.username,
       mustChangePassword: acc.mustChangePassword,
+      googleLinked: !!acc.googleSub,
     };
   }
 
   private issue(acc: UserAccount) {
     const user = this.toAuthUser(acc);
-    const { username, mustChangePassword, ...claims } = user;
+    const { username, mustChangePassword, googleLinked, ...claims } = user;
     return { accessToken: this.jwt.sign(claims), user };
   }
 
   private withHash(where: string, params: Record<string, unknown>) {
     return this.accounts.createQueryBuilder('a').addSelect('a.passwordHash')
-      .leftJoinAndSelect('a.employee', 'e').leftJoinAndSelect('a.customer', 'c').where(where, params);
+      .leftJoinAndSelect('a.employee', 'e').leftJoinAndSelect('e.branch', 'b').leftJoinAndSelect('a.customer', 'c').where(where, params);
   }
 
   async login(dto: LoginDto) {
@@ -124,6 +146,10 @@ export class AuthService {
     if (!acc || !(await bcrypt.compare(dto.password, acc.passwordHash))) {
       throw new UnauthorizedException('Sai tài khoản hoặc mật khẩu');
     }
+    return this.finishLogin(acc);
+  }
+
+  private async finishLogin(acc: UserAccount) {
     if (!acc.active) throw new UnauthorizedException('Tài khoản đã bị khóa — liên hệ chủ salon');
     if (acc.employee && acc.employee.status === EmployeeStatus.INACTIVE) throw new UnauthorizedException('Nhân viên đã nghỉ việc, tài khoản không còn hiệu lực');
     acc.lastLoginAt = new Date();
@@ -138,34 +164,71 @@ export class AuthService {
     return this.toAuthUser(acc);
   }
 
+  /**
+   * Đăng nhập bằng Google. Lần đầu cần SĐT để gắn với hồ sơ khách và luôn phải nhập OTP gửi tới số đó:
+   * SĐT chưa có tài khoản thì đăng ký mới (như `registerCustomer`), đã có tài khoản khách thì liên kết.
+   */
+  async googleLogin(dto: GoogleLoginDto) {
+    const g = await this.google.verify(dto.credential);
+    const linked = await this.accounts.findOne({ where: { googleSub: g.sub } });
+    if (linked) return this.finishLogin(linked);
+    if (!dto.phone) throw new BusinessRuleError('GOOGLE_PHONE_REQUIRED', 'Nhập số điện thoại để hoàn tất đăng nhập bằng Google', HttpStatus.CONFLICT);
+    const existing = await this.accounts.findOne({ where: { username: dto.phone } });
+    if (!existing) {
+      const fullName = (g.name ?? dto.phone).slice(0, 120);
+      return this.registerCustomer({ fullName, phone: dto.phone, password: randomBytes(24).toString('hex'), otp: dto.otp }, g);
+    }
+    if (existing.role !== Role.CUSTOMER || existing.googleSub) throw new ConflictException('Số điện thoại này không thể liên kết với tài khoản Google');
+    this.requireOtp(dto.phone, dto.otp);
+    await this.accounts.update(existing.id, { googleSub: g.sub });
+    return this.finishLogin(existing);
+  }
+
+  /** Khách đang đăng nhập liên kết (hoặc đổi) tài khoản Google để lần sau đăng nhập bằng Google. */
+  async linkGoogle(user: AuthUser, dto: GoogleLinkDto) {
+    const g = await this.google.verify(dto.credential);
+    const owner = await this.accounts.findOne({ where: { googleSub: g.sub } });
+    if (owner && owner.id !== user.accountId) throw new ConflictException('Tài khoản Google này đã liên kết với số điện thoại khác');
+    await this.accounts.update(user.accountId, { googleSub: g.sub });
+    return { googleLinked: true };
+  }
+
   /** Đăng ký thành viên (mục 3.4): dùng lại hồ sơ khách nếu SĐT đã có. */
-  async registerCustomer(dto: RegisterDto) {
+  async registerCustomer(dto: RegisterDto, google?: { sub: string; email: string | null }) {
     return this.ds.transaction(async (m) => {
       if (await m.findOne(UserAccount, { where: { username: dto.phone } })) {
         throw new ConflictException('Số điện thoại đã có tài khoản — hãy đăng nhập hoặc dùng "Quên mật khẩu"');
       }
+      // Luôn xác minh chủ SĐT, kể cả số mới, để không ai đăng ký bằng số người khác rồi chiếm lịch sử sau này.
+      this.requireOtp(dto.phone, dto.otp);
       let customer = await m.findOne(Customer, { where: { phone: dto.phone, isAnonymous: false } });
-      if (customer) {
-        // Chưa có OTP nên không tự gắn tài khoản mới vào hồ sơ đã có lịch sử: người đăng ký có thể không phải chủ SĐT.
-        const hasHistory = customer.visitCount > 0 || customer.noShowCount > 0 || (await m.count(Appointment, { where: { customer: { id: customer.id } } })) > 0;
-        if (hasHistory) {
-          throw new BusinessRuleError('IDENTITY', 'Số điện thoại này đã có lịch sử tại salon. Vui lòng đến quầy hoặc gọi hotline để lễ tân xác minh và liên kết tài khoản.', HttpStatus.CONFLICT);
-        }
-      } else {
-        customer = m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
-      }
+      customer ??= m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
       customer.fullName = dto.fullName.trim();
+      customer.email = customer.email ?? google?.email ?? null;
       customer.birthDate = dto.birthDate || customer.birthDate || null;
       customer.isMember = true;
       customer.memberSince = customer.memberSince ?? new Date();
       customer = await m.save(customer);
       const acc = await m.save(
-        m.create(UserAccount, { username: dto.phone, passwordHash: await AuthService.hash(dto.password), role: Role.CUSTOMER, customer, lastLoginAt: new Date() }),
+        m.create(UserAccount, { username: dto.phone, passwordHash: await AuthService.hash(dto.password), role: Role.CUSTOMER, customer, lastLoginAt: new Date(), googleSub: google?.sub ?? null }),
       );
       acc.customer = customer;
       acc.employee = null;
       return this.issue(acc);
     });
+  }
+
+  private requireOtp(phone: string, otp?: string) {
+    if (!otp) {
+      this.otp.send(phone);
+      throw new BusinessRuleError('OTP_REQUIRED', 'Nhập mã OTP vừa gửi tới số điện thoại này để xác minh bạn là chủ số.', HttpStatus.CONFLICT);
+    }
+    const result = this.otp.verify(phone, otp);
+    if (result === 'wrong') throw new BusinessRuleError('OTP_INVALID', 'Mã OTP không đúng');
+    if (result === 'expired') {
+      this.otp.send(phone);
+      throw new BusinessRuleError('OTP_INVALID', 'Mã OTP đã hết hạn. Chúng tôi vừa gửi mã mới tới số điện thoại này.');
+    }
   }
 
   /** Lễ tân/chủ salon xác minh khách tại quầy rồi tạo tài khoản cho hồ sơ đã có. Trả mật khẩu tạm một lần. */
@@ -192,6 +255,7 @@ export class AuthService {
     if (!(await bcrypt.compare(dto.oldPassword, acc.passwordHash))) throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     if (dto.oldPassword === dto.newPassword) throw new ConflictException('Mật khẩu mới phải khác mật khẩu cũ');
     await this.accounts.update(acc.id, { passwordHash: await AuthService.hash(dto.newPassword), mustChangePassword: false });
+    forgetAccount(acc.id);
     acc.mustChangePassword = false;
     return this.issue(acc);
   }
@@ -240,6 +304,7 @@ export class AuthService {
     if (acc.id === user.accountId && dto.active === false) throw new ForbiddenException('Không thể tự khóa tài khoản của mình');
     if (dto.active != null) acc.active = dto.active;
     await this.accounts.update(id, { active: acc.active });
+    forgetAccount(id);
     await this.audit.log(user, acc.active ? 'ACCOUNT_UNLOCK' : 'ACCOUNT_LOCK', 'UserAccount', id, `${acc.active ? 'Mở khóa' : 'Khóa'} tài khoản "${acc.username}"`);
     return { id, active: acc.active };
   }
@@ -251,9 +316,10 @@ export class AuthService {
   async resetPassword(id: number, dto: ResetPasswordDto, user: AuthUser) {
     const acc = await this.accounts.findOne({ where: { id } });
     if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
-    if (user.role === Role.RECEPTIONIST && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
+    if (user.role !== Role.OWNER && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
     const password = dto.newPassword ?? tempPassword();
     await this.accounts.update(id, { passwordHash: await AuthService.hash(password), mustChangePassword: true });
+    forgetAccount(id);
     await this.audit.log(user, 'PASSWORD_RESET', 'UserAccount', id, `Cấp lại mật khẩu cho "${acc.username}"`);
     return { username: acc.username, temporaryPassword: password };
   }
@@ -295,6 +361,16 @@ export class AuthController {
   @Public() @RateLimit(20, 60) @Post('login')
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Public() @RateLimit(20, 60) @Post('google')
+  google(@Body() dto: GoogleLoginDto) {
+    return this.auth.googleLogin(dto);
+  }
+
+  @Roles(Role.CUSTOMER) @Post('google/link')
+  linkGoogle(@CurrentUser() user: AuthUser, @Body() dto: GoogleLinkDto) {
+    return this.auth.linkGoogle(user, dto);
   }
 
   @Public() @RateLimit(10, 600) @Post('register')
@@ -361,7 +437,7 @@ export class AccountsController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([UserAccount, PasswordResetRequest, Customer, Employee, Appointment])],
+  imports: [TypeOrmModule.forFeature([UserAccount, PasswordResetRequest, Customer, Employee])],
   controllers: [AuthController, AccountsController],
   providers: [AuthService],
   exports: [AuthService],

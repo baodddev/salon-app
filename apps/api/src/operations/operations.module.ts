@@ -11,8 +11,9 @@ import { Employee } from '../employees/employee.entities';
 import { AuditLog, Complaint, ComplaintHistory, Consultation, Equipment, ExpenseRecord, MaintenanceRecord } from './operations.entities';
 import { Invoice } from '../billing/billing.entities';
 import { BranchesService } from '../branches/branches.module';
-import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { BLOCKING_STATUSES, ComplaintStatus, ConsultationResult, EQUIPMENT_KINDS, EquipmentStatus, Role, STAFF_ROLES } from '../common/enums';
+import { AuthUser, BranchOf, CurrentUser, Roles } from '../common/auth.decorators';
+import { branchScope } from '../common/branch-scope';
+import { BLOCKING_STATUSES, ComplaintStatus, ConsultationResult, DESK_ROLES, EQUIPMENT_KINDS, EquipmentStatus, Role, STAFF_ROLES } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { AuditService, CodeService } from '../common/shared.services';
 import { addMinutes, vnDateString, vnDayRange, vnTimeString } from '../common/time';
@@ -145,8 +146,8 @@ export class OperationsService {
   }
 
   // ---- Thiết bị
-  listEquipment() {
-    return this.ds.manager.find(Equipment, { order: { code: 'ASC' } });
+  listEquipment(branchId?: number | null) {
+    return this.ds.manager.find(Equipment, { where: branchId ? { branch: { id: branchId } } : {}, order: { code: 'ASC' } });
   }
 
   /**
@@ -250,7 +251,7 @@ export class OperationsService {
     const since = sinceQ ? new Date(sinceQ) : null;
     if (!since || isNaN(since.getTime())) return { now, items: [] };
     const from = new Date(Math.max(since.getTime(), Date.now() - 24 * 3600_000));
-    const desk = user.role === Role.OWNER || user.role === Role.RECEPTIONIST;
+    const desk = DESK_ROLES.includes(user.role);
     const customer = user.role === Role.CUSTOMER;
     const fmt = (d: Date) => `${vnTimeString(d)} ${vnDateString(d).split('-').reverse().join('/')}`;
     const money = (v: unknown) => `${Number(v).toLocaleString('vi-VN')} ₫`;
@@ -355,8 +356,8 @@ export class OperationsController {
   }
 
   @Roles(...STAFF_ROLES) @Get('equipment')
-  equipment() {
-    return this.svc.listEquipment();
+  equipment(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.listEquipment(branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER) @Post('equipment')
@@ -364,12 +365,13 @@ export class OperationsController {
     return this.svc.saveEquipment(dto, u);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Patch('equipment/:id')
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @BranchOf('equipment') @Patch('equipment/:id')
   updateEquipment(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateEquipmentDto, @CurrentUser() u: AuthUser) {
+    branchScope(u, dto.branchId); // không cho nhân viên chuyển thiết bị sang chi nhánh khác
     return this.svc.saveEquipment(dto, u, id);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('equipment/:id/maintenance')
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @BranchOf('equipment') @Post('equipment/:id/maintenance')
   maintenance(@Param('id', ParseIntPipe) id: number, @Body() dto: MaintenanceDto, @CurrentUser() u: AuthUser) {
     return this.svc.addMaintenance(id, dto, u);
   }
@@ -381,7 +383,7 @@ export class OperationsController {
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('expenses')
   createExpense(@Body() dto: ExpenseDto, @CurrentUser() u: AuthUser) {
-    return this.svc.saveExpense(dto, u);
+    return this.svc.saveExpense({ ...dto, branchId: branchScope(u, dto.branchId) ?? undefined }, u);
   }
 
   /** BR-16: chỉ chủ salon được sửa khoản chi đã ghi nhận. */

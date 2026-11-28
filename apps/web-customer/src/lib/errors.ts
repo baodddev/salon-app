@@ -11,7 +11,11 @@ export function customerError(error: unknown, language: Language): string {
     'Mật khẩu hiện tại không đúng': ['Mật khẩu hiện tại không đúng.', 'Your current password is incorrect.'],
     'Mật khẩu mới phải khác mật khẩu cũ': ['Mật khẩu mới phải khác mật khẩu cũ.', 'Your new password must differ from the current password.'],
     'Số điện thoại đã có tài khoản — hãy đăng nhập hoặc dùng "Quên mật khẩu"': ['Số điện thoại đã có tài khoản. Hãy đăng nhập hoặc lấy lại mật khẩu.', 'This phone number already has an account. Sign in or reset your password.'],
-    'Số điện thoại này đã có lịch sử tại salon. Vui lòng đến quầy hoặc gọi hotline để lễ tân xác minh và liên kết tài khoản.': ['Số điện thoại đã có lịch sử tại salon. Vui lòng đến quầy hoặc gọi salon để xác minh và liên kết tài khoản.', 'This phone number has a salon history. Please visit or call the salon to verify and link your account.'],
+    'Không xác thực được tài khoản Google': ['Không xác thực được tài khoản Google. Vui lòng thử lại.', 'Could not verify your Google account. Please try again.'],
+    'Số điện thoại này không thể liên kết với tài khoản Google': ['Số điện thoại này không thể liên kết với tài khoản Google.', 'This phone number cannot be linked to a Google account.'],
+    'Tài khoản Google này đã liên kết với số điện thoại khác': ['Tài khoản Google này đã liên kết với số điện thoại khác.', 'This Google account is already linked to another phone number.'],
+    'Mã OTP không đúng': ['Mã OTP không đúng.', 'The verification code is incorrect.'],
+    'Mã OTP đã hết hạn. Chúng tôi vừa gửi mã mới tới số điện thoại này.': ['Mã OTP đã hết hạn. Chúng tôi vừa gửi mã mới tới số điện thoại này.', 'The code has expired. We just sent a new one to this phone number.'],
   };
   const message = known[error.message];
   if (message) return choose(...message);

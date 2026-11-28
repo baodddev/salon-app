@@ -1,10 +1,11 @@
 import 'dotenv/config';
-import { INestApplication } from '@nestjs/common';
+import { INestApplication, Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { AppointmentsService } from '../src/appointments/appointments.service';
+import { GoogleVerifier } from '../src/auth/google';
 import { addMinutes, vnDateString, vnDateTime } from '../src/common/time';
 
 /**
@@ -23,6 +24,16 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
 
   const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
   const login = async (username: string) => (await http.post('/api/auth/login').send({ username, password: '123456' }).expect(201)).body.accessToken;
+  /** Gửi lại `send` kèm mã OTP vừa "gửi SMS" (đọc từ log) sau khi API trả OTP_REQUIRED; lần sau phải thành công. */
+  const withOtp = async (send: (otp?: string) => request.Test) => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    const need = await send();
+    const code = String(log.mock.calls.at(-1)?.[0]).slice(-6);
+    log.mockRestore();
+    expect(need.body.rule).toBe('OTP_REQUIRED');
+    return send(code).expect(201);
+  };
+  const register = (body: object) => withOtp((otp) => http.post('/api/auth/register').send({ ...body, otp }));
 
   beforeAll(async () => {
     const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
@@ -205,7 +216,7 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     expect(list.body.find((r: any) => r.employee.id === emp.body.id).account.active).toBe(true);
 
     // Khách đăng ký, quên mật khẩu -> lễ tân xử lý yêu cầu, cấp mật khẩu tạm
-    await http.post('/api/auth/register').send({ fullName: 'Khách Quên', phone: '0944000111', password: 'abc123' }).expect(201);
+    await register({ fullName: 'Khách Quên', phone: '0944000111', password: 'abc123' });
     await http.post('/api/auth/register').send({ fullName: 'Khách Quên', phone: '0944000111', password: 'abc123' }).expect(409);
     const fp = await http.post('/api/auth/forgot-password').send({ phone: '0944000111', fullName: 'Khách Quên' }).expect(201);
     expect(fp.body.ok).toBe(true);
@@ -274,5 +285,59 @@ describe('Luồng nghiệp vụ trung tâm (e2e)', () => {
     await http.get('/api/payroll').set(auth(desk)).expect(403);
     await http.get('/api/payroll?month=2026-13').set(auth(owner)).expect(400);
     await http.post('/api/payroll/adjustments').set(auth(owner)).send({ employeeId: empId, month, amount: 0, description: 'x' }).expect(400);
+  });
+
+  it('đăng ký phải nhập OTP gửi tới SĐT; gửi quá giới hạn thì nhận 429', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log');
+    // 0911000111 đã đặt lịch ở test đầu nên có lịch sử
+    const reg = (otp?: string) => http.post('/api/auth/register').send({ fullName: 'Khách E2E', phone: '0911000111', password: 'abc123', otp });
+    const need = await reg();
+    expect(need.status).toBe(409);
+    expect(need.body.rule).toBe('OTP_REQUIRED');
+    const code = String(log.mock.calls.at(-1)?.[0]).slice(-6);
+    log.mockRestore();
+    const wrong = await reg(code === '000000' ? '111111' : '000000');
+    expect(wrong.body.rule).toBe('OTP_INVALID');
+    const ok = await reg(code).expect(201);
+    expect(ok.body.user.role).toBe('CUSTOMER');
+
+    const spam = () => http.post('/api/auth/forgot-password').send({ phone: '0944000999', fullName: 'Spam' });
+    let last = await spam();
+    for (let i = 0; i < 5 && last.status !== 429; i++) last = await spam();
+    expect(last.status).toBe(429);
+    expect(last.body.message).toMatch(/quá nhanh/);
+  });
+
+  it('đăng nhập Google: lần đầu hỏi SĐT và OTP (số mới lẫn tài khoản sẵn có), lần sau vào thẳng', async () => {
+    const verify = jest.spyOn(GoogleVerifier.prototype, 'verify');
+    const google = (body: object = {}) => http.post('/api/auth/google').send({ credential: 'id-token', ...body });
+
+    verify.mockResolvedValue({ sub: 'g-moi', email: 'khach.moi@gmail.com', name: 'Khách Google' });
+    expect((await google()).body.rule).toBe('GOOGLE_PHONE_REQUIRED');
+    const created = await withOtp((otp) => google({ phone: '0966000111', otp }));
+    expect(created.body.user).toMatchObject({ role: 'CUSTOMER', name: 'Khách Google', username: '0966000111' });
+    expect((await google().expect(201)).body.user.accountId).toBe(created.body.user.accountId);
+
+    // 0901234567 đã có tài khoản (seed): chỉ chủ số mới liên kết được
+    verify.mockResolvedValue({ sub: 'g-cu', email: null, name: 'Ai đó' });
+    const log = jest.spyOn(Logger.prototype, 'log');
+    expect((await google({ phone: '0901234567' })).body.rule).toBe('OTP_REQUIRED');
+    const code = String(log.mock.calls.at(-1)?.[0]).slice(-6);
+    log.mockRestore();
+    expect((await google({ phone: '0901234567', otp: code === '000000' ? '111111' : '000000' })).body.rule).toBe('OTP_INVALID');
+    expect((await google({ phone: '0901234567', otp: code }).expect(201)).body.user.username).toBe('0901234567');
+    expect((await google().expect(201)).body.user.username).toBe('0901234567');
+
+    // Khách đang đăng nhập tự liên kết Google từ trang tài khoản
+    const cust = (await register({ fullName: 'Khách Liên Kết', phone: '0977000111', password: 'abc123' })).body.accessToken;
+    verify.mockResolvedValue({ sub: 'g-cu', email: null, name: 'Ai đó' });
+    expect((await http.post('/api/auth/google/link').set(auth(cust)).send({ credential: 'id-token' })).status).toBe(409);
+    verify.mockResolvedValue({ sub: 'g-lien-ket', email: null, name: 'Khách' });
+    await http.post('/api/auth/google/link').set(auth(cust)).send({ credential: 'id-token' }).expect(201);
+    expect((await http.get('/api/auth/me').set(auth(cust)).expect(200)).body.googleLinked).toBe(true);
+    const viaGoogle = await google().expect(201);
+    expect((await http.get('/api/auth/me').set(auth(viaGoogle.body.accessToken))).body.accountId).toBe((await http.get('/api/auth/me').set(auth(cust))).body.accountId);
+    await http.post('/api/auth/google/link').set(auth(owner)).send({ credential: 'id-token' }).expect(403);
+    verify.mockRestore();
   });
 });

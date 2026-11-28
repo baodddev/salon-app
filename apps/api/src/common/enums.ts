@@ -1,17 +1,23 @@
 /** Vai trò tài khoản đăng nhập (UserAccount.role). */
 export enum Role {
   OWNER = 'OWNER',
+  /** Quản lý chi nhánh: làm được việc của lễ tân và xem báo cáo, chỉ trong chi nhánh của mình (SL-08). */
+  BRANCH_MANAGER = 'BRANCH_MANAGER',
   RECEPTIONIST = 'RECEPTIONIST',
   STYLIST = 'STYLIST',
   ASSISTANT = 'ASSISTANT',
   CUSTOMER = 'CUSTOMER',
 }
 
-export const STAFF_ROLES = [Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT];
+export const STAFF_ROLES = [Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT];
+
+/** Vai trò làm việc tại quầy (lập lịch, hóa đơn, kho...). */
+export const DESK_ROLES = [Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST];
 
 /** Chức danh nhân viên. Thợ chính = STYLIST, thợ phụ = ASSISTANT. */
 export enum EmployeePosition {
   OWNER = 'OWNER',
+  BRANCH_MANAGER = 'BRANCH_MANAGER',
   RECEPTIONIST = 'RECEPTIONIST',
   STYLIST = 'STYLIST',
   ASSISTANT = 'ASSISTANT',

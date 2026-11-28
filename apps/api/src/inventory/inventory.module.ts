@@ -8,7 +8,8 @@ import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
 import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { InventoryTxType, ProductKind, Role, STAFF_ROLES } from '../common/enums';
+import { branchScope } from '../common/branch-scope';
+import { DESK_ROLES, InventoryTxType, ProductKind, Role, STAFF_ROLES } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -198,7 +199,7 @@ export class InventoryService {
   /** Xuất dùng cho dịch vụ, điều chỉnh kiểm kê, hàng hỏng/hết hạn (ngoại lệ 15). */
   async movement(dto: MovementDto, user: AuthUser) {
     // Điều chỉnh tồn (kiểm kê) là quyền của quầy/chủ; thợ chỉ ghi xuất dùng hoặc hàng hỏng.
-    if (dto.type === InventoryTxType.ADJUSTMENT && user.role !== Role.OWNER && user.role !== Role.RECEPTIONIST) {
+    if (dto.type === InventoryTxType.ADJUSTMENT && !DESK_ROLES.includes(user.role)) {
       throw new ForbiddenException('Chỉ chủ salon hoặc lễ tân được điều chỉnh tồn kho');
     }
     return this.ds.transaction(async (m) => {
@@ -297,13 +298,13 @@ export class InventoryController {
   }
 
   @Roles(...STAFF_ROLES) @Get('products')
-  list(@Query('kind') kind?: ProductKind, @Query('branchId') branchId?: string) {
-    return this.svc.list(kind, branchId ? Number(branchId) : null);
+  list(@CurrentUser() u: AuthUser, @Query('kind') kind?: ProductKind, @Query('branchId') branchId?: string) {
+    return this.svc.list(kind, branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('low-stock')
-  low(@Query('branchId') branchId?: string) {
-    return this.svc.lowStock(branchId ? Number(branchId) : null);
+  low(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.lowStock(branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER) @Post('products')
@@ -318,27 +319,28 @@ export class InventoryController {
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('receipts')
   receipt(@Body() dto: ReceiptDto, @CurrentUser() u: AuthUser) {
-    return this.svc.receipt(dto, u);
+    return this.svc.receipt({ ...dto, branchId: branchScope(u, dto.branchId) ?? undefined }, u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT) @Post('movements')
   movement(@Body() dto: MovementDto, @CurrentUser() u: AuthUser) {
-    return this.svc.movement(dto, u);
+    return this.svc.movement({ ...dto, branchId: branchScope(u, dto.branchId) ?? undefined }, u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('transactions')
-  transactions(@Query('productId') productId?: string, @Query('branchId') branchId?: string) {
-    return this.svc.transactions(productId ? Number(productId) : undefined, branchId ? Number(branchId) : null);
+  transactions(@CurrentUser() u: AuthUser, @Query('productId') productId?: string, @Query('branchId') branchId?: string) {
+    return this.svc.transactions(productId ? Number(productId) : undefined, branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('transfers')
   transfer(@Body() dto: TransferDto, @CurrentUser() u: AuthUser) {
+    branchScope(u, dto.fromBranchId); // nhân viên chỉ chuyển hàng đi từ kho chi nhánh mình
     return this.svc.transfer(dto, u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('transfers')
-  transfers(@Query('branchId') branchId?: string) {
-    return this.svc.transfers(branchId ? Number(branchId) : null);
+  transfers(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.transfers(branchScope(u, branchId));
   }
 }
 

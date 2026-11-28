@@ -3,11 +3,12 @@ import { api } from '@salon/shared/api';
 import type { Eligible } from './ReviewForm';
 import ReviewForm from './ReviewForm';
 import { date, vnd } from '@salon/shared/format';
-import type { InvoiceSummary } from '../lib/types';
+import { Link } from 'react-router-dom';
+import type { Appointment, InvoiceSummary } from '../lib/types';
 import { translateCatalog, useLanguage } from '../lib/language';
 
 /** Lịch sử sử dụng dịch vụ (hóa đơn đã thanh toán). */
-export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] | null }) {
+export default function HistoryTable({ invoices, appointments }: { invoices: InvoiceSummary[] | null; appointments: Appointment[] }) {
   const { language, t } = useLanguage();
   const [eligible, setEligible] = useState<Eligible[]>([]);
   const [reviewError, setReviewError] = useState(false);
@@ -51,6 +52,17 @@ export default function HistoryTable({ invoices }: { invoices: InvoiceSummary[] 
           </table>
         </div>
       )}
+      {appointments.length > 0 && <div className="stack gap-8">
+        <h3>{language === 'vi' ? 'Đặt lại lịch đã hoàn thành' : 'Rebook completed appointments'}</h3>
+        {appointments.map((a) => {
+          const params = new URLSearchParams();
+          params.set('services', [...new Set(a.items.map((item) => item.service.id))].join(','));
+          if (a.branch?.id) params.set('branch', String(a.branch.id));
+          const stylistIds = [...new Set(a.items.map((item) => item.leadStylist?.id).filter(Boolean))];
+          if (stylistIds.length === 1) params.set('stylist', String(stylistIds[0]));
+          return <div className="spread" key={a.id}><span>{date(a.startAt)} · {a.items.map((item) => translateCatalog(item.service.name, language)).join(', ')}{a.branch ? ` · ${a.branch.name}` : ''}</span><Link className="btn btn-outline" to={`/dat-lich?${params}`}>{language === 'vi' ? 'Đặt lại' : 'Book again'}</Link></div>;
+        })}
+      </div>}
       {reviewError && <p role="alert">{language === 'vi' ? 'Không tải được thông tin đánh giá.' : 'Could not load review details.'}</p>}
       <p className="small muted">{t('text058')}</p>
     </section>

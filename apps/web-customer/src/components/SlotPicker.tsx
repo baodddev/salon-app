@@ -8,6 +8,7 @@ import type { Availability } from '../lib/types';
 interface Props {
   serviceIds: number[];
   stylistId: number | null;
+  branchId?: number | null;
   date: string;
   time: string | null;
   onDateChange: (d: string) => void;
@@ -21,7 +22,7 @@ interface Props {
 }
 
 /** Dải 14 ngày + lưới khung giờ lấy từ GET /appointments/availability. */
-export default function SlotPicker({ serviceIds, stylistId, date, time, onDateChange, onTimeChange, onAvailability, days = 14, excludeAppointmentId, idPrefix = 'slot' }: Props) {
+export default function SlotPicker({ serviceIds, stylistId, branchId, date, time, onDateChange, onTimeChange, onAvailability, days = 14, excludeAppointmentId, idPrefix = 'slot' }: Props) {
   const { language, t } = useLanguage();
   const [avail, setAvail] = useState<Availability | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,9 +36,11 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
       return;
     }
     let alive = true;
+    setAvail(null);
+    onAvailability?.(null);
     setLoading(true);
     setError(null);
-    api<Availability>('/appointments/availability', { query: { date, serviceIds: key, stylistId: stylistId ?? undefined, excludeAppointmentId } })
+    api<Availability>('/appointments/availability', { query: { date, serviceIds: key, stylistId: stylistId ?? undefined, branchId: branchId ?? undefined, excludeAppointmentId } })
       .then((a) => {
         if (!alive) return;
         setAvail(a);
@@ -56,7 +59,7 @@ export default function SlotPicker({ serviceIds, stylistId, date, time, onDateCh
       alive = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [date, key, stylistId, excludeAppointmentId, language]);
+  }, [date, key, stylistId, branchId, excludeAppointmentId, language]);
 
   const stripRef = useRef<HTMLDivElement>(null);
   // Đưa ngày đang chọn vào tầm nhìn của dải ngày (không cuộn cả trang)

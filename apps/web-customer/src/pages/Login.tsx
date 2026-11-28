@@ -5,6 +5,7 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
 import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
+import GoogleSignIn from '../components/GoogleSignIn';
 
 /** Chỉ cho phép chuyển hướng nội bộ. */
 export function safeNext(v: string | null) {
@@ -97,6 +98,7 @@ export default function Login() {
           {t('text254')} <Link to="/dat-lich">{t('text255')}</Link>.
         </p>
       </form>
+      <GoogleSignIn onDone={(u) => navigate(u.mustChangePassword ? FORCE_CHANGE_PATH : next, { replace: true })} />
     </AuthShell>
   );
 }
