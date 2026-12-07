@@ -1,13 +1,34 @@
 # Phần mềm quản lý salon tóc — SE100.R11
 
-Đồ án môn Phương pháp phát triển phần mềm hướng đối tượng (UIT). Hệ thống cho một salon unisex một chi nhánh gồm 3 phần:
+Đồ án môn Phương pháp phát triển phần mềm hướng đối tượng (UIT). Hệ thống quản lý salon unisex đa chi nhánh gồm API, web khách hàng và web nhân viên:
 
 | Thư mục | Vai trò | Công nghệ | Cổng |
 |---|---|---|---|
 | `apps/api/` | API + nghiệp vụ + CSDL | NestJS 11, TypeORM, PostgreSQL 16 | 3000 |
 | `apps/web-customer/` | Website khách hàng: xem dịch vụ, đặt lịch không cần tài khoản, tài khoản thành viên | React 19 + Vite | 5173 |
-| `apps/web-staff/` | Cổng nhân viên — giao diện đổi theo vai trò Chủ / Lễ tân / Stylist–Thợ phụ | React 19 + Vite | 5174 |
+| `apps/web-staff/` | Cổng nhân viên cho chủ salon, lễ tân, stylist và thợ phụ | React 19 + Vite | 5174 |
 | `packages/shared/` | Thư viện và design system **Atelier Luxury Haircare** (`theme.css`, `api`, `auth`, `format`, `theme`) dùng chung cho 2 web | TypeScript + CSS | — |
+
+## Tính năng chính
+
+- **Web khách:** xem dịch vụ và stylist, đặt lịch vãng lai hoặc bằng tài khoản, chọn chi nhánh và khung giờ, quản lý và đặt lại lịch. Khách có hóa đơn đã thanh toán có thể đánh giá thợ. Trang đặt lịch hiển thị đánh giá và ảnh trước/sau của stylist. Giao diện hỗ trợ tiếng Việt và tiếng Anh.
+- **Tài khoản và thành viên:** xác minh số điện thoại bằng OTP khi đăng ký, đăng nhập và liên kết Google khi đã cấu hình. Hệ thống tích điểm, xếp hạng thành viên theo mức chi tiêu và cho phép đổi điểm thành giảm giá trên hóa đơn tại quầy.
+- **Lễ tân và phục vụ:** quản lý lịch theo thợ và chi nhánh, hàng chờ walk-in, check-in, phân công và ghế phục vụ. Bảng lễ tân cập nhật realtime khi có lịch mới, khách check-in hoặc phiên hoàn tất.
+- **Hóa đơn và thanh toán:** thu và hoàn cọc, ghi nhận tiền mặt và xác nhận chuyển khoản, áp dụng khuyến mãi, lập và hủy hóa đơn.
+- **Quản lý vận hành:** phân quyền dữ liệu theo chi nhánh, quản lý ca làm, chấm công PIN/QR, tính lương và hoa hồng. Kho theo chi nhánh hỗ trợ chuyển kho, cảnh báo sắp hết, gợi ý nhập theo mức tiêu thụ 30 ngày và gắn nhà cung cấp vào phiếu nhập. Có quản lý thiết bị, chi phí, tư vấn, khiếu nại và báo cáo.
+
+## Ảnh màn hình
+
+Ảnh chụp từ ứng dụng chạy với dữ liệu demo.
+
+| Đặt lịch theo chi nhánh | Bảng lịch lễ tân |
+|---|---|
+| ![Chọn chi nhánh và dịch vụ trên web khách](docs/screenshots/customer-booking-branch.png) | ![Bảng lịch có lịch hẹn và ca làm theo thợ](docs/screenshots/staff-today-board.png) |
+
+- **Web khách** · [Đánh giá và ảnh trước/sau](docs/screenshots/customer-stylist-portfolio.png) · [Tài khoản và lịch sử dịch vụ](docs/screenshots/customer-account.png)
+- **Web nhân viên** · [Chấm công tại quầy](docs/screenshots/staff-attendance.png) · [Nhập kho và nhà cung cấp](docs/screenshots/staff-inventory-supplier.png) · [Quản lý chi nhánh](docs/screenshots/staff-branches.png) · [Lịch theo thợ](docs/screenshots/staff-stylist-calendar.png) · [Bảng lương](docs/screenshots/staff-payroll.png)
+
+Ảnh tóc trong portfolio là dữ liệu mẫu để minh họa cách giao diện hiển thị cặp trước/sau. [Ảnh của Ron Lach](https://www.pexels.com/photo/back-view-of-a-woman-s-hair-9489719/) · [Ảnh của daria](https://www.pexels.com/photo/elegant-long-wavy-hair-in-natural-light-38714663/)
 
 ## Chạy thử
 
@@ -65,7 +86,9 @@ Chưa có Client ID thì nút Google tự ẩn, mọi chức năng khác vẫn c
    - `.env` ở thư mục gốc → `GOOGLE_CLIENT_ID=...` (cho `docker compose`, truyền vào cả API và bản build web khách)
 6. Khởi động lại API và web khách (Docker: `docker compose up -d --build`).
 
-Tài khoản mẫu (mật khẩu `123456`):
+### Tài khoản mẫu
+
+Các tài khoản dưới đây do seed tạo cho môi trường demo và dùng mật khẩu `123456`.
 
 | Vai trò | Đăng nhập |
 |---|---|
@@ -79,7 +102,7 @@ Tài khoản mẫu (mật khẩu `123456`):
 
 ```bash
 cd apps/api
-npm test             # 29 unit test: hoa hồng, khuyến mãi, tính khung giờ, vòng đời lịch hẹn
+npm test             # unit test API
 npm run test:e2e     # kịch bản trên CSDL thật (chạy "npm run seed -- --reset" trước)
 ```
 
@@ -124,5 +147,6 @@ Tham số nghiệp vụ (giờ mở cửa, 2 giờ, 15 phút, ngưỡng no-show�
 - OTP xác minh số điện thoại khi đăng ký gửi qua SMS giả lập (ghi log API), chưa nối SMS/Zalo thật (mục 1.5.3).
 - OTP, giới hạn tần suất và cache AuthGuard lưu trong bộ nhớ, chỉ đúng khi chạy một instance API.
 - Khách walk-in không để lại thông tin được gắn vào hồ sơ chung “Khách vãng lai”.
-- Nhắc lịch (FR-25) gửi qua kênh giả lập (log + popup web khách), chưa nối SMS/Zalo thật.
+- Nhắc lịch (FR-25) hỗ trợ email khi cấu hình SMTP. Khi chưa cấu hình kênh gửi, API ghi log và web khách hiển thị thông báo.
+- Luồng đặt cọc và xác nhận chuyển khoản hiện có chưa tích hợp VietQR. Khuyến mãi hiện có chưa bao gồm luồng phát và đổi mã voucher riêng.
 - `DB_SYNC=true` tự tạo bảng khi phát triển; triển khai thật nên tắt và dùng migration.
