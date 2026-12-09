@@ -186,6 +186,7 @@ export interface Invoice {
   cancelReason: string | null;
   createdAt: string;
   customer: Customer | null;
+  branch?: { name: string; code: string; address?: string };
   session: Session | null;
   items: InvoiceItem[];
   payments: Payment[];
@@ -295,6 +296,7 @@ export interface Summary {
   invoices: number;
   discounts: number;
   expenses: number;
+  commissions: number;
   profitEstimate: number;
   appointments: { total: number; walkIn: number; booked: number; completed: number; cancelled: number; noShow: number; pending: number };
   byDay: { date: string; revenue: number; invoices: number }[];
@@ -334,4 +336,25 @@ export interface PayrollRow {
 
 export interface PayrollDetail extends PayrollRow {
   adjustmentList: { id: number; amount: number; description: string; createdBy: string | null; createdAt: string }[];
+}
+
+/** So sánh chi nhánh (GET /reports/branches). */
+export interface BranchComparison {
+  from: string;
+  to: string;
+  branches: { id: number; code: string; name: string; revenue: number; invoices: number; customers: number; commission: number }[];
+  total: { revenue: number; invoices: number; commission: number; customers: number };
+}
+
+/** Phân tích khách hàng (GET /reports/customers). */
+export interface CustomerAnalysis {
+  from: string;
+  to: string;
+  inactiveDays: number;
+  customers: number;
+  returning: number;
+  returningRate: number;
+  revenue: number;
+  averagePerCustomer: number;
+  inactive: { id: number; code: string; fullName: string; phone: string; lastVisitAt: string; visitCount: number; totalSpend: number; daysSince: number }[];
 }

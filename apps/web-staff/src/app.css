@@ -231,3 +231,14 @@ details > summary { cursor: pointer; color: var(--text-2); }
   .kpi { padding: 14px; }
   .kpi-value { font-size: 18px; line-height: 26px; }
 }
+
+/* In hóa đơn / lưu PDF: chỉ giữ nội dung hóa đơn, bỏ menu và các form thao tác */
+.print-only { display: none; }
+@media print {
+  .rail, .skip-link, .page-head .row, .eyebrow, .pay-panel, .print-invoice form, .print-invoice .icon-btn, .print-invoice .btn { display: none !important; }
+  .shell { display: block; min-height: 0; }
+  .content { padding: 0; }
+  .print-only { display: block; margin-bottom: 12px; }
+  .two-col { display: block; }
+  body { background: #fff; color: #000; }
+}
