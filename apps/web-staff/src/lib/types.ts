@@ -156,7 +156,7 @@ export interface Session {
 
 export interface InvoiceItem {
   id: number;
-  type: 'SERVICE' | 'PRODUCT' | 'ADJUSTMENT';
+  type: 'SERVICE' | 'PRODUCT' | 'ADJUSTMENT' | 'PACKAGE' | 'PACKAGE_USE' | 'VOUCHER';
   refId: number;
   description: string;
   unitPrice: number;
@@ -189,6 +189,17 @@ export interface Invoice {
   session: Session | null;
   items: InvoiceItem[];
   payments: Payment[];
+}
+
+/** Gói dịch vụ trả trước đang bán (bán trên hóa đơn của khách). */
+export interface ServicePackage {
+  id: number;
+  name: string;
+  service: { id: number; name: string };
+  sessions: number;
+  price: number;
+  validDays: number;
+  active: boolean;
 }
 
 export interface Product {

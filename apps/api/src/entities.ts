@@ -9,6 +9,7 @@ import { SalonService } from './catalog/service.entity';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointments/appointment.entities';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from './sessions/session.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing/billing.entities';
+import { CustomerPackage, ServicePackage, Voucher } from './billing/prepaid.entities';
 import { InventoryTransaction, Product, ServiceMaterial } from './inventory/inventory.entities';
 import { Supplier } from './inventory/inventory.entities';
 import {
@@ -27,6 +28,7 @@ export const ENTITIES = [
   Supplier,
   Review,
   PortfolioPhoto,
+  ServicePackage, CustomerPackage, Voucher,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {

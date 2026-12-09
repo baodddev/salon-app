@@ -115,6 +115,12 @@ export enum InvoiceItemType {
   PRODUCT = 'PRODUCT',
   /** Dòng điều chỉnh thủ công (giảm giá / phụ thu) có ghi lý do và audit. */
   ADJUSTMENT = 'ADJUSTMENT',
+  /** Bán gói dịch vụ trả trước; khách nhận gói khi hóa đơn thanh toán đủ. */
+  PACKAGE = 'PACKAGE',
+  /** Dòng giảm giá do dùng một lần của gói đã mua; bỏ dòng thì trả lại lần dùng. */
+  PACKAGE_USE = 'PACKAGE_USE',
+  /** Dòng giảm giá do áp voucher quà tặng; bỏ dòng thì trả lại voucher. */
+  VOUCHER = 'VOUCHER',
 }
 
 export enum PaymentMethod {

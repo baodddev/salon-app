@@ -1,6 +1,7 @@
 # Cả hệ thống: docker compose up -d --build  →  web khách :5173, web nhân viên :5174, API :3000
 # Chỉ CSDL (khi chạy code bằng npm): docker compose up -d db
 # Đăng nhập Google: đặt GOOGLE_CLIENT_ID=<Client ID> trong file .env ở thư mục gốc (cạnh file này) rồi build lại.
+# Đặt cọc VietQR: đặt VIETQR_BANK_BIN, VIETQR_ACCOUNT_NO, VIETQR_ACCOUNT_NAME trong cùng file .env (bỏ trống = không hiện QR).
 services:
   db:
     image: postgres:16
@@ -28,6 +29,9 @@ services:
       DB_NAME: salon
       JWT_SECRET: ${JWT_SECRET:-change-this-jwt-secret-in-production}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-}
+      VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-}
+      VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-}
     ports:
       - "3000:3000"
     healthcheck:
