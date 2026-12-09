@@ -71,7 +71,7 @@ export class BillingService {
       InvoiceRules.assertSessionBillable(session.status);
       const done = session.items.filter((i) => i.status === SessionItemStatus.DONE);
       const inv = m.create(Invoice, {
-        code: await this.codes.next('HD', m),
+        code: await this.codes.next(`HD-${session.branch.code}`.slice(0, 14), m),
         session,
         branch: session.branch,
         customer: session.customer,

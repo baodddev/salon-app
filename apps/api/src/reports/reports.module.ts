@@ -113,6 +113,75 @@ export class ReportsService {
     );
   }
 
+  /**
+   * So sánh các chi nhánh trong kỳ: doanh thu, số hóa đơn, số khách (khách có hồ sơ, không tính khách vãng lai dùng chung) và hoa hồng.
+   * Doanh thu, hóa đơn và hoa hồng tính đúng như `summary`, nên cộng các chi nhánh bằng số toàn hệ thống.
+   * `customers` toàn hệ thống đếm khách không trùng nên có thể nhỏ hơn tổng các chi nhánh (khách ghé nhiều chi nhánh).
+   */
+  async branches(fromQ?: string, toQ?: string) {
+    const { from, to, start, end } = this.range(fromQ, toQ);
+    const rows = await this.ds.query(
+      `SELECT b.id, b.code, b.name,
+              COALESCE(r.revenue,0) revenue, COALESCE(r.invoices,0) invoices, COALESCE(r.customers,0) customers, COALESCE(c.commission,0) commission
+       FROM branches b
+       LEFT JOIN (SELECT i."branchId", SUM(i.total) revenue, COUNT(*) invoices,
+                         COUNT(DISTINCT i."customerId") FILTER (WHERE NOT cu."isAnonymous") customers
+                  FROM invoices i LEFT JOIN customers cu ON cu.id = i."customerId"
+                  WHERE i.status='PAID' AND i."paidAt" >= $1 AND i."paidAt" < $2 GROUP BY 1) r ON r."branchId" = b.id
+       LEFT JOIN (SELECT e."branchId", SUM(cl.amount) commission
+                  FROM commission_lines cl JOIN employees e ON e.id = cl."employeeId"
+                  WHERE cl."earnedAt" >= $1 AND cl."earnedAt" < $2 GROUP BY 1) c ON c."branchId" = b.id
+       ORDER BY b.id`,
+      [start, end],
+    );
+    const [all] = await this.ds.query(
+      `SELECT COUNT(DISTINCT i."customerId") FILTER (WHERE NOT cu."isAnonymous") customers
+       FROM invoices i LEFT JOIN customers cu ON cu.id = i."customerId" WHERE i.status='PAID' AND i."paidAt" >= $1 AND i."paidAt" < $2`,
+      [start, end],
+    );
+    const list = rows.map((r: any) => ({ id: r.id, code: r.code, name: r.name, revenue: n(r.revenue), invoices: n(r.invoices), customers: n(r.customers), commission: n(r.commission) }));
+    const sum = (k: 'revenue' | 'invoices' | 'commission') => list.reduce((t: number, r: any) => t + r[k], 0);
+    return { from, to, branches: list, total: { revenue: sum('revenue'), invoices: sum('invoices'), commission: sum('commission'), customers: n(all.customers) } };
+  }
+
+  /**
+   * Phân tích khách hàng: trong kỳ có bao nhiêu khách (không tính khách vãng lai dùng chung), bao nhiêu khách đã từng thanh toán
+   * trước kỳ (khách quay lại), giá trị trung bình mỗi khách, và danh sách khách quá `inactiveDays` ngày chưa quay lại.
+   */
+  async customers(fromQ?: string, toQ?: string, branchId: number | null = null, inactiveDays = 60) {
+    const { from, to, start, end } = this.range(fromQ, toQ);
+    const days = Math.min(Math.max(Math.round(inactiveDays) || 60, 1), 3650);
+    const [r] = await this.ds.query(
+      `WITH period AS (
+         SELECT i."customerId" id, SUM(i.total) spend FROM invoices i JOIN customers cu ON cu.id = i."customerId"
+         WHERE i.status='PAID' AND NOT cu."isAnonymous" AND i."paidAt" >= $1 AND i."paidAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)
+         GROUP BY 1)
+       SELECT COUNT(*) customers, COALESCE(SUM(spend),0) revenue,
+              COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM invoices p WHERE p."customerId" = period.id AND p.status='PAID' AND p."paidAt" < $1)) returning
+       FROM period`,
+      [start, end, branchId],
+    );
+    const inactive = await this.ds.query(
+      `SELECT c.id, c.code, c."fullName", c.phone, c."lastVisitAt", c."visitCount", c."totalSpend",
+              FLOOR(EXTRACT(EPOCH FROM (now() - c."lastVisitAt")) / 86400)::int "daysSince"
+       FROM customers c
+       WHERE NOT c."isAnonymous" AND c."anonymizedAt" IS NULL AND c."visitCount" > 0 AND c."lastVisitAt" < now() - make_interval(days => $1)
+         AND ($2::int IS NULL OR EXISTS (SELECT 1 FROM invoices i WHERE i."customerId" = c.id AND i.status='PAID' AND i."branchId" = $2))
+       ORDER BY c."totalSpend" DESC, c.id LIMIT 100`,
+      [days, branchId],
+    );
+    const customers = n(r.customers);
+    return {
+      from, to, inactiveDays: days,
+      customers,
+      returning: n(r.returning),
+      returningRate: customers ? n(r.returning) / customers : 0,
+      revenue: n(r.revenue),
+      averagePerCustomer: customers ? Math.round(n(r.revenue) / customers) : 0,
+      inactive: inactive.map((c: any) => ({ id: c.id, code: c.code, fullName: c.fullName, phone: c.phone, lastVisitAt: c.lastVisitAt, visitCount: n(c.visitCount), totalSpend: n(c.totalSpend), daysSince: n(c.daysSince) })),
+    };
+  }
+
   /** Doanh thu hôm nay — dùng cho lễ tân đối soát cuối ngày. */
   async today(branchId: number | null = null) {
     const d = vnDateString(new Date());
@@ -129,6 +198,17 @@ export class ReportsController {
   @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('summary')
   summary(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string, @Query('branchId') branchId?: string) {
     return this.svc.summary(from, to, branchScope(u, branchId));
+  }
+
+  /** So sánh doanh thu, số khách, hoa hồng giữa các chi nhánh (chủ salon). */
+  @Roles(Role.OWNER) @Get('branches')
+  branches(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.svc.branches(from, to);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('customers')
+  customers(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string, @Query('branchId') branchId?: string, @Query('inactiveDays') inactiveDays?: string) {
+    return this.svc.customers(from, to, branchScope(u, branchId), inactiveDays ? Number(inactiveDays) : 60);
   }
 
   @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('cancellations')

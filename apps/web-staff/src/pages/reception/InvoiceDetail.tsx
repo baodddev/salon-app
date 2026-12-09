@@ -25,6 +25,14 @@ function itemNote(it: InvoiceItem): string {
   return 'Dịch vụ · giá đã chốt';
 }
 
+/** In hóa đơn: hộp thoại in của trình duyệt có "Lưu thành PDF"; đặt tên tài liệu theo mã hóa đơn để file PDF có tên đúng. */
+function printInvoice(code: string) {
+  const title = document.title;
+  document.title = `Hoa-don-${code}`;
+  window.print();
+  document.title = title;
+}
+
 /** Màn POS: dòng hóa đơn, thêm sản phẩm, điều chỉnh, thanh toán tiền mặt / chuyển khoản, hủy kèm hoàn tiền. */
 export function InvoiceDetail() {
   const { id } = useParams();
@@ -130,11 +138,20 @@ export function InvoiceDetail() {
   }
 
   return (
-    <div className="page stack">
+    <div className="page stack print-invoice">
+      <div className="print-only">
+        <strong className="display">Atelier{invoice.branch ? ` · ${invoice.branch.name}` : ''}</strong>
+        {invoice.branch?.address && <div className="small">{invoice.branch.address}</div>}
+      </div>
       <PageHead
         eyebrow={<Link to="/hoa-don">‹ Danh sách hóa đơn</Link>}
         title={`Hóa đơn ${invoice.code}`}
-        actions={<StatusBadge map={INVOICE_STATUS} value={invoice.status} />}
+        actions={
+          <>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => printInvoice(invoice.code)}>In hóa đơn / Lưu PDF</button>
+            <StatusBadge map={INVOICE_STATUS} value={invoice.status} />
+          </>
+        }
       />
       <ErrorAlert error={act.error} />
       <OkAlert message={act.message} />

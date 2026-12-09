@@ -3,6 +3,7 @@ import { api } from '@salon/shared/api';
 import { vnd } from '@salon/shared/format';
 import { POSITION_LABEL } from '../../lib/labels';
 import { monthNow, useLoad } from '../../lib/util';
+import { exportXlsx } from '../../lib/xlsx';
 import { useEmployees } from '../../lib/data';
 import type { CommissionResult } from '../../lib/types';
 import { ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
@@ -17,9 +18,21 @@ export function CommissionsPage() {
   const data = useLoad(() => (id ? api<CommissionResult>(`/commissions/${id}`, { query: { month } }) : Promise.resolve(null)), [id, month]);
   const emp = staff.find((e) => e.id === id);
 
+  const exportLines = () =>
+    data.data && exportXlsx(`hoa-hong_${emp?.code ?? id}_${month}.xlsx`, [{
+      name: 'Hoa hồng',
+      header: ['Ngày chốt', 'Hóa đơn', 'Dịch vụ', 'Vai trò', 'Giá cơ sở', 'Cách tính', 'Hoa hồng'],
+      rows: [
+        ...data.data.lines.map((l) => [l.earnedAt.slice(0, 10), l.invoiceCode, l.serviceName, l.role === 'LEAD_STYLIST' ? 'Thợ chính' : 'Thợ phụ', l.baseAmount, l.formula, l.amount]),
+        ['', '', '', '', '', 'Tổng', data.data.total],
+      ],
+    }]);
+
   return (
     <div className="page stack">
-      <PageHead title="Hoa hồng nhân viên" sub="Dòng hoa hồng được chốt khi hóa đơn thanh toán thành công và không đổi khi chính sách thay đổi." />
+      <PageHead
+        actions={<button type="button" className="btn btn-outline btn-sm" disabled={!data.data} onClick={exportLines}>Xuất Excel</button>}
+        title="Hoa hồng nhân viên" sub="Dòng hoa hồng được chốt khi hóa đơn thanh toán thành công và không đổi khi chính sách thay đổi." />
       <div className="row">
         <Field label="Nhân viên">
           <select className="input" value={id ?? ''} onChange={(e) => setEmpId(Number(e.target.value))}>
