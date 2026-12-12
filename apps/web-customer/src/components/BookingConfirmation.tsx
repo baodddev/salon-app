@@ -1,5 +1,7 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import { Link } from 'react-router-dom';
+import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, date, shortDay, time, vnd } from '@salon/shared/format';
 import type { Appointment } from '../lib/types';
 import StatusBadge from './StatusBadge';
@@ -10,6 +12,46 @@ interface Props {
   hotline?: string;
   isMember: boolean;
   onAgain: () => void;
+}
+
+interface DepositQr {
+  payload: string;
+  amount: number;
+  content: string;
+  accountNo: string;
+  accountName: string;
+}
+
+/** QR VietQR đặt cọc: quét bằng app ngân hàng ra đúng số tiền và nội dung. Salon chưa cấu hình tài khoản thì không hiện gì. */
+function DepositQrCard({ code }: { code: string }) {
+  const { language } = useLanguage();
+  const vi = language === 'vi';
+  const [qr, setQr] = useState<{ info: DepositQr; image: string } | null>(null);
+  useEffect(() => {
+    let live = true;
+    api<DepositQr>(`/deposit-qr/${encodeURIComponent(code)}`)
+      .then(async (info) => {
+        const image = await QRCode.toDataURL(info.payload, { margin: 1, width: 240 });
+        if (live) setQr({ info, image });
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [code]);
+  if (!qr) return null;
+  const { info, image } = qr;
+  return (
+    <div className="row" style={{ gap: 16, alignItems: 'flex-start' }}>
+      <img src={image} width={160} height={160} alt={vi ? `Mã QR chuyển khoản đặt cọc ${vnd(info.amount)}, nội dung ${info.content}` : `Deposit QR for ${vnd(info.amount)}, transfer note ${info.content}`} />
+      <dl className="stack" style={{ gap: 4, margin: 0 }}>
+        <dt className="label">{vi ? 'Quét bằng app ngân hàng, hoặc chuyển khoản thủ công' : 'Scan with your banking app, or transfer manually'}</dt>
+        <dd style={{ margin: 0 }}>{vi ? 'Số tiền' : 'Amount'}: <strong className="text">{vnd(info.amount)}</strong></dd>
+        <dd style={{ margin: 0 }}>{vi ? 'Số tài khoản' : 'Account'}: <strong className="text">{info.accountNo}</strong>{info.accountName ? ` · ${info.accountName}` : ''}</dd>
+        <dd style={{ margin: 0 }}>{vi ? 'Nội dung' : 'Transfer note'}: <strong className="text">{info.content}</strong></dd>
+      </dl>
+    </div>
+  );
 }
 
 /** Màn hình xác nhận sau khi gửi yêu cầu đặt lịch thành công. */
@@ -53,6 +95,7 @@ export default function BookingConfirmation({ appt, hotline, isMember, onAgain }
           <strong className="text">{t('dynamic004', { p0: vnd(appt.depositAmount) })}</strong> {t('text029')}
         </div>
       )}
+      {appt.depositStatus === 'REQUIRED' && <DepositQrCard code={appt.code} />}
       <p className="muted">
         {t('text030')} <strong className="text">{hotline ?? ''}</strong>.
       </p>

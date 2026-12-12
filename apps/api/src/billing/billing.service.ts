@@ -6,6 +6,8 @@ import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './bill
 import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
 import { InvoiceRules } from './invoice.rules';
+import { PrepaidService } from './prepaid.service';
+import { vietQrPayload } from './vietqr';
 import { ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
 import { LoyaltyService } from '../loyalty/loyalty.module';
 import { LoyaltyEngine } from '../loyalty/loyalty.engine';
@@ -40,6 +42,7 @@ export class BillingService {
     private readonly audit: AuditService,
     private readonly rules: BusinessRulesConfig,
     private readonly loyalty: LoyaltyService,
+    private readonly prepaid: PrepaidService,
   ) {}
 
   async get(id: number, m: EntityManager = this.ds.manager) {
@@ -81,8 +84,12 @@ export class BillingService {
           m.create(InvoiceItem, { type: InvoiceItemType.SERVICE, refId: i.id, description: i.service.name, unitPrice: i.agreedPrice, quantity: 1, discount: 0 }),
         ),
       });
-      await this.applyPromotion(inv, m);
+      // Dịch vụ đã có gói trả trước thì không áp khuyến mãi (tránh giảm hai lần); gói trừ sau khi hóa đơn có id dòng.
+      const covered = await this.prepaid.planUse(m, session.customer?.id ?? null, done.map((i) => i.service.id));
+      await this.applyPromotion(inv, m, new Set(covered.keys()));
       const saved = await m.save(inv);
+      for (const [idx, pkg] of covered) await this.prepaid.consume(m, saved, saved.items[idx], pkg);
+      if (covered.size) await m.save(saved);
       await this.creditDeposit(saved, session, m);
       return this.get(saved.id, m);
     });
@@ -107,14 +114,14 @@ export class BillingService {
     }
   }
 
-  private async applyPromotion(inv: Invoice, m: EntityManager) {
+  private async applyPromotion(inv: Invoice, m: EntityManager, skip = new Set<number>()) {
     const promos = await m.find(Promotion, { where: { active: true } });
     const serviceLines = inv.items.filter((i) => i.type === InvoiceItemType.SERVICE);
     const sessionItems = inv.session ? await m.findBy(ServiceSessionItem, { id: In(serviceLines.map((l) => l.refId)) }) : [];
     const result = PromotionEngine.best(
       inv.customer,
       promos,
-      serviceLines.map((l, idx) => ({ key: idx, category: sessionItems.find((s) => s.id === l.refId)?.service.category ?? '', amount: l.unitPrice * l.quantity })),
+      serviceLines.map((l, idx) => ({ key: idx, category: sessionItems.find((s) => s.id === l.refId)?.service.category ?? '', amount: l.unitPrice * l.quantity })).filter((l) => !skip.has(l.key)),
       vnDateString(new Date()),
     );
     inv.items.forEach((i) => (i.discount = 0));
@@ -159,6 +166,7 @@ export class BillingService {
         inv.pointsRedeemed = 0;
         inv.pointsAdjustmentItemId = null;
       }
+      await this.prepaid.release(m, item);
       await m.delete(InvoiceItem, { id: itemId });
       inv.items = inv.items.filter((i) => i.id !== itemId);
       inv.recalculate();
@@ -191,6 +199,7 @@ export class BillingService {
       if (inv.status === InvoiceStatus.CANCELLED) return inv;
       const { refundAmount: money, wasPaid } = InvoiceRules.planCancel(inv, user.role, refund);
       const now = new Date();
+      await this.prepaid.releaseAll(m, inv);
       if (money > 0) {
         await m.save(m.create(Payment, {
           invoice: inv, method: PaymentMethod.REFUND, amount: -money, reference: `REFUND-${inv.code}-${now.getTime()}`,
@@ -211,6 +220,7 @@ export class BillingService {
   /** Đảo ghi nhận của hóa đơn đã PAID: hoa hồng, kho, lượt ghé, trạng thái phiên. */
   private async reversePaid(inv: Invoice, user: AuthUser, m: EntityManager) {
     const now = new Date();
+    await this.prepaid.voidOnCancel(m, inv);
     const lines = await m.find(CommissionLine, { where: { invoice: { id: inv.id } } });
     for (const l of lines.filter((x) => x.amount > 0)) {
       await m.save(m.create(CommissionLine, {
@@ -294,6 +304,41 @@ export class BillingService {
       const invoice = await this.finalizeIfPaid(invoiceId, m);
       return { invoice, loyalty: await this.loyalty.ofCustomer(c.id, m), redeemed: plan };
     });
+  }
+
+  /** Bán gói dịch vụ trả trước cho khách của hóa đơn chưa chốt; gói có hiệu lực khi hóa đơn thanh toán đủ. */
+  async sellPackage(invoiceId: number, packageId: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
+      const inv = await this.get(invoiceId, m);
+      const p = await this.prepaid.sellPackage(m, inv, packageId);
+      await this.audit.log(user, 'PACKAGE_SELL', 'Invoice', invoiceId, `Bán gói "${p.name}" ${p.price} ₫ trên ${inv.code}`, null, null, m);
+      return this.get(invoiceId, m);
+    });
+  }
+
+  /** Áp voucher quà tặng vào hóa đơn chưa chốt. Giảm về 0 thì hoàn tất thanh toán luôn (hóa đơn đã chốt). */
+  async applyVoucher(invoiceId: number, code: string, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
+      const inv = await this.get(invoiceId, m);
+      const { voucher, discount } = await this.prepaid.applyVoucher(m, inv, code);
+      await this.audit.log(user, 'VOUCHER_APPLY', 'Invoice', invoiceId, `Áp voucher ${voucher.code} giảm ${discount} ₫ trên ${inv.code}`, null, null, m);
+      return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
+    });
+  }
+
+  /** Dữ liệu QR đặt cọc VietQR của lịch đang chờ cọc (khách đặt lịch chưa đăng nhập cũng xem được). Chưa cấu hình tài khoản thì 404. */
+  async depositQr(code: string) {
+    const a = await this.ds.manager.findOneBy(Appointment, { code });
+    const bankBin = process.env.VIETQR_BANK_BIN?.trim();
+    const accountNo = process.env.VIETQR_ACCOUNT_NO?.trim();
+    if (!a || a.depositStatus !== DepositStatus.REQUIRED || !bankBin || !accountNo) throw new NotFoundException('Không có QR đặt cọc cho lịch này');
+    const content = a.code;
+    return {
+      payload: vietQrPayload({ bankBin, accountNo, amount: a.depositAmount, content }),
+      amount: a.depositAmount, content, accountNo, accountName: process.env.VIETQR_ACCOUNT_NAME?.trim() ?? '',
+    };
   }
 
   /** Ghi nhận thanh toán (FR-15). Idempotent theo `reference` (BR-15). */
@@ -413,6 +458,7 @@ export class BillingService {
       if (inv.promotionId && (await m.findOneBy(Promotion, { id: inv.promotionId }))?.firstVisitOnly) c.firstVisitPromoUsed = true;
       await m.save(c);
     }
+    await this.prepaid.grantOnPaid(m, inv, now);
     // Tích điểm + nâng hạng thành viên (SL-16)
     await this.loyalty.earnForInvoice(m, inv);
     return this.get(invoiceId, m);
