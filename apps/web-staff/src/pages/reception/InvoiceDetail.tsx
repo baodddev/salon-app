@@ -6,7 +6,7 @@ import { dateTime, INVOICE_STATUS, time, vnd } from '@salon/shared/format';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS } from '../../lib/labels';
 import { customerName, useAction, useLoad } from '../../lib/util';
 import { useProducts } from '../../lib/data';
-import type { Invoice, InvoiceItem, Payment } from '../../lib/types';
+import type { Invoice, InvoiceItem, Payment, ServicePackage } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
@@ -21,8 +21,19 @@ const signedVnd = (n: number) => (n < 0 ? `−${vnd(-n)}` : vnd(n));
 
 function itemNote(it: InvoiceItem): string {
   if (it.type === 'PRODUCT') return 'Sản phẩm bán lẻ';
+  if (it.type === 'PACKAGE') return 'Gói dịch vụ · có hiệu lực khi thanh toán đủ';
+  if (it.type === 'PACKAGE_USE') return 'Dùng gói trả trước · bỏ dòng để trả lại lần dùng';
+  if (it.type === 'VOUCHER') return 'Voucher quà tặng · bỏ dòng để trả lại voucher';
   if (it.type === 'ADJUSTMENT') return it.unitPrice < 0 ? 'Điều chỉnh · giảm giá' : 'Điều chỉnh · phụ thu';
   return 'Dịch vụ · giá đã chốt';
+}
+
+/** In hóa đơn: hộp thoại in của trình duyệt có "Lưu thành PDF"; đặt tên tài liệu theo mã hóa đơn để file PDF có tên đúng. */
+function printInvoice(code: string) {
+  const title = document.title;
+  document.title = `Hoa-don-${code}`;
+  window.print();
+  document.title = title;
 }
 
 /** Màn POS: dòng hóa đơn, thêm sản phẩm, điều chỉnh, thanh toán tiền mặt / chuyển khoản, hủy kèm hoàn tiền. */
@@ -43,6 +54,9 @@ export function InvoiceDetail() {
   const [adjKind, setAdjKind] = useState<'DISCOUNT' | 'SURCHARGE'>('DISCOUNT');
   const [adjDesc, setAdjDesc] = useState('');
   const [adjAmount, setAdjAmount] = useState('');
+  const packages = useLoad(() => api<ServicePackage[]>('/packages'), []);
+  const [packageId, setPackageId] = useState<number | null>(null);
+  const [voucherCode, setVoucherCode] = useState('');
 
   const invoice = inv.data;
   const paidAmount = (invoice?.payments ?? []).filter((p) => p.status === 'SUCCEEDED').reduce((t, p) => t + p.amount, 0);
@@ -115,6 +129,22 @@ export function InvoiceDetail() {
     }
   }
 
+  async function sellPackage(e: FormEvent) {
+    e.preventDefault();
+    if (!packageId) return act.setError('Chọn gói dịch vụ');
+    const r = await act.run(() => api<Invoice>(`/invoices/${invoice!.id}/packages`, { body: { packageId } }), 'Đã thêm gói vào hóa đơn. Khách nhận gói khi thanh toán đủ.');
+    update(r);
+    if (r) setPackageId(null);
+  }
+
+  async function applyVoucher(e: FormEvent) {
+    e.preventDefault();
+    if (!voucherCode.trim()) return act.setError('Nhập mã voucher');
+    const r = await act.run(() => api<Invoice>(`/invoices/${invoice!.id}/vouchers`, { body: { code: voucherCode.trim() } }), (x) => `Đã áp voucher. Tổng mới ${vnd(x.total)}.`);
+    update(r);
+    if (r) setVoucherCode('');
+  }
+
   async function newInvoice() {
     const r = await act.run(() => api<Invoice>(`/sessions/${invoice!.session!.id}/invoice`, { method: 'POST' }));
     if (r) navigate(`/hoa-don/${r.id}`);
@@ -130,11 +160,20 @@ export function InvoiceDetail() {
   }
 
   return (
-    <div className="page stack">
+    <div className="page stack print-invoice">
+      <div className="print-only">
+        <strong className="display">Atelier{invoice.branch ? ` · ${invoice.branch.name}` : ''}</strong>
+        {invoice.branch?.address && <div className="small">{invoice.branch.address}</div>}
+      </div>
       <PageHead
         eyebrow={<Link to="/hoa-don">‹ Danh sách hóa đơn</Link>}
         title={`Hóa đơn ${invoice.code}`}
-        actions={<StatusBadge map={INVOICE_STATUS} value={invoice.status} />}
+        actions={
+          <>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => printInvoice(invoice.code)}>In hóa đơn / Lưu PDF</button>
+            <StatusBadge map={INVOICE_STATUS} value={invoice.status} />
+          </>
+        }
       />
       <ErrorAlert error={act.error} />
       <OkAlert message={act.message} />
@@ -178,7 +217,7 @@ export function InvoiceDetail() {
                         className="btn btn-ghost btn-sm icon-btn"
                         aria-label={`Bỏ ${it.description}`}
                         disabled={act.busy}
-                        onClick={async () => update(await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), it.type === 'PRODUCT' ? 'Đã bỏ sản phẩm' : 'Đã bỏ dòng điều chỉnh'))}
+                        onClick={async () => update(await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), it.type === 'PRODUCT' ? 'Đã bỏ sản phẩm' : it.type === 'PACKAGE' ? 'Đã bỏ gói' : it.type === 'PACKAGE_USE' || it.type === 'VOUCHER' ? 'Đã bỏ dòng và trả lại gói/voucher' : 'Đã bỏ dòng điều chỉnh'))}
                       >
                         <span aria-hidden="true">✕</span>
                       </button>
@@ -249,6 +288,34 @@ export function InvoiceDetail() {
                 <button type="submit" className="btn btn-outline" disabled={act.busy}>{adjKind === 'DISCOUNT' ? 'Giảm giá' : 'Phụ thu'}</button>
               </div>
             </form>
+          )}
+
+          {editable && (
+            <div className="stack" aria-label="Gói trả trước và voucher">
+              <h3 className="step-title">Gói trả trước &amp; voucher</h3>
+              <form className="row add-product" onSubmit={sellPackage} aria-label="Bán gói dịch vụ">
+                <label className="field grow">
+                  <span>Bán gói dịch vụ</span>
+                  <select className="input" value={packageId ?? ''} disabled={!invoice.customer} onChange={(e) => setPackageId(e.target.value ? Number(e.target.value) : null)}>
+                    <option value="">{invoice.customer ? '— Chọn gói —' : 'Hóa đơn chưa gắn khách hàng'}</option>
+                    {(packages.data ?? []).filter((p) => p.active).map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} · {p.sessions} lần · {vnd(p.price)} · {p.validDays} ngày
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button type="submit" className="btn btn-outline" disabled={act.busy || !invoice.customer}>Bán gói</button>
+              </form>
+              <form className="row add-product" onSubmit={applyVoucher} aria-label="Áp voucher">
+                <label className="field grow">
+                  <span>Mã voucher quà tặng</span>
+                  <input className="input" value={voucherCode} maxLength={20} onChange={(e) => setVoucherCode(e.target.value)} placeholder="VD: VC-ABCD2345" />
+                </label>
+                <button type="submit" className="btn btn-outline" disabled={act.busy}>Áp voucher</button>
+              </form>
+              <p className="muted small" style={{ margin: 0 }}>Khách có gói còn lần dùng cho dịch vụ nào thì hệ thống tự trừ khi lập hóa đơn. Voucher dùng một lần, phần mệnh giá thừa không bảo lưu.</p>
+            </div>
           )}
 
           {invoice.payments.length > 0 && (

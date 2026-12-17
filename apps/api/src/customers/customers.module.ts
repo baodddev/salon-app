@@ -154,7 +154,7 @@ export class CustomersService {
       if (src.isAnonymous || dst.isAnonymous || src.anonymizedAt || dst.anonymizedAt) throw new BusinessRuleError('IDENTITY', 'Không gộp hồ sơ vãng lai hoặc hồ sơ đã ẩn danh');
       const [srcAcc, dstAcc] = await Promise.all([m.findOneBy(UserAccount, { customer: { id: sourceId } }), m.findOneBy(UserAccount, { customer: { id: targetId } })]);
       if (srcAcc && dstAcc) throw new BusinessRuleError('IDENTITY', 'Cả hai hồ sơ đều có tài khoản — hãy xử lý tài khoản trước khi gộp');
-      for (const t of ['appointments', 'service_sessions', 'invoices', 'complaints', 'consultations']) {
+      for (const t of ['appointments', 'service_sessions', 'invoices', 'complaints', 'consultations', 'customer_packages']) {
         await m.query(`UPDATE ${t} SET "customerId" = $1 WHERE "customerId" = $2`, [targetId, sourceId]);
       }
       if (srcAcc) {

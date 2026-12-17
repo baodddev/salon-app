@@ -1,10 +1,13 @@
 import { Body, Controller, Get, Module, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Min, NotEquals } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min, NotEquals } from 'class-validator';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
 import { BillingService } from './billing.service';
-import { AuthUser, BranchOf, CurrentUser, Roles } from '../common/auth.decorators';
+import { CustomerPackage, ServicePackage, Voucher } from './prepaid.entities';
+import { PrepaidService } from './prepaid.service';
+import { AuthUser, BranchOf, CurrentUser, Public, Roles } from '../common/auth.decorators';
+import { RateLimit } from '../common/rate-limit';
 import { branchScope } from '../common/branch-scope';
 import { InvoiceStatus, PaymentMethod, PromotionType, Role } from '../common/enums';
 import { vnDateString } from '../common/time';
@@ -56,6 +59,32 @@ export class PromotionDto {
 
 export class UpdatePromotionDto extends PartialType(PromotionDto) {}
 
+export class SellPackageDto {
+  @IsInt({ message: '$property phải là số nguyên' }) packageId: number;
+}
+
+export class ApplyVoucherDto {
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) code: string;
+}
+
+export class PackageDto {
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) name: string;
+  @IsInt({ message: '$property phải là số nguyên' }) serviceId: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) sessions: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) validDays: number;
+  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
+}
+
+export class UpdatePackageDto extends PartialType(PackageDto) {}
+
+export class VoucherDto {
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1000, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) value: number;
+  /** Ngày cuối còn dùng được, "YYYY-MM-DD". */
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '$property phải có dạng YYYY-MM-DD' }) expiresOn: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(200, { message: '$property tối đa $constraint1 ký tự' }) note?: string;
+}
+
 const DESK = [Role.OWNER, Role.RECEPTIONIST];
 
 function monthRange(month?: string) {
@@ -68,7 +97,7 @@ function monthRange(month?: string) {
 @ApiTags('billing')
 @Controller()
 export class BillingController {
-  constructor(private readonly svc: BillingService) {}
+  constructor(private readonly svc: BillingService, private readonly prepaid: PrepaidService) {}
 
   @Roles(...DESK) @Get('invoices')
   list(@CurrentUser() u: AuthUser, @Query('date') date?: string, @Query('status') status?: InvoiceStatus, @Query('branchId') branchId?: string) {
@@ -116,6 +145,22 @@ export class BillingController {
     return this.svc.redeemPoints(id, dto.points, u);
   }
 
+  @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/packages')
+  sellPackage(@Param('id', ParseIntPipe) id: number, @Body() dto: SellPackageDto, @CurrentUser() u: AuthUser) {
+    return this.svc.sellPackage(id, dto.packageId, u);
+  }
+
+  @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/vouchers')
+  applyVoucher(@Param('id', ParseIntPipe) id: number, @Body() dto: ApplyVoucherDto, @CurrentUser() u: AuthUser) {
+    return this.svc.applyVoucher(id, dto.code, u);
+  }
+
+  /** QR VietQR đặt cọc cho lịch đang chờ cọc; công khai vì khách đặt lịch không cần đăng nhập. */
+  @Public() @RateLimit(30, 600) @Get('deposit-qr/:code')
+  depositQr(@Param('code') code: string) {
+    return this.svc.depositQr(code);
+  }
+
   @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/payments')
   pay(@Param('id', ParseIntPipe) id: number, @Body() dto: PayDto, @CurrentUser() u: AuthUser) {
     return this.svc.pay(id, dto, u);
@@ -153,12 +198,37 @@ export class BillingController {
   updatePromotion(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePromotionDto, @CurrentUser() u: AuthUser) {
     return this.svc.savePromotion(dto, u, id);
   }
+
+  @Roles(...DESK) @Get('packages')
+  packages() {
+    return this.prepaid.listPackages();
+  }
+
+  @Roles(Role.OWNER) @Post('packages')
+  createPackage(@Body() dto: PackageDto, @CurrentUser() u: AuthUser) {
+    return this.prepaid.savePackage(dto, u);
+  }
+
+  @Roles(Role.OWNER) @Patch('packages/:id')
+  updatePackage(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdatePackageDto, @CurrentUser() u: AuthUser) {
+    return this.prepaid.savePackage(dto, u, id);
+  }
+
+  @Roles(Role.OWNER) @Get('vouchers')
+  vouchers() {
+    return this.prepaid.listVouchers();
+  }
+
+  @Roles(Role.OWNER) @Post('vouchers')
+  issueVoucher(@Body() dto: VoucherDto, @CurrentUser() u: AuthUser) {
+    return this.prepaid.issueVoucher(dto, u);
+  }
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Invoice, InvoiceItem, Payment, Promotion, CommissionLine])],
+  imports: [TypeOrmModule.forFeature([Invoice, InvoiceItem, Payment, Promotion, CommissionLine, ServicePackage, CustomerPackage, Voucher])],
   controllers: [BillingController],
-  providers: [BillingService],
+  providers: [BillingService, PrepaidService],
   exports: [BillingService],
 })
 export class BillingModule {}

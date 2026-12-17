@@ -3,6 +3,7 @@ import { api } from '@salon/shared/api';
 import { date, dateTime, vnd } from '@salon/shared/format';
 import { POSITION_LABEL } from '../../lib/labels';
 import { monthNow, useAction, useLoad } from '../../lib/util';
+import { exportXlsx } from '../../lib/xlsx';
 import type { PayrollDetail as BaseDetail, PayrollRow as BaseRow } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Loading, OkAlert, PageHead } from '../../components/ui';
@@ -99,7 +100,30 @@ export function PayrollPage() {
 
   return (
     <div className="page stack">
-      <PageHead title="Bảng lương" sub="Thực nhận gồm lương cơ bản sau giảm công, hoa hồng đã chốt và các khoản điều chỉnh." actions={<MonthInput month={month} onChange={setMonth} />} />
+      <PageHead
+        title="Bảng lương"
+        sub="Thực nhận gồm lương cơ bản sau giảm công, hoa hồng đã chốt và các khoản điều chỉnh."
+        actions={
+          <>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              disabled={list.length === 0}
+              onClick={() => exportXlsx(`bang-luong_${month}.xlsx`, [{
+                name: `Lương ${month}`,
+                header: ['Mã', 'Nhân viên', 'Vai trò', 'Ca', 'Lương cơ bản', 'Giảm công', 'Lương theo công', 'Hoa hồng', 'Điều chỉnh', 'Thực nhận'],
+                rows: [
+                  ...list.map((r) => [r.code, r.fullName, POSITION_LABEL[r.position], r.shifts, r.baseSalary, r.attendanceDeduction, r.earnedBaseSalary, r.commission, r.adjustments, r.net]),
+                  ['', 'Tổng', '', '', sum('baseSalary'), sum('attendanceDeduction'), sum('earnedBaseSalary'), sum('commission'), sum('adjustments'), sum('net')],
+                ],
+              }])}
+            >
+              Xuất Excel
+            </button>
+            <MonthInput month={month} onChange={setMonth} />
+          </>
+        }
+      />
       <ErrorAlert error={rows.error} />
       {rows.loading && !rows.data && <Loading />}
       <div className="card flush table-wrap">

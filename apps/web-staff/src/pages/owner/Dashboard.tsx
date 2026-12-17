@@ -4,10 +4,15 @@ import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, COMPLAINT_STATUS, dateTime, shortDay, todayVN, vnd } from '@salon/shared/format';
 import { EQUIPMENT_STATUS, POSITION_LABEL } from '../../lib/labels';
 import { addDays, useLoad } from '../../lib/util';
-import type { Summary } from '../../lib/types';
+import { exportXlsx, rangeTag } from '../../lib/xlsx';
+import { useStaffBranch } from '../../layout/StaffLayout';
+import type { BranchComparison, CustomerAnalysis, Summary } from '../../lib/types';
 import { Empty, ErrorAlert, Kpi, Loading, PageHead, Section, Segmented, StatusBadge } from '../../components/ui';
 
 type Preset = 'today' | 'month' | 'custom';
+
+/** Khách quá số ngày này chưa quay lại thì vào danh sách chăm sóc. */
+const INACTIVE_DAYS = 60;
 
 const million = (n: number) => `${(n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 })} tr`;
 
@@ -24,9 +29,39 @@ export function Dashboard() {
   const [from, setFrom] = useState(today.slice(0, 8) + '01');
   const [to, setTo] = useState(today);
   const range = preset === 'today' ? { from: today, to: today } : preset === 'month' ? { from: today.slice(0, 8) + '01', to: today } : { from, to };
-  const sum = useLoad(() => api<Summary>('/reports/summary', { query: range }), [range.from, range.to]);
-  const cancels = useLoad(() => api<Cancellation[]>('/reports/cancellations', { query: range }), [range.from, range.to]);
+  // Chủ salon lọc theo một chi nhánh hoặc xem toàn hệ thống ('' = tất cả).
+  const { branches } = useStaffBranch();
+  const [branchId, setBranchId] = useState('');
+  const query = { ...range, branchId };
+  const sum = useLoad(() => api<Summary>('/reports/summary', { query }), [range.from, range.to, branchId]);
+  const cancels = useLoad(() => api<Cancellation[]>('/reports/cancellations', { query }), [range.from, range.to, branchId]);
+  const compare = useLoad(() => api<BranchComparison>('/reports/branches', { query: range }), [range.from, range.to]);
+  const customers = useLoad(() => api<CustomerAnalysis>('/reports/customers', { query: { ...query, inactiveDays: INACTIVE_DAYS } }), [range.from, range.to, branchId]);
   const s = sum.data;
+  const scopeName = branchId ? branches.find((b) => String(b.id) === branchId)?.name ?? 'Chi nhánh' : 'Toàn hệ thống';
+
+  async function exportRevenue() {
+    if (!s) return;
+    const c = compare.data;
+    const cu = customers.data;
+    await exportXlsx(`bao-cao-doanh-thu_${rangeTag(s.from, s.to)}${branchId ? `_cn${branchId}` : ''}.xlsx`, [
+      {
+        name: 'Tổng quan',
+        header: ['Chỉ tiêu', 'Giá trị'],
+        rows: [
+          ['Phạm vi', scopeName], ['Từ ngày', s.from], ['Đến ngày', s.to],
+          ['Doanh thu', s.revenue], ['Số hóa đơn', s.invoices], ['Giảm giá', s.discounts], ['Chi phí', s.expenses],
+          ['Hoa hồng', s.commissions], ['Lợi nhuận ước tính', s.profitEstimate],
+          ...(cu ? [['Khách trong kỳ', cu.customers], ['Khách quay lại', cu.returning], ['Giá trị TB mỗi khách', cu.averagePerCustomer]] as [string, number][] : []),
+        ],
+      },
+      { name: 'Theo ngày', header: ['Ngày', 'Doanh thu', 'Số hóa đơn'], rows: s.byDay.map((d) => [d.date, d.revenue, d.invoices]) },
+      { name: 'Theo dịch vụ', header: ['Dịch vụ', 'Lượt', 'Doanh thu'], rows: s.byService.map((d) => [d.name, d.count, d.revenue]) },
+      { name: 'Theo nhân viên', header: ['Mã', 'Nhân viên', 'Vai trò', 'Lượt thợ chính', 'Lượt thợ phụ', 'Doanh thu', 'Hoa hồng'], rows: s.byEmployee.map((e) => [e.code, e.fullName, POSITION_LABEL[e.position], e.leadCount, e.assistCount, e.revenue, e.commission]) },
+      ...(c ? [{ name: 'Theo chi nhánh', header: ['Mã', 'Chi nhánh', 'Doanh thu', 'Số hóa đơn', 'Số khách', 'Hoa hồng'], rows: [...c.branches.map((b) => [b.code, b.name, b.revenue, b.invoices, b.customers, b.commission]), ['', 'Toàn hệ thống', c.total.revenue, c.total.invoices, c.total.customers, c.total.commission]] }] : []),
+      ...(cu ? [{ name: 'Khách lâu không quay lại', header: ['Mã', 'Khách', 'SĐT', 'Lần cuối', 'Số ngày', 'Số lần ghé', 'Tổng chi tiêu'], rows: cu.inactive.map((k) => [k.code, k.fullName, k.phone, k.lastVisitAt.slice(0, 10), k.daysSince, k.visitCount, k.totalSpend]) }] : []),
+    ]);
+  }
   const label = preset === 'today' ? 'hôm nay' : preset === 'month' ? `tháng ${Number(today.slice(5, 7))}` : `${range.from.split('-').reverse().join('/')} – ${range.to.split('-').reverse().join('/')}`;
 
   return (
@@ -35,6 +70,15 @@ export function Dashboard() {
         eyebrow={`${shortDay(today)} · Dữ liệu ${label}`}
         title="Tổng quan kinh doanh"
         actions={
+          <>
+          <label className="row" style={{ gap: 8 }}>
+            <span className="small">Chi nhánh</span>
+            <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+              <option value="">Toàn hệ thống</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </label>
+          <button type="button" className="btn btn-outline btn-sm" disabled={!s} onClick={exportRevenue}>Xuất Excel</button>
           <Segmented<Preset>
             label="Khoảng thời gian"
             value={preset}
@@ -45,6 +89,7 @@ export function Dashboard() {
               { value: 'custom', label: 'Tùy chọn' },
             ]}
           />
+          </>
         }
       />
       {preset === 'custom' && (
@@ -121,6 +166,9 @@ export function Dashboard() {
               </div>
             )}
           </Section>
+
+          <BranchCompare data={compare.data} error={compare.error} />
+          <CustomerPanel data={customers.data} error={customers.error} />
 
           <div className="grid" style={{ ['--min' as string]: '300px' }}>
             <Section title="Khung giờ đông khách">
@@ -268,5 +316,84 @@ function BusyHours({ s }: { s: Summary }) {
         );
       })}
     </div>
+  );
+}
+
+const pct = (r: number) => `${(r * 100).toLocaleString('vi-VN', { maximumFractionDigits: 1 })}%`;
+
+function BranchCompare({ data, error }: { data: BranchComparison | null; error: string | null }) {
+  const top = Math.max(1, ...(data?.branches ?? []).map((b) => b.revenue));
+  return (
+    <Section title="So sánh chi nhánh">
+      <ErrorAlert error={error} />
+      {data && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Chi nhánh</th><th className="num">Doanh thu</th><th className="num">Số hóa đơn</th><th className="num">Số khách</th><th className="num">Hoa hồng</th></tr></thead>
+            <tbody>
+              {data.branches.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.name} <span className="muted small">{b.code}</span>
+                    <div className="hbar thin" aria-hidden="true"><div style={{ width: `${(b.revenue / top) * 100}%` }} /></div>
+                  </td>
+                  <td className="num">{vnd(b.revenue)}</td>
+                  <td className="num">{b.invoices}</td>
+                  <td className="num">{b.customers}</td>
+                  <td className="num">{vnd(b.commission)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td><strong>Toàn hệ thống</strong></td>
+                <td className="num"><strong>{vnd(data.total.revenue)}</strong></td>
+                <td className="num"><strong>{data.total.invoices}</strong></td>
+                <td className="num"><strong>{data.total.customers}</strong></td>
+                <td className="num"><strong>{vnd(data.total.commission)}</strong></td>
+              </tr>
+            </tbody>
+          </table>
+          <p className="muted small" style={{ margin: '8px 0 0' }}>Số khách toàn hệ thống đếm mỗi khách một lần, nên có thể nhỏ hơn tổng các chi nhánh nếu khách ghé nhiều chi nhánh.</p>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function CustomerPanel({ data, error }: { data: CustomerAnalysis | null; error: string | null }) {
+  return (
+    <Section title="Phân tích khách hàng">
+      <ErrorAlert error={error} />
+      {data && (
+        <div className="stack">
+          <div className="kpi-grid">
+            <Kpi label="Khách trong kỳ" value={data.customers} sub="Khách có hồ sơ đã thanh toán" />
+            <Kpi label="Tỷ lệ khách quay lại" value={pct(data.returningRate)} sub={`${data.returning}/${data.customers} khách đã từng thanh toán trước kỳ`} tone="gold" />
+            <Kpi label="Giá trị TB mỗi khách" value={vnd(data.averagePerCustomer)} sub="Doanh thu ÷ số khách trong kỳ" />
+          </div>
+          <h3 className="step-title">Khách hơn {data.inactiveDays} ngày chưa quay lại</h3>
+          {data.inactive.length === 0 ? (
+            <p className="muted small">Không có khách nào.</p>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Khách</th><th>SĐT</th><th>Lần cuối</th><th className="num">Số ngày</th><th className="num">Lần ghé</th><th className="num">Tổng chi tiêu</th></tr></thead>
+                <tbody>
+                  {data.inactive.map((k) => (
+                    <tr key={k.id}>
+                      <td>{k.fullName} <span className="muted small">{k.code}</span></td>
+                      <td>{k.phone}</td>
+                      <td className="small">{dateTime(k.lastVisitAt)}</td>
+                      <td className="num">{k.daysSince}</td>
+                      <td className="num">{k.visitCount}</td>
+                      <td className="num">{vnd(k.totalSpend)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <p className="muted small" style={{ margin: '8px 0 0' }}>Hiển thị tối đa 100 khách, chi tiêu nhiều nhất trước.</p>
+            </div>
+          )}
+        </div>
+      )}
+    </Section>
   );
 }
