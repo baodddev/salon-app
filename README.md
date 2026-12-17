@@ -14,8 +14,9 @@
 - **Web khách:** xem dịch vụ và stylist, đặt lịch vãng lai hoặc bằng tài khoản, chọn chi nhánh và khung giờ, quản lý và đặt lại lịch. Khách có hóa đơn đã thanh toán có thể đánh giá thợ. Trang đặt lịch hiển thị đánh giá và ảnh trước/sau của stylist. Giao diện hỗ trợ tiếng Việt và tiếng Anh.
 - **Tài khoản và thành viên:** xác minh số điện thoại bằng OTP khi đăng ký, đăng nhập và liên kết Google khi đã cấu hình. Hệ thống tích điểm, xếp hạng thành viên theo mức chi tiêu và cho phép đổi điểm thành giảm giá trên hóa đơn tại quầy.
 - **Lễ tân và phục vụ:** quản lý lịch theo thợ và chi nhánh, hàng chờ walk-in, check-in, phân công và ghế phục vụ. Bảng lễ tân cập nhật realtime khi có lịch mới, khách check-in hoặc phiên hoàn tất.
-- **Hóa đơn và thanh toán:** thu và hoàn cọc, ghi nhận tiền mặt và xác nhận chuyển khoản, áp dụng khuyến mãi, lập và hủy hóa đơn.
-- **Quản lý vận hành:** phân quyền dữ liệu theo chi nhánh, quản lý ca làm, chấm công PIN/QR, tính lương và hoa hồng. Kho theo chi nhánh hỗ trợ chuyển kho, cảnh báo sắp hết, gợi ý nhập theo mức tiêu thụ 30 ngày và gắn nhà cung cấp vào phiếu nhập. Có quản lý thiết bị, chi phí, tư vấn, khiếu nại và báo cáo.
+- **Hóa đơn và thanh toán:** thu và hoàn cọc, hiển thị VietQR cho lịch chờ đặt cọc khi đã cấu hình tài khoản nhận, ghi nhận tiền mặt và xác nhận chuyển khoản. Tại quầy có thể áp dụng khuyến mãi, bán gói dịch vụ trả trước, dùng lượt còn lại của gói và áp voucher quà tặng vào hóa đơn. Chủ salon có thể phát hành voucher dùng một lần. Hỗ trợ lập, hủy và in hóa đơn hoặc lưu PDF qua trình duyệt.
+- **Quản lý vận hành:** phân quyền dữ liệu theo chi nhánh, quản lý ca làm, chấm công PIN/QR, tính lương và hoa hồng. Kho theo chi nhánh hỗ trợ chuyển kho, cảnh báo sắp hết, gợi ý nhập theo mức tiêu thụ 30 ngày và gắn nhà cung cấp vào phiếu nhập. Có quản lý thiết bị, chi phí, tư vấn và khiếu nại.
+- **Báo cáo:** xem doanh thu và đối chiếu chi nhánh. Xuất Excel cho báo cáo doanh thu, hoa hồng và bảng lương.
 
 ## Ảnh màn hình
 
@@ -25,10 +26,10 @@
 |---|---|
 | ![Chọn chi nhánh và dịch vụ trên web khách](docs/screenshots/customer-booking-branch.png) | ![Bảng lịch có lịch hẹn và ca làm theo thợ](docs/screenshots/staff-today-board.png) |
 
-- **Web khách** · [Đánh giá và ảnh trước/sau](docs/screenshots/customer-stylist-portfolio.png) · [Tài khoản và lịch sử dịch vụ](docs/screenshots/customer-account.png)
-- **Web nhân viên** · [Chấm công tại quầy](docs/screenshots/staff-attendance.png) · [Nhập kho và nhà cung cấp](docs/screenshots/staff-inventory-supplier.png) · [Quản lý chi nhánh](docs/screenshots/staff-branches.png) · [Lịch theo thợ](docs/screenshots/staff-stylist-calendar.png) · [Bảng lương](docs/screenshots/staff-payroll.png)
+- **Web khách** · [Xác nhận đặt cọc VietQR](docs/screenshots/customer-vietqr-deposit.png) · [Đánh giá và ảnh trước/sau](docs/screenshots/customer-stylist-portfolio.png) · [Tài khoản và lịch sử dịch vụ](docs/screenshots/customer-account.png)
+- **Web nhân viên** · [Gói dịch vụ và voucher trên hóa đơn](docs/screenshots/staff-invoice-package-voucher.png) · [Báo cáo theo chi nhánh](docs/screenshots/staff-branch-reports.png) · [Chấm công tại quầy](docs/screenshots/staff-attendance.png) · [Nhập kho và nhà cung cấp](docs/screenshots/staff-inventory-supplier.png) · [Quản lý chi nhánh](docs/screenshots/staff-branches.png) · [Lịch theo thợ](docs/screenshots/staff-stylist-calendar.png) · [Bảng lương](docs/screenshots/staff-payroll.png)
 
-Ảnh tóc trong portfolio là dữ liệu mẫu để minh họa cách giao diện hiển thị cặp trước/sau. [Ảnh của Ron Lach](https://www.pexels.com/photo/back-view-of-a-woman-s-hair-9489719/) · [Ảnh của daria](https://www.pexels.com/photo/elegant-long-wavy-hair-in-natural-light-38714663/)
+Ảnh VietQR dùng tài khoản ngân hàng demo. Ảnh tóc trong portfolio là dữ liệu mẫu để minh họa cách giao diện hiển thị cặp trước/sau. [Ảnh của Ron Lach](https://www.pexels.com/photo/back-view-of-a-woman-s-hair-9489719/) · [Ảnh của daria](https://www.pexels.com/photo/elegant-long-wavy-hair-in-natural-light-38714663/)
 
 ## Chạy thử
 
@@ -85,6 +86,10 @@ Chưa có Client ID thì nút Google tự ẩn, mọi chức năng khác vẫn c
    - `apps/web-customer/.env` → `VITE_GOOGLE_CLIENT_ID=...`
    - `.env` ở thư mục gốc → `GOOGLE_CLIENT_ID=...` (cho `docker compose`, truyền vào cả API và bản build web khách)
 6. Khởi động lại API và web khách (Docker: `docker compose up -d --build`).
+
+### Đặt cọc qua VietQR (tùy chọn)
+
+Đặt `VIETQR_BANK_BIN`, `VIETQR_ACCOUNT_NO` và `VIETQR_ACCOUNT_NAME` trong `apps/api/.env` khi chạy API trực tiếp hoặc trong `.env` ở thư mục gốc khi chạy Docker. Màn hình xác nhận lịch cần cọc hiển thị QR, số tiền và nội dung chuyển khoản. Lễ tân xác nhận đã nhận cọc trên hệ thống.
 
 ### Tài khoản mẫu
 
@@ -148,5 +153,4 @@ Tham số nghiệp vụ (giờ mở cửa, 2 giờ, 15 phút, ngưỡng no-show�
 - OTP, giới hạn tần suất và cache AuthGuard lưu trong bộ nhớ, chỉ đúng khi chạy một instance API.
 - Khách walk-in không để lại thông tin được gắn vào hồ sơ chung “Khách vãng lai”.
 - Nhắc lịch (FR-25) hỗ trợ email khi cấu hình SMTP. Khi chưa cấu hình kênh gửi, API ghi log và web khách hiển thị thông báo.
-- Luồng đặt cọc và xác nhận chuyển khoản hiện có chưa tích hợp VietQR. Khuyến mãi hiện có chưa bao gồm luồng phát và đổi mã voucher riêng.
 - `DB_SYNC=true` tự tạo bảng khi phát triển; triển khai thật nên tắt và dùng migration.
