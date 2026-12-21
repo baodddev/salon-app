@@ -1,0 +1,2 @@
+# Script sh chạy trong container Linux: giữ LF kể cả khi checkout trên Windows (CRLF làm "set -eu" lỗi).
+*.sh text eol=lf

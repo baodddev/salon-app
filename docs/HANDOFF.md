@@ -6,35 +6,44 @@ Tài liệu bàn giao cho người tiếp nhận dự án. Đọc mục 1 và 2 
 
 | Phần | Trạng thái |
 |---|---|
-| Backend NestJS (`backend/`) | Hoàn chỉnh cho phạm vi đã chốt. `tsc` pass, 23 unit test và 8 kịch bản e2e đã pass sau khi seed lại. |
-| Web khách (`web-customer/`) | Hoàn chỉnh: trang chủ, đặt lịch không cần tài khoản, đăng ký, đăng nhập, tài khoản, quên mật khẩu, đổi mật khẩu, chính sách, 404, dark mode. `npm run build` pass. Đã test Playwright ở 1440px và 375px. |
-| Web nhân viên (`web-staff/`) | Hoàn chỉnh cho lễ tân, chủ salon và thợ (lịch, phiên phục vụ, hóa đơn, khách hàng, khiếu nại, kho, dashboard, nhân viên, ca, dịch vụ, hoa hồng, khuyến mãi, thiết bị, chi phí, nhật ký, ngày/ca/hoa hồng của thợ). `npm run build` pass. |
-| Trang tài khoản nhân viên | **Đã hoàn thành.** Đã gắn router trong `web-staff/src/App.tsx`, bổ sung `ForcePasswordGuard`, trang lỗi 403 / 404, liên kết điều hướng hồ sơ, đã chạy kiểm thử Playwright tự động và chụp ảnh 1440px / 375px cho cả light và dark mode. |
+| Backend NestJS (`apps/api/`) | Hoàn chỉnh cho phạm vi đã chốt. `tsc` pass, 23 unit test và 8 kịch bản e2e đã pass sau khi seed lại. |
+| Web khách (`apps/web-customer/`) | Hoàn chỉnh: trang chủ, đặt lịch không cần tài khoản, đăng ký, đăng nhập, tài khoản, quên mật khẩu, đổi mật khẩu, chính sách, 404, dark mode. `npm run build` pass. Đã test Playwright ở 1440px và 375px. |
+| Web nhân viên (`apps/web-staff/`) | Hoàn chỉnh cho lễ tân, chủ salon và thợ (lịch, phiên phục vụ, hóa đơn, khách hàng, khiếu nại, kho, dashboard, nhân viên, ca, dịch vụ, hoa hồng, khuyến mãi, thiết bị, chi phí, nhật ký, ngày/ca/hoa hồng của thợ). `npm run build` pass. |
+| Trang tài khoản nhân viên | **Đã hoàn thành.** Đã gắn router trong `apps/web-staff/src/App.tsx`, bổ sung `ForcePasswordGuard`, trang lỗi 403 / 404, liên kết điều hướng hồ sơ, đã chạy kiểm thử Playwright tự động và chụp ảnh 1440px / 375px cho cả light và dark mode. |
 | Canvas thiết kế (7 artboard, có dark mode) | Hoàn chỉnh. Design system "Atelier Luxury Haircare" nằm trong artifact riêng. |
 
 ## 2. Chạy dự án
 
-Yêu cầu: Node 20+, PostgreSQL 16 (có `docker-compose.yml` ở gốc).
+Yêu cầu: Node 20+, PostgreSQL 16 (có `docker-compose.yml` ở gốc). Mọi lệnh dưới đây chạy từ thư mục gốc repo.
+
+**Cách 1: toàn bộ bằng Docker** (API, hai web, CSDL, sao lưu; tự tạo dữ liệu mẫu khi CSDL trống):
 
 ```bash
-# 1. Cơ sở dữ liệu
-docker compose up -d                  # Postgres 16 + sao lưu định kỳ; hoặc tự cài Postgres 16
+docker compose up -d --build          # web khách :5173, web nhân viên :5174, Swagger http://localhost:3000/api/docs
+```
+
+**Cách 2: chạy code bằng npm** (mỗi app một terminal, đều mở ở thư mục gốc):
+
+```bash
+# 1. Cơ sở dữ liệu (cổng 5432; hoặc tự cài Postgres 16 với user/mật khẩu/CSDL salon)
+docker compose up -d db
 
 # 2. Backend (cổng 3000)
-cd backend
-cp .env.example .env                  # chỉnh DB_* nếu cần
-npm install
-npm run seed -- --reset               # tạo dữ liệu mẫu
+cp apps/api/.env.example apps/api/.env    # chỉnh DB_* nếu cần
+cd apps/api && npm install
+npm run seed -- --reset               # xóa và tạo lại dữ liệu mẫu
 npm run start:dev                     # Swagger: http://localhost:3000/api/docs
 
 # 3. Web khách (cổng 5173)
-cd web-customer && npm install && npm run dev
+cd apps/web-customer && npm install && npm run dev
 
 # 4. Web nhân viên (cổng 5174)
-cd web-staff && npm install && npm run dev
+cd apps/web-staff && npm install && npm run dev
 ```
 
-Kiểm tra: `cd backend && npm test` (unit) và `npm run test:e2e` (cần backend đang chạy hoặc để test tự khởi tạo DB theo cấu hình).
+Sau khi đã `npm install` cả ba app và seed, có thể chạy cả ba bằng một lệnh: `npm run dev` ở thư mục gốc (`scripts/dev.sh`, cần bash; tự bật CSDL và tạo `apps/api/.env`, `npm run stop` để dừng).
+
+Kiểm tra: `cd apps/api && npm test` (unit, không cần CSDL) và `npm run test:e2e` (cần CSDL đã chạy `npm run seed -- --reset`, không cần bật backend).
 
 ## 3. Tài khoản mẫu
 
@@ -58,7 +67,7 @@ Mật khẩu mặc định của mọi tài khoản seed là `123456`, trừ cá
 
 ## 5. Tiến độ hoàn thành các việc dang dở
 
-1. **Gắn router cho trang tài khoản nhân viên** trong `web-staff/src/App.tsx`: **[ĐÃ HOÀN THÀNH]**
+1. **Gắn router cho trang tài khoản nhân viên** trong `apps/web-staff/src/App.tsx`: **[ĐÃ HOÀN THÀNH]**
    - Đã khai báo và import đầy đủ:
      - `pages/ChangePasswordPage.tsx` (route `/doi-mat-khau`)
      - `pages/ProfilePage.tsx` (route `/ho-so`, gọi `GET/PATCH /employees/me`)
@@ -68,18 +77,18 @@ Mật khẩu mặc định của mọi tài khoản seed là `123456`, trừ cá
      - `pages/ForgotPasswordPage.tsx` (route `/quen-mat-khau`, liên kết từ form đăng nhập)
      - `pages/ErrorPages.tsx` (403 Forbidden khi truy cập trái vai trò, 404 NotFound khi đường dẫn lạ).
    - Đã thêm guard bắt buộc `ForcePasswordGuard`: tài khoản có `mustChangePassword = true` bị chặn và tự động chuyển về `/doi-mat-khau` cho đến khi hoàn thành đổi mật khẩu.
-   - Đã cập nhật `NAV` trong `web-staff/src/lib/nav.ts` và header nhân viên trong `StaffLayout.tsx` để truy cập trang hồ sơ cá nhân.
-   - Đã viết kịch bản Playwright e2e (`web-staff/e2e-verify.mjs`, lệnh `npm run test:e2e` trong `web-staff`), kiểm thử toàn diện các luồng trên và chụp đầy đủ ảnh màn hình desktop (1440px) / mobile (375px) ở cả chế độ sáng (light) và tối (dark) lưu vào `docs/screenshots/`.
+   - Đã cập nhật `NAV` trong `apps/web-staff/src/lib/nav.ts` và header nhân viên trong `StaffLayout.tsx` để truy cập trang hồ sơ cá nhân.
+   - Đã viết kịch bản Playwright e2e (`apps/web-staff/e2e-verify.mjs`, lệnh `npm run test:e2e` trong `apps/web-staff`), kiểm thử toàn diện các luồng trên và chụp đầy đủ ảnh màn hình desktop (1440px) / mobile (375px) ở cả chế độ sáng (light) và tối (dark) lưu vào `docs/screenshots/`.
 2. **Kiểm tra build web-staff**: **[ĐÃ HOÀN THÀNH]**
    - `npm run build` ở `web-staff` pass 100% không lỗi (88 modules transformed).
 3. **Cấu hình TypeORM Migration và DB_SYNC**: **[ĐÃ HOÀN THÀNH]**
-   - Đã tạo `backend/src/data-source.ts` và bổ sung các script vào `backend/package.json`:
+   - Đã tạo `apps/api/src/data-source.ts` và bổ sung các script vào `apps/api/package.json`:
      - `npm run migration:generate`
      - `npm run migration:run`
      - `npm run migration:revert`
      - `npm run migration:show`
-   - Đã sinh migration khởi tạo `InitialSchema` trong `backend/src/migrations/`.
-   - Đã kiểm tra chạy với `DB_SYNC=false` trong `backend/.env`, toàn bộ 23 unit test và 8 kịch bản e2e của backend đều vượt qua.
+   - Đã sinh migration khởi tạo `InitialSchema` trong `apps/api/src/migrations/`.
+   - Đã kiểm tra chạy với `DB_SYNC=false` trong `apps/api/.env`, toàn bộ 23 unit test và 8 kịch bản e2e của backend đều vượt qua.
 
 ## 6. Ghi chú triển khai và giới hạn đã biết
 
@@ -93,7 +102,7 @@ Mật khẩu mặc định của mọi tài khoản seed là `123456`, trừ cá
 - BR-14: dịch vụ khai báo `requiredEquipment` (loại thiết bị). Khi tìm giờ, số máy `IN_USE` cùng loại phải lớn hơn số lịch khác đang dùng trong khung đó; máy hỏng/bảo trì không được tính.
 - FR-24: check-in/walk-in tự xếp ghế cắt (`GHE-xx`) còn trống và dùng được. Lễ tân đổi ghế trên trang Phiên phục vụ.
 - FR-25: mỗi 5 phút backend gửi nhắc cho lịch BOOKED/CONFIRMED sắp diễn ra trong `REMINDER_HOURS` giờ (mặc định 24), mỗi lịch một lần (đổi giờ thì nhắc lại). Kênh SMS/Zalo là **giả lập**: ghi log `[NhacLich]`, ghi nhật ký `APPOINTMENT_REMINDER` và hiện popup trên web khách. Muốn gửi thật, gọi API nhà mạng trong `AppointmentsService.sendReminders`.
-- NFR-09: service `backup` trong `docker-compose.yml` dump CSDL vào `./backups` mỗi 24 giờ và giữ 14 ngày. Sao lưu ngay: `docker compose run --rm backup sh /backup.sh /backups`. Khôi phục: `docker compose exec -T db pg_restore -U salon -d salon --clean < backups/salon-<thời điểm>.dump`.
+- NFR-09: service `backup` trong `docker-compose.yml` dump CSDL vào `./backups` mỗi 24 giờ và giữ 14 ngày. Sao lưu ngay: `docker compose run --rm --entrypoint sh backup /backup.sh /backups`. Khôi phục: `docker compose exec -T db pg_restore -U salon -d salon --clean < backups/salon-<thời điểm>.dump`.
 - Một số thông báo lỗi từ class-validator vẫn bằng tiếng Anh.
 
 ## 7. Cấu trúc thư mục
