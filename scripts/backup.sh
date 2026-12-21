@@ -1,6 +1,6 @@
 #!/bin/sh
 # Sao lưu CSDL salon (NFR-09). Dùng biến PGHOST/PGUSER/PGPASSWORD/PGDATABASE.
-#   Chạy tay từ máy dev:  docker compose run --rm backup sh /backup.sh /backups
+#   Chạy tay từ máy dev:  docker compose run --rm --entrypoint sh backup /backup.sh /backups
 set -eu
 dir="${1:-./backups}"
 mkdir -p "$dir"
