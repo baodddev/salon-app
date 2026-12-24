@@ -24,6 +24,33 @@ interface DepositQr {
   accountName: string;
 }
 
+function CopyButton({ value, label }: { value: string; label?: string }) {
+  const { language } = useLanguage();
+  const vi = language === 'vi';
+  const [copied, setCopied] = useState(false);
+
+  async function handleCopy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Clipboard unavailable in restricted context
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      className="copy-btn"
+      onClick={handleCopy}
+      aria-label={label ? `${vi ? 'Sao chép' : 'Copy'} ${label}` : undefined}
+    >
+      {copied ? (vi ? 'Đã chép' : 'Copied') : (vi ? 'Sao chép' : 'Copy')}
+    </button>
+  );
+}
+
 /** QR VietQR đặt cọc: quét bằng ứng dụng ngân hàng ra đúng số tiền và nội dung chuyển khoản. */
 function DepositQrCard({ code }: { code: string }) {
   const { language } = useLanguage();
@@ -65,12 +92,18 @@ function DepositQrCard({ code }: { code: string }) {
         <dd className="text-sm">
           {vi ? 'Số tiền' : 'Amount'}: <strong className="tabular">{vnd(info.amount)}</strong>
         </dd>
-        <dd className="text-sm">
-          {vi ? 'Số tài khoản' : 'Account'}: <strong className="tabular">{info.accountNo}</strong>
-          {info.accountName ? `, ${info.accountName}` : ''}
+        <dd className="text-sm copy-row">
+          <span>
+            {vi ? 'Số tài khoản' : 'Account'}: <strong className="tabular">{info.accountNo}</strong>
+            {info.accountName ? `, ${info.accountName}` : ''}
+          </span>
+          <CopyButton value={info.accountNo} label={vi ? 'số tài khoản' : 'account number'} />
         </dd>
-        <dd className="text-sm">
-          {vi ? 'Nội dung' : 'Transfer note'}: <strong>{info.content}</strong>
+        <dd className="text-sm copy-row">
+          <span>
+            {vi ? 'Nội dung' : 'Transfer note'}: <strong>{info.content}</strong>
+          </span>
+          <CopyButton value={info.content} label={vi ? 'nội dung chuyển khoản' : 'transfer note'} />
         </dd>
       </dl>
     </div>
@@ -125,7 +158,10 @@ export default function BookingConfirmation({
       <dl className="confirm-grid">
         <div>
           <dt>{t('text026')}</dt>
-          <dd className="confirm-code">{appt.code}</dd>
+          <dd className="copy-row">
+            <span className="confirm-code">{appt.code}</span>
+            <CopyButton value={appt.code} label={t('text026')} />
+          </dd>
         </div>
 
         <div>

@@ -40,6 +40,7 @@ export interface BookingState {
 }
 
 export type BookingAction =
+  | { type: 'SYNC_DEFAULT_BRANCH'; branchId: number }
   | { type: 'SELECT_BRANCH'; branchId: number; language: Language }
   | { type: 'SET_AUDIENCE'; audience: 'LONG' | 'SHORT' }
   | {
@@ -112,6 +113,16 @@ export function isPastSlot(dateYmd: string, timeHm: string, nowMs = Date.now()):
 
 export function effectiveSlotAvailable(slot: Slot, dateYmd: string, nowMs = Date.now()): boolean {
   return slot.available && !isPastSlot(dateYmd, slot.time, nowMs);
+}
+
+export function computeEndTime(startHm: string | null, durationMinutes: number): string | null {
+  if (!startHm || durationMinutes <= 0) return null;
+  const parts = startHm.split(':').map(Number);
+  if (parts.length !== 2 || !Number.isFinite(parts[0]) || !Number.isFinite(parts[1])) return null;
+  const totalMins = parts[0] * 60 + parts[1] + durationMinutes;
+  const hh = Math.floor(totalMins / 60) % 24;
+  const mm = totalMins % 60;
+  return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 }
 
 export function effectiveSlotReason(slot: Slot, dateYmd: string, language: Language, nowMs = Date.now()): string | undefined {
@@ -198,6 +209,15 @@ function clearFieldError(
 
 export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
   switch (action.type) {
+    case 'SYNC_DEFAULT_BRANCH': {
+      if (state.branchId !== null) return state;
+      return {
+        ...state,
+        branchId: action.branchId,
+        fieldErrors: clearFieldError(state.fieldErrors, 'branch'),
+      };
+    }
+
     case 'SELECT_BRANCH': {
       if (state.branchId === action.branchId) return state;
       const hadTime = state.time;
@@ -515,6 +535,8 @@ export function deriveBooking(
     deps.isCustomer ||
     (state.guest.fullName.trim().length >= 2 && PHONE_RE.test(normalizePhone(state.guest.phone)));
 
+  const servicesDone = branch !== null && pickedServiceIds.length > 0 && staleServiceIds.length === 0;
+
   return {
     branch,
     branchStylists,
@@ -530,9 +552,9 @@ export function deriveBooking(
     depositRequired,
     validSelectedTime,
     stepDone: {
-      services: branch !== null && pickedServiceIds.length > 0 && staleServiceIds.length === 0,
-      stylist: branch !== null && !hasStaleStylist,
-      slot: validSelectedTime,
+      services: servicesDone,
+      stylist: servicesDone && !hasStaleStylist,
+      slot: servicesDone && validSelectedTime,
       contact: guestReady && state.consent,
     },
   };

@@ -54,11 +54,16 @@ export default function SiteHeader({ theme, onToggleTheme }: Props) {
             {brandName}
           </Link>
           <nav aria-label={t('text085')} className="site-nav">
-            {NAV.map((item) => (
-              <Link key={item.to} to={item.to}>
-                {language === 'vi' ? item.vi : item.en}
-              </Link>
-            ))}
+            {NAV.map((item) => {
+              const isCurrent = item.to.startsWith('/#')
+                ? pathname === '/' && hash === item.to.slice(1)
+                : pathname === item.to;
+              return (
+                <Link key={item.to} to={item.to} aria-current={isCurrent ? 'page' : undefined}>
+                  {language === 'vi' ? item.vi : item.en}
+                </Link>
+              );
+            })}
           </nav>
         </div>
 
@@ -88,7 +93,11 @@ export default function SiteHeader({ theme, onToggleTheme }: Props) {
               </NavLink>
             )}
           </div>
-          <Link to="/dat-lich" className="btn btn-primary">
+          <Link
+            to="/dat-lich"
+            className="btn btn-primary"
+            aria-current={pathname === '/dat-lich' ? 'page' : undefined}
+          >
             {t('text090')}
           </Link>
           <button

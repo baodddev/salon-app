@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 // Tests pure Booking state machine transitions via TypeScript transpile or Node strip-types
 import {
   bookingReducer,
+  computeEndTime,
   createInitialBookingState,
   deriveBooking,
   effectiveSlotAvailable,
@@ -271,5 +272,56 @@ describe('booking-machine', () => {
     assert.equal(state.guest.phone, '0901 234 567');
     assert.equal(state.note, 'Cắt tầng nhẹ');
     assert.equal(state.consent, true);
+  });
+
+  it('auto-selects default branch only when none is set and gates stepDone logically', () => {
+    let state = createInitialBookingState({
+      branchId: null,
+      serviceIds: [],
+      stylistId: null,
+      date: FUTURE_DATE,
+      time: null,
+    });
+
+    state = bookingReducer(state, { type: 'SYNC_DEFAULT_BRANCH', branchId: 1 });
+    assert.equal(state.branchId, 1);
+    assert.equal(state.slotResetNotice, null);
+
+    // Must not override an already-selected branch
+    state = bookingReducer(state, { type: 'SYNC_DEFAULT_BRANCH', branchId: 2 });
+    assert.equal(state.branchId, 1);
+
+    // Stylist step must not appear done before at least one service is picked
+    let derived = deriveBooking(state, {
+      branches: [BRANCH_1, BRANCH_2],
+      services: [SVC_CUT, SVC_COLOR],
+      allStylists: [STYLIST_A, STYLIST_B],
+      info: INFO,
+      isCustomer: false,
+      nowMs: NOW_MS,
+    });
+    assert.equal(derived.stepDone.services, false);
+    assert.equal(derived.stepDone.stylist, false);
+
+    state = bookingReducer(state, {
+      type: 'TOGGLE_SERVICE',
+      serviceId: 1,
+      currentStylist: null,
+      language: 'vi',
+    });
+    derived = deriveBooking(state, {
+      branches: [BRANCH_1, BRANCH_2],
+      services: [SVC_CUT, SVC_COLOR],
+      allStylists: [STYLIST_A, STYLIST_B],
+      info: INFO,
+      isCustomer: false,
+      nowMs: NOW_MS,
+    });
+    assert.equal(derived.stepDone.services, true);
+    assert.equal(derived.stepDone.stylist, true);
+
+    assert.equal(computeEndTime('10:15', 45), '11:00');
+    assert.equal(computeEndTime('10:30', 120), '12:30');
+    assert.equal(computeEndTime(null, 45), null);
   });
 });
