@@ -1,0 +1,148 @@
+/* Hallmark · v2.0.0 · shape: courtyard · theme: custom-atelier · genre: editorial · job: book · nav: courtyard-grouped · footer: architectural-grid · hero: courtyard-triptych · signature: sunlit salon views framing live booking path */
+/* Hallmark · pre-emit critique: P5 H5 E5 S5 R4 V5 · weakest: R, kept language and theme toggles for existing customer parity; folded secondary chrome neatly so the booking action dominates */
+
+:root,
+[data-theme="light"] {
+  /* Palette lifted from sunlit travertine, warm oak, and espresso walnut salon photography */
+  --color-bg: #fcfbf9;
+  --color-surface: #f4f0e9;
+  --color-surface-elevated: #f9f6f1;
+  --color-surface-inverse: #1c1917;
+  --color-ink: #1c1917;
+  --color-ink-secondary: #4a433c;
+  --color-ink-muted: #5c544c;
+  --color-ink-faint: #786f65;
+  --color-ink-inverse: #f7f4ee;
+  --color-ink-inverse-muted: #d6cec2;
+
+  /* Accent: deep warm walnut-bronze, AA+ contrast on light paper */
+  --color-accent: #7a4f28;
+  --color-accent-hover: #5e3b1c;
+  --color-accent-ink: #fcfbf9;
+  --color-accent-soft: #f2e8dc;
+  --color-accent-border: #cfa981;
+  --color-accent-text: #6e4520;
+
+  /* Hairlines & input edges (3:1+ contrast on paper) */
+  --color-line: #e4ddd3;
+  --color-line-strong: #c8bdb0;
+  --color-input-border: #8a7f73;
+
+  /* Semantic tones (AA+ contrast) */
+  --color-ok: #2e5d40;
+  --color-ok-bg: #e7f2eb;
+  --color-ok-border: #a5cbb4;
+  --color-warn: #8a5210;
+  --color-warn-bg: #fbf1e2;
+  --color-warn-border: #dfb780;
+  --color-bad: #992e2e;
+  --color-bad-bg: #faeaea;
+  --color-bad-border: #e0a7a7;
+  --color-info: #2d5573;
+  --color-info-bg: #e8f1f7;
+  --color-info-border: #a5c3d9;
+
+  /* Typography — Vietnamese diacritics first */
+  --font-display: "Familjen Grotesk", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-body: "Be Vietnam Pro", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale */
+  --text-hero: clamp(2.25rem, 3.6vw, 3.75rem);
+  --text-section: clamp(1.85rem, 2.8vw, 2.75rem);
+  --text-title: clamp(1.25rem, 1.5vw, 1.5rem);
+  --text-lead: 1.0625rem;
+  --text-body: 1rem;
+  --text-sm: 0.875rem;
+  --text-xs: 0.8125rem;
+
+  /* Spacing scale */
+  --space-0: 0px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-20: 80px;
+  --space-24: 96px;
+  --space-section: clamp(4.5rem, 8vw, 7.5rem);
+  --space-gutter: clamp(1rem, 3.5vw, 2.5rem);
+
+  /* Layout */
+  --container-max: 1320px;
+  --header-height: 72px;
+
+  /* Radius — consistent nesting: controls 8px, containers 14px, pills 999px */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-subtle: 0 2px 8px rgba(28, 25, 23, 0.05);
+  --shadow-floating: 0 14px 36px -8px rgba(28, 25, 23, 0.14);
+
+  /* Focus */
+  --focus-ring: 2px solid var(--color-accent);
+  --focus-offset: 2px;
+
+  /* Z-index layers */
+  --z-sticky: 20;
+  --z-sticky-nav: 40;
+  --z-popover: 60;
+  --z-toast: 80;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --color-bg: #151311;
+  --color-surface: #1e1b18;
+  --color-surface-elevated: #25211d;
+  --color-surface-inverse: #f4f0e9;
+  --color-ink: #f5f1ea;
+  --color-ink-secondary: #d4cbc0;
+  --color-ink-muted: #b5aa9d;
+  --color-ink-faint: #8f8477;
+  --color-ink-inverse: #1c1917;
+  --color-ink-inverse-muted: #4a433c;
+
+  --color-accent: #d9b084;
+  --color-accent-hover: #e7c6a1;
+  --color-accent-ink: #1a1714;
+  --color-accent-soft: #2c241c;
+  --color-accent-border: #876642;
+  --color-accent-text: #e2bd94;
+
+  --color-line: #2e2924;
+  --color-line-strong: #463f38;
+  --color-input-border: #6f655b;
+
+  --color-ok: #88cca0;
+  --color-ok-bg: #1b2e22;
+  --color-ok-border: #3a664b;
+  --color-warn: #ebb875;
+  --color-warn-bg: #302415;
+  --color-warn-border: #6e4f27;
+  --color-bad: #f09595;
+  --color-bad-bg: #331c1c;
+  --color-bad-border: #7a3a3a;
+  --color-info: #93c2e2;
+  --color-info-bg: #192936;
+  --color-info-border: #385a75;
+
+  --shadow-subtle: 0 2px 10px rgba(0, 0, 0, 0.28);
+  --shadow-floating: 0 18px 42px -8px rgba(0, 0, 0, 0.52);
+
+  color-scheme: dark;
+}

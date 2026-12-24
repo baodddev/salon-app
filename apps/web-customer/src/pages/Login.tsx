@@ -1,8 +1,8 @@
-import { useLanguage } from '../lib/language';
-import { customerError } from '../lib/errors';
 import { FormEvent, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
 import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
 import GoogleSignIn from '../components/GoogleSignIn';
@@ -26,7 +26,9 @@ export default function Login() {
   const [errors, setErrors] = useState<{ phone?: string; password?: string; form?: string }>({});
   const [busy, setBusy] = useState(false);
 
-  if (user?.role === 'CUSTOMER') return <Navigate to={user.mustChangePassword ? FORCE_CHANGE_PATH : next} replace />;
+  if (user?.role === 'CUSTOMER') {
+    return <Navigate to={user.mustChangePassword ? FORCE_CHANGE_PATH : next} replace />;
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -54,10 +56,10 @@ export default function Login() {
   const qs = nextParam ? `?next=${encodeURIComponent(next)}` : '';
 
   return (
-    <AuthShell eyebrow={t('text229')} title={t('text089')} lead={t('text249')}>
-      <form className="stack" onSubmit={submit} noValidate>
+    <AuthShell title={t('text089')} lead={t('text249')}>
+      <form className="stack-md" onSubmit={submit} noValidate>
         <div className="field">
-          <label htmlFor="login-phone" className="lbl">
+          <label htmlFor="login-phone" className="field__label">
             {t('text074')}
           </label>
           <input
@@ -73,32 +75,47 @@ export default function Login() {
             aria-describedby={errors.phone ? 'login-phone-err' : undefined}
           />
           {errors.phone && (
-            <span id="login-phone-err" className="field-error">
+            <span id="login-phone-err" className="field__error">
               {translateStored(errors.phone)}
             </span>
           )}
         </div>
-        <PasswordField label={t('text250')} value={password} onChange={setPassword} autoComplete="current-password" error={errors.password} />
-        <div className="spread small-14">
+
+        <PasswordField
+          label={t('text250')}
+          value={password}
+          onChange={setPassword}
+          autoComplete="current-password"
+          error={errors.password}
+        />
+
+        <div className="spread text-sm">
           <span />
           <Link to="/quen-mat-khau">{t('text251')}</Link>
         </div>
+
         {errors.form && (
-          <div className="alert bad" role="alert">
+          <div className="alert alert--bad" role="alert">
             {translateStored(errors.form)}
           </div>
         )}
-        <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>
+
+        <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
           {busy ? t('text252') : t('text089')}
         </button>
-        <p className="muted">
+
+        <p className="muted text-sm">
           {t('text253')} <Link to={`/dang-ky${qs}`}>{t('text235')}</Link>
         </p>
-        <p className="small muted">
+        <p className="text-xs muted">
           {t('text254')} <Link to="/dat-lich">{t('text255')}</Link>.
         </p>
       </form>
-      <GoogleSignIn onDone={(u) => navigate(u.mustChangePassword ? FORCE_CHANGE_PATH : next, { replace: true })} />
+      <div style={{ marginTop: 'var(--space-6)' }}>
+        <GoogleSignIn
+          onDone={(u) => navigate(u.mustChangePassword ? FORCE_CHANGE_PATH : next, { replace: true })}
+        />
+      </div>
     </AuthShell>
   );
 }

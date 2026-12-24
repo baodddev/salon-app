@@ -1,383 +1,872 @@
-import StylistPortfolio from '../components/StylistPortfolio';
-import { translateCatalog, useLanguage } from '../lib/language';
-import { customerError } from '../lib/errors';
-import { FormEvent, useMemo, useState } from 'react';
+import { FormEvent, useEffect, useMemo, useReducer, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, ApiError } from '@salon/shared/api';
+import { api } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
 import { shortDay, todayVN, vnd } from '@salon/shared/format';
-import { priceText, useSalonData } from '../lib/salon-data';
-import type { Appointment, Availability, Service, Stylist } from '../lib/types';
+import StylistPortfolio from '../components/StylistPortfolio';
 import SlotPicker from '../components/SlotPicker';
 import BookingConfirmation from '../components/BookingConfirmation';
+import { translateCatalog, useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
+import { priceText, resolveSalonHotline, useSalonData } from '../lib/salon-data';
+import {
+  bookingReducer,
+  createInitialBookingState,
+  deriveBooking,
+  normalizePhone,
+  serviceBlockReason,
+  stylistCanDo,
+  validateBookingForSubmit,
+  type BookingField,
+} from '../lib/booking-machine';
+import type { Appointment, Availability } from '../lib/types';
 
-const PHONE_RE = /^0\d{9,10}$/;
+const CATEGORY_VI: Record<string, string> = {
+  'CẮT': 'Cắt',
+  'GỘI SẤY': 'Gội sấy',
+  'MÀU': 'Nhuộm màu',
+  'HÓA CHẤT': 'Uốn & duỗi',
+  'TẠO KIỂU': 'Tạo kiểu',
+  'HAIR SPA': 'Phục hồi',
+};
 
-/** Stylist có đủ kỹ năng cho mọi dịch vụ đã chọn không (skill id = service id). */
-function canDo(st: Stylist, ids: number[]) {
-  const skills = new Set(st.skills.map((k) => k.id));
-  return ids.every((id) => skills.has(id));
+const CATEGORY_EN: Record<string, string> = {
+  'CẮT': 'Cut',
+  'GỘI SẤY': 'Wash & blow-dry',
+  'MÀU': 'Colour',
+  'HÓA CHẤT': 'Perm & chemical',
+  'TẠO KIỂU': 'Styling',
+  'HAIR SPA': 'Hair spa',
+};
+
+function formatCategory(cat: string, language: 'vi' | 'en') {
+  return language === 'vi' ? CATEGORY_VI[cat] ?? cat : CATEGORY_EN[cat] ?? cat;
 }
 
-/** Lý do không chọn thêm được dịch vụ (đã chọn thì luôn bỏ chọn được), null = chọn được. */
-function blockReason(svcId: number, picked: number[], stylist: Stylist | null, stylists: Stylist[], language: 'vi' | 'en'): string | null {
-  if (picked.includes(svcId) || !stylists.length) return null;
-  if (stylist && !canDo(stylist, [svcId])) return language === 'vi' ? `${stylist.fullName} không làm dịch vụ này` : `${stylist.fullName} does not offer this service`;
-  if (!stylists.some((st) => canDo(st, [...picked, svcId]))) return language === 'vi' ? 'Chưa stylist nào làm kèm được với dịch vụ đã chọn' : 'No stylist can perform this together with the selected services';
-  return null;
-}
-
-function minutesUntil(date: string, time: string) {
-  return (new Date(`${date}T${time}:00+07:00`).getTime() - Date.now()) / 60000;
+function parseInitialServices(raw: string | null): number[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map(Number)
+    .filter((id) => Number.isInteger(id) && id > 0);
 }
 
 export default function Booking() {
   const { language, t, translateStored } = useLanguage();
+  const vi = language === 'vi';
   const [params] = useSearchParams();
   const { user } = useAuth();
   const isCustomer = user?.role === 'CUSTOMER';
-  const { info, branches, services, stylists: allStylists, loading, error: dataError } = useSalonData();
+  const { info, branches, services, stylists: allStylists, loading, error: dataError, retry } = useSalonData();
 
-  const initialServices = (params.get('services') ?? params.get('service') ?? '').split(',').map(Number).filter((id) => Number.isInteger(id) && id > 0);
-  const initialService = initialServices[0] ?? null;
-  const [branchId, setBranchId] = useState<number | null>(Number(params.get('branch')) || null);
-  const branch = branches.find((b) => b.id === branchId) ?? null;
-  const stylists = branch ? allStylists.filter((s) => s.branchId === branch.id) : [];
-  const initialDate = params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date')!) ? params.get('date')! : todayVN(1);
-  const [selected, setSelected] = useState<number[]>(initialServices);
-  const [aud, setAud] = useState<'LONG' | 'SHORT' | null>(null);
-  const [stylistId, setStylistId] = useState<number | null>(Number(params.get('stylist')) || null);
-  const [date, setDate] = useState(initialDate);
-  const [time, setTime] = useState<string | null>(params.get('time'));
-  const [avail, setAvail] = useState<Availability | null>(null);
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [note, setNote] = useState('');
-  const [consent, setConsent] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState<Appointment | null>(null);
+  const initialServices = parseInitialServices(params.get('services') ?? params.get('service'));
+  const initialDate =
+    params.get('date') && /^\d{4}-\d{2}-\d{2}$/.test(params.get('date')!) ? params.get('date')! : todayVN(1);
 
-  // Nhóm dịch vụ hiển thị: theo dịch vụ được chọn sẵn, mặc định tóc dài/nữ
-  const preselected = services.find((s) => s.id === initialService);
-  const audience = aud ?? (preselected?.audience === 'SHORT' ? 'SHORT' : 'LONG');
-  const shown = services.filter((s) => s.audience === audience || s.audience === 'ALL');
-  const picked = useMemo(() => selected.map((id) => services.find((s) => s.id === id)).filter(Boolean) as Service[], [selected, services]);
-  const pickedIds = picked.map((s) => s.id);
-  const stylist = stylists.find((s) => s.id === stylistId) ?? null;
+  const [state, dispatch] = useReducer(
+    bookingReducer,
+    {
+      branchId: Number(params.get('branch')) || null,
+      serviceIds: initialServices,
+      stylistId: Number(params.get('stylist')) || null,
+      date: initialDate,
+      time: params.get('time'),
+    },
+    createInitialBookingState,
+  );
 
-  const duration = avail?.totalDuration ?? picked.reduce((a, s) => a + s.durationMinutes, 0);
-  const total = avail?.totalPrice ?? picked.reduce((a, s) => a + s.basePrice, 0);
-  const anyFrom = picked.some((s) => s.priceFrom);
+  const availReqIdRef = useRef(0);
+  const submittingRef = useRef(false);
+  const fullNameRef = useRef<HTMLInputElement>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const consentRef = useRef<HTMLInputElement>(null);
+
+  const derived = useMemo(
+    () =>
+      deriveBooking(state, {
+        branches,
+        services,
+        allStylists,
+        info,
+        isCustomer,
+      }),
+    [state, branches, services, allStylists, info, isCustomer],
+  );
+
+  // Tải khung giờ trống mỗi khi chi nhánh, dịch vụ, thợ hoặc ngày thay đổi (chống race condition bằng requestId).
+  const pickedKey = derived.pickedServiceIds.join(',');
+  useEffect(() => {
+    if (!derived.branch || derived.pickedServiceIds.length === 0 || derived.hasStaleStylist) {
+      dispatch({ type: 'AVAILABILITY_IDLE' });
+      return;
+    }
+    const requestId = ++availReqIdRef.current;
+    let alive = true;
+    dispatch({ type: 'AVAILABILITY_LOADING', requestId });
+
+    api<Availability>('/appointments/availability', {
+      query: {
+        date: state.date,
+        serviceIds: pickedKey,
+        stylistId: state.stylistId ?? undefined,
+        branchId: derived.branch.id,
+      },
+    })
+      .then((data) => {
+        if (!alive || requestId !== availReqIdRef.current) return;
+        dispatch({ type: 'AVAILABILITY_READY', requestId, data, nowMs: Date.now(), language });
+      })
+      .catch((err: unknown) => {
+        if (!alive || requestId !== availReqIdRef.current) return;
+        dispatch({
+          type: 'AVAILABILITY_ERROR',
+          requestId,
+          message: customerError(err, language),
+        });
+      });
+
+    return () => {
+      alive = false;
+    };
+  }, [
+    derived.branch,
+    derived.pickedServiceIds.length,
+    derived.hasStaleStylist,
+    pickedKey,
+    state.stylistId,
+    state.date,
+    state.availabilityRetryTick,
+    language,
+  ]);
+
+  const preselectedService = services.find((s) => s.id === initialServices[0]);
+  const audience = state.audienceOverride ?? (preselectedService?.audience === 'SHORT' ? 'SHORT' : 'LONG');
+  const shownServices = services.filter((s) => s.audience === audience || s.audience === 'ALL');
   const lockH = info?.cancelLockHours ?? 2;
-  const lastMinute = !!time && minutesUntil(date, time) < lockH * 60;
-  const needDeposit = (avail?.depositRequired ?? picked.some((s) => s.depositRequired)) || lastMinute;
+  const hotline = resolveSalonHotline(info, branches);
 
-  function toggleService(id: number) {
-    setError(null);
-    setTime(null);
-    setAvail(null);
-    const next = selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id];
-    setSelected(next);
-    if (stylist && !canDo(stylist, next)) setStylistId(null);
+  function focusFirstInvalid(errors: Partial<Record<BookingField, string>>) {
+    const order: BookingField[] = ['branch', 'services', 'stylist', 'slot', 'fullName', 'phone', 'consent'];
+    const first = order.find((k) => errors[k]);
+    if (!first) return;
+    if (first === 'fullName') {
+      fullNameRef.current?.focus();
+      return;
+    }
+    if (first === 'phone') {
+      phoneRef.current?.focus();
+      return;
+    }
+    if (first === 'consent') {
+      consentRef.current?.focus();
+      return;
+    }
+    const sectionMap: Record<string, string> = {
+      branch: 'step-branch',
+      services: 'step-services',
+      stylist: 'step-stylist',
+      slot: 'step-slot',
+    };
+    const targetId = sectionMap[first];
+    if (targetId) {
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   }
 
-  async function submit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    setError(null);
-    if (!branch) return setError(t('Vui lòng chọn chi nhánh.', 'Please select a branch.'));
-    if (pickedIds.length !== selected.length) return setError(t('Một số dịch vụ không còn khả dụng, vui lòng bỏ chọn.', 'Some services are no longer available; please remove them.'));
-    if (stylistId && !stylist) return setError(t('Stylist không còn ở chi nhánh này, vui lòng chọn lại.', 'This stylist is no longer at this branch; please choose another.'));
-    if (!pickedIds.length) return setError(t('text130'));
-    if (!time || !avail?.slots.some((slot) => slot.time === time && slot.available)) return setError(t('text131'));
-    if (!isCustomer) {
-      if (!fullName.trim()) return setError(t('text132'));
-      if (!PHONE_RE.test(phone.replace(/\s/g, ''))) return setError(t('text133'));
+    if (submittingRef.current || state.submission.kind === 'submitting') return;
+
+    const errors = validateBookingForSubmit(state, derived, isCustomer, language);
+    if (Object.keys(errors).length > 0) {
+      dispatch({ type: 'SET_FIELD_ERRORS', errors });
+      focusFirstInvalid(errors);
+      return;
     }
-    if (!consent) return setError(t('text134'));
-    setSubmitting(true);
+
+    if (!derived.branch || !state.time) return;
+
+    submittingRef.current = true;
+    dispatch({ type: 'SUBMIT_START' });
     try {
       const appt = await api<Appointment>('/appointments', {
         body: {
-          date,
-          time,
-          branchId,
-          serviceIds: pickedIds,
-          stylistId: stylistId ?? undefined,
-          note: note.trim() || undefined,
-          customer: isCustomer ? undefined : { fullName: fullName.trim(), phone: phone.replace(/\s/g, '') },
+          date: state.date,
+          time: state.time,
+          branchId: derived.branch.id,
+          serviceIds: derived.pickedServiceIds,
+          stylistId: state.stylistId ?? undefined,
+          note: state.note.trim() || undefined,
+          customer: isCustomer
+            ? undefined
+            : {
+                fullName: state.guest.fullName.trim(),
+                phone: normalizePhone(state.guest.phone),
+              },
         },
       });
-      setDone(appt);
+      dispatch({
+        type: 'SUBMIT_SUCCESS',
+        appointment: appt,
+        quotedTotal: derived.totalPrice,
+        totalDuration: derived.totalDuration,
+      });
       window.scrollTo({ top: 0 });
     } catch (err) {
-      setError(customerError(err, language));
+      dispatch({ type: 'SUBMIT_ERROR', message: customerError(err, language) });
     } finally {
-      setSubmitting(false);
+      submittingRef.current = false;
     }
   }
 
-  function reset() {
-    setDone(null);
-    setSelected([]);
-    setStylistId(null);
-    setTime(null);
-    setNote('');
-    setConsent(false);
-  }
-
-  if (done) {
+  if (state.submission.kind === 'confirmed') {
     return (
-      <div className="container page">
-        <BookingConfirmation appt={done} hotline={info?.hotline} isMember={isCustomer} onAgain={reset} />
+      <div className="container page-shell">
+        <BookingConfirmation
+          appt={state.submission.appointment}
+          hotline={hotline}
+          quotedTotal={state.submission.quotedTotal}
+          totalDuration={state.submission.totalDuration}
+          isMember={isCustomer}
+          onAgain={() => dispatch({ type: 'RESET_FOR_NEW_BOOKING', defaultDate: todayVN(1) })}
+        />
       </div>
     );
   }
 
+  const isSubmitting = state.submission.kind === 'submitting';
+  const formattedSelectedDate = vi
+    ? shortDay(state.date)
+    : new Intl.DateTimeFormat('en', {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }).format(new Date(`${state.date}T12:00:00+07:00`));
+
   return (
-    <div className="container page stack gap-24">
-      <div className="spread align-end">
-        <div className="stack gap-8">
-          <div className="label">{t('text090')} · {isCustomer ? t('text121') : t('text135')}</div>
+    <div className="container page-shell booking-page-pad stack-lg">
+      <div className="spread spread--end">
+        <div className="stack-xs">
           <h1>{t('text136')}</h1>
+          <p className="muted text-sm">
+            {isCustomer
+              ? vi
+                ? `Đặt bằng tài khoản thành viên ${user?.name ?? ''}.`
+                : `Booking with your member account (${user?.name ?? ''}).`
+              : vi
+                ? 'Chọn dịch vụ, thợ và giờ trống trong 4 bước ngắn. Không bắt buộc đăng nhập.'
+                : 'Choose services, stylist, and an open time in 4 steps. No sign-in required.'}
+          </p>
         </div>
         {!isCustomer && (
-          <p className="muted">
+          <p className="muted text-sm">
             {t('text137')} <Link to="/dang-nhap?next=/dat-lich">{t('text138')}</Link>
           </p>
         )}
       </div>
 
-      {dataError && <div className="alert bad">{dataError}</div>}
+      {/* Thanh nhảy nhanh giữa các bước mà không mất dữ liệu đã chọn */}
+      <nav aria-label={vi ? 'Các bước đặt lịch' : 'Booking steps'}>
+        <ol className="booking-steps">
+          <li>
+            <a href="#step-services" className="booking-step-link" data-done={derived.stepDone.services}>
+              <span className="booking-step-num">1</span>
+              <span>{vi ? 'Chi nhánh & dịch vụ' : 'Branch & services'}</span>
+            </a>
+          </li>
+          <li>
+            <a href="#step-stylist" className="booking-step-link" data-done={derived.stepDone.stylist}>
+              <span className="booking-step-num">2</span>
+              <span>{vi ? 'Chọn thợ' : 'Stylist'}</span>
+            </a>
+          </li>
+          <li>
+            <a href="#step-slot" className="booking-step-link" data-done={derived.stepDone.slot}>
+              <span className="booking-step-num">3</span>
+              <span>{vi ? 'Ngày & giờ' : 'Date & time'}</span>
+            </a>
+          </li>
+          <li>
+            <a href="#step-contact" className="booking-step-link" data-done={derived.stepDone.contact}>
+              <span className="booking-step-num">4</span>
+              <span>{vi ? 'Xác nhận' : 'Details'}</span>
+            </a>
+          </li>
+        </ol>
+      </nav>
 
-      <form className="booking" onSubmit={submit} noValidate>
-        <div className="booking__main stack gap-24">
-          <section className="card stack" aria-labelledby="branch-title">
-            <h2 id="branch-title" className="step-title">{t('Chọn chi nhánh', 'Choose a branch')}</h2>
-            {loading && <p className="muted">{t('text143')}</p>}
-            {!loading && !branches.length && <p className="muted">{t('Chưa có chi nhánh hoạt động.', 'No branches are currently open.')}</p>}
-            <div className="grid gap-12" style={{ ['--min' as string]: '200px' }}>
-              {branches.map((b) => <button key={b.id} type="button" className="pick" aria-pressed={branchId === b.id} onClick={() => {
-                if (branchId !== b.id) { setBranchId(b.id); setStylistId(null); setTime(null); setAvail(null); setError(null); }
-              }}><span className="pick__name">{b.name}</span><span className="small muted">{b.address}</span><span className="small muted">{b.openTime}–{b.closeTime}</span></button>)}
+      {dataError && (
+        <div className="alert alert--bad" role="alert">
+          <span>{dataError}</span>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={retry}>
+            {vi ? 'Thử lại' : 'Try again'}
+          </button>
+        </div>
+      )}
+
+      <form id="booking-form" className="booking-layout" onSubmit={handleSubmit} noValidate>
+        <div className="booking-main">
+          {/* Bước 1A: Chi nhánh */}
+          <section id="step-branch" className="booking-section" aria-labelledby="branch-title">
+            <div className="stack-xs">
+              <h2 id="branch-title">{vi ? '1a. Chọn chi nhánh' : '1a. Choose a branch'}</h2>
+              <p className="muted text-sm">
+                {vi ? 'Mỗi chi nhánh có đội ngũ thợ và khung giờ trống riêng.' : 'Each branch has its own stylists and live schedule.'}
+              </p>
             </div>
-            {branchId && !branch && !loading && <p className="alert warn">{t('Chi nhánh trước đây không còn hoạt động, vui lòng chọn chi nhánh khác.', 'The previous branch is no longer open; please choose another.')}</p>}
+
+            {loading ? (
+              <div className="skeleton-grid" aria-busy="true">
+                <div className="skeleton-box" />
+                <div className="skeleton-box" />
+              </div>
+            ) : branches.length === 0 ? (
+              <div className="alert alert--warn" role="status">
+                {vi ? 'Hiện chưa có chi nhánh nào đang nhận lịch.' : 'No branches are currently accepting bookings.'}
+              </div>
+            ) : (
+              <div className="pick-grid">
+                {branches.map((b) => (
+                  <button
+                    key={b.id}
+                    type="button"
+                    className="pick"
+                    aria-pressed={state.branchId === b.id}
+                    onClick={() => dispatch({ type: 'SELECT_BRANCH', branchId: b.id, language })}
+                  >
+                    <span className="pick__name">{b.name}</span>
+                    <span className="pick__meta">{b.address}</span>
+                    <span className="pick__meta tabular">
+                      {b.openTime} - {b.closeTime}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {state.branchId && !derived.branch && !loading && (
+              <div className="alert alert--warn" role="status">
+                {vi
+                  ? 'Chi nhánh trước đây không còn nhận lịch, bạn hãy chọn chi nhánh khác.'
+                  : 'The previous branch is no longer open. Please choose another.'}
+              </div>
+            )}
+
+            {state.fieldErrors.branch && (
+              <p className="field__error" role="alert">
+                {state.fieldErrors.branch}
+              </p>
+            )}
           </section>
-          {selected.filter((id) => !services.some((s) => s.id === id)).map((id) => !loading && <div className="alert warn" key={id}>{t('Dịch vụ trước đây không còn khả dụng.', 'A previous service is no longer available.')} <button type="button" className="link-btn" onClick={() => setSelected((ids) => ids.filter((x) => x !== id))}>{t('Bỏ dịch vụ', 'Remove service')}</button></div>)}
-          {stylistId && !stylist && !loading && <div className="alert warn">{t('Stylist trước đây không còn khả dụng tại chi nhánh này.', 'The previous stylist is no longer available at this branch.')} <button type="button" className="link-btn" onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>{t('Chọn stylist khác', 'Choose another stylist')}</button></div>}
-          <section className="card stack" aria-labelledby="b-step1">
+
+          {/* Cảnh báo dịch vụ/thợ cũ từ link đặt lại không còn khả dụng */}
+          {!loading &&
+            derived.staleServiceIds.map((id) => (
+              <div className="alert alert--warn" key={id} role="status">
+                <span>
+                  {vi ? 'Một dịch vụ từ lịch cũ hiện không còn phục vụ.' : 'A service from your previous booking is no longer offered.'}
+                </span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'REMOVE_STALE_SERVICE', serviceId: id })}
+                >
+                  {vi ? 'Bỏ dịch vụ này' : 'Remove service'}
+                </button>
+              </div>
+            ))}
+
+          {!loading && derived.hasStaleStylist && (
+            <div className="alert alert--warn" role="status">
+              <span>
+                {vi
+                  ? 'Thợ từ lịch cũ không làm ở chi nhánh này.'
+                  : 'The stylist from your previous booking is not at this branch.'}
+              </span>
+              <button
+                type="button"
+                className="btn-link"
+                onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
+              >
+                {vi ? 'Chọn thợ khác' : 'Choose another stylist'}
+              </button>
+            </div>
+          )}
+
+          {/* Bước 1B: Dịch vụ */}
+          <section id="step-services" className="booking-section" aria-labelledby="b-step1">
             <div className="spread">
-              <h2 id="b-step1" className="step-title">
-                {t('text139')}
-              </h2>
-              <div role="group" aria-label={t('text140')} className="segmented segmented--sm">
-                <button type="button" aria-pressed={audience === 'LONG'} onClick={() => setAud('LONG')}>
+              <div className="stack-xs">
+                <h2 id="b-step1">{t('text139')}</h2>
+                <p className="muted text-sm">{t('text148')}</p>
+              </div>
+              <div role="group" aria-label={t('text140')} className="segmented segmented--surface">
+                <button
+                  type="button"
+                  aria-pressed={audience === 'LONG'}
+                  onClick={() => dispatch({ type: 'SET_AUDIENCE', audience: 'LONG' })}
+                >
                   {t('text141')}
                 </button>
-                <button type="button" aria-pressed={audience === 'SHORT'} onClick={() => setAud('SHORT')}>
+                <button
+                  type="button"
+                  aria-pressed={audience === 'SHORT'}
+                  onClick={() => dispatch({ type: 'SET_AUDIENCE', audience: 'SHORT' })}
+                >
                   {t('text142')}
                 </button>
               </div>
             </div>
-            {loading && <p className="muted">{t('text143')}</p>}
-            <div className="grid gap-12" style={{ ['--min' as string]: '200px' }}>
-              {shown.map((s) => {
-                const blocked = blockReason(s.id, pickedIds, stylist, stylists, language);
-                const able = stylists.filter((st) => canDo(st, [...new Set([...pickedIds, s.id])])).length;
-                return (
-                  <button key={s.id} type="button" className="pick pick--svc" aria-pressed={selected.includes(s.id)} disabled={!!blocked} onClick={() => toggleService(s.id)}>
-                    <span className="pick__name">{translateCatalog(s.name, language)}</span>
-                    <span className="small muted">
-                      {priceText(s, vnd, language)} · {s.durationMinutes} {t('text144')}
-                    </span>
-                    {blocked ? (
-                      <span className="small">{blocked}</span>
-                    ) : (
-                      !stylist && stylists.length > 0 && <span className="small muted">{t('bookingAvailable', { p0: able, p1: pickedIds.length && !selected.includes(s.id) ? t('bookingAvailableAll') : '' })}</span>
-                    )}
-                    {s.depositRequired && <span className="small pick__tag">{t('text145')}</span>}
-                  </button>
-                );
-              })}
-            </div>
-            {stylist && (
-              <p className="small muted">
-                {t('text146')} <strong className="text">{stylist.fullName}</strong>.{' '}
-                <button type="button" className="link-btn" onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>
+
+            {loading ? (
+              <div className="skeleton-grid" aria-busy="true">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <div key={i} className="skeleton-box" />
+                ))}
+              </div>
+            ) : shownServices.length === 0 ? (
+              <p className="muted text-sm">{vi ? 'Chưa có dịch vụ trong nhóm này.' : 'No services in this group yet.'}</p>
+            ) : (
+              <div className="pick-grid">
+                {shownServices.map((s) => {
+                  const isPicked = state.serviceIds.includes(s.id);
+                  const blocked = serviceBlockReason(
+                    s.id,
+                    derived.pickedServiceIds,
+                    derived.selectedStylist,
+                    derived.branchStylists,
+                    language,
+                  );
+                  const ableCount = derived.branchStylists.filter((st) =>
+                    stylistCanDo(st, [...new Set([...derived.pickedServiceIds, s.id])]),
+                  ).length;
+
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      className="pick pick--svc"
+                      aria-pressed={isPicked}
+                      disabled={!!blocked}
+                      onClick={() =>
+                        dispatch({
+                          type: 'TOGGLE_SERVICE',
+                          serviceId: s.id,
+                          currentStylist: derived.selectedStylist,
+                          language,
+                        })
+                      }
+                    >
+                      <span className="pick__top">
+                        <span className="pick__name">{translateCatalog(s.name, language)}</span>
+                        <span className="pick__price">{priceText(s, vnd, language)}</span>
+                      </span>
+                      <span className="pick__meta tabular">
+                        {s.durationMinutes} {t('text144')}
+                        {!blocked && !derived.selectedStylist && derived.branchStylists.length > 0 && (
+                          <>
+                            {', '}
+                            {t('bookingAvailable', {
+                              p0: ableCount,
+                              p1: derived.pickedServiceIds.length && !isPicked ? t('bookingAvailableAll') : '',
+                            })}
+                          </>
+                        )}
+                      </span>
+                      {blocked && <span className="pick__meta">{blocked}</span>}
+                      {s.depositRequired && <span className="pick__warn">{t('text145')}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {derived.selectedStylist && (
+              <p className="text-sm muted">
+                {t('text146')} <strong>{derived.selectedStylist.fullName}</strong>.{' '}
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
+                >
                   {t('text147')}
                 </button>
               </p>
             )}
-            <p className="small muted">{t('text148')}</p>
+
+            {state.fieldErrors.services && (
+              <p className="field__error" role="alert">
+                {state.fieldErrors.services}
+              </p>
+            )}
           </section>
 
-          <section className="card stack" aria-labelledby="b-step2">
-            <h2 id="b-step2" className="step-title">
-              {t('text149')}
-            </h2>
-            <div className="grid gap-12" style={{ ['--min' as string]: '150px' }}>
-              <button type="button" className="pick" aria-pressed={stylistId === null} onClick={() => { if (stylistId !== null) { setStylistId(null); setTime(null); setAvail(null); } }}>
+          {/* Bước 2: Chọn thợ */}
+          <section id="step-stylist" className="booking-section" aria-labelledby="b-step2">
+            <div className="stack-xs">
+              <h2 id="b-step2">{t('text149')}</h2>
+              <p className="muted text-sm">
+                {derived.branch
+                  ? vi
+                    ? 'Bạn có thể để salon sắp thợ rảnh gần nhất hoặc chọn đích danh.'
+                    : 'Let the salon assign the earliest available stylist or pick one by name.'
+                  : vi
+                    ? 'Chọn chi nhánh ở trên để xem danh sách thợ làm việc tại đó.'
+                    : 'Choose a branch above to see stylists working there.'}
+              </p>
+            </div>
+
+            {state.stylistResetNotice && (
+              <div className="alert alert--info" role="status">
+                <span>{state.stylistResetNotice}</span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'DISMISS_NOTICES' })}
+                >
+                  {vi ? 'Đã hiểu' : 'Dismiss'}
+                </button>
+              </div>
+            )}
+
+            <div className="pick-grid pick-grid--stylists">
+              <button
+                type="button"
+                className="pick"
+                aria-pressed={state.stylistId === null}
+                onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
+              >
                 <span className="pick__name">{t('text150')}</span>
-                <span className="small muted">{t('text151')}</span>
+                <span className="pick__meta">{t('text151')}</span>
               </button>
-              {stylists.map((st) => {
-                const ok = canDo(st, pickedIds);
-                const missing = picked.filter((s) => !canDo(st, [s.id])).map((s) => translateCatalog(s.name, language));
-                const specialties = [...new Set(st.skills.map((k) => translateCatalog(k.category, language)))].join(' · ');
+
+              {derived.branchStylists.map((st) => {
+                const canPerform = stylistCanDo(st, derived.pickedServiceIds);
+                const missing = derived.pickedServices
+                  .filter((svc) => !stylistCanDo(st, [svc.id]))
+                  .map((svc) => translateCatalog(svc.name, language));
+                const specialties = [...new Set(st.skills.map((k) => formatCategory(k.category, language)))].join(', ');
+
                 return (
                   <button
                     key={st.id}
                     type="button"
                     className="pick"
-                    aria-pressed={stylistId === st.id}
-                    disabled={!ok}
-                    onClick={() => { if (stylistId !== st.id) { setStylistId(st.id); setTime(null); setAvail(null); } }}
+                    aria-pressed={state.stylistId === st.id}
+                    disabled={!canPerform}
+                    onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: st.id, language })}
                   >
                     <span className="pick__name">{st.fullName}</span>
-                    <span className="small muted">{st.level ?? 'Stylist'}</span>
-                    {ok ? (
-                      specialties && <span className="small muted">{t('text152')}: {specialties}</span>
+                    <span className="pick__meta">{st.level ?? 'Stylist'}</span>
+                    {canPerform ? (
+                      specialties && (
+                        <span className="pick__meta">
+                          {t('text152')}: {specialties}
+                        </span>
+                      )
                     ) : (
-                      <span className="small">{t('text153')}: {missing.join(', ')}</span>
+                      <span className="pick__meta">
+                        {t('text153')}: {missing.join(', ')}
+                      </span>
                     )}
                   </button>
                 );
               })}
             </div>
+
+            {state.fieldErrors.stylist && (
+              <p className="field__error" role="alert">
+                {state.fieldErrors.stylist}
+              </p>
+            )}
+
+            {derived.selectedStylist && <StylistPortfolio key={derived.selectedStylist.id} id={derived.selectedStylist.id} />}
           </section>
 
-          {stylist && <section className="card"><StylistPortfolio key={stylist.id} id={stylist.id} /></section>}
+          {/* Bước 3: Ngày & giờ trống */}
+          <section id="step-slot" className="booking-section" aria-labelledby="b-step3">
+            <div className="stack-xs">
+              <h2 id="b-step3">{t('text154')}</h2>
+              <p className="muted text-sm">
+                {vi
+                  ? 'Chỉ các khung giờ đủ thời lượng và còn thợ trống mới có thể chọn.'
+                  : 'Only slots with enough time and an open stylist can be selected.'}
+              </p>
+            </div>
 
-          <section className="card stack" aria-labelledby="b-step3">
-            <h2 id="b-step3" className="step-title">
-              {t('text154')}
-            </h2>
+            {state.slotResetNotice && (
+              <div className="alert alert--warn" role="status">
+                <span>{state.slotResetNotice}</span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'DISMISS_NOTICES' })}
+                >
+                  {vi ? 'Đã hiểu' : 'Dismiss'}
+                </button>
+              </div>
+            )}
+
             <SlotPicker
-              serviceIds={branch ? pickedIds : []}
-              branchId={branchId}
-              stylistId={stylistId}
-              date={date}
-              time={time}
-              onDateChange={(value) => { if (value !== date) { setDate(value); setAvail(null); } }}
-              onTimeChange={setTime}
-              onAvailability={setAvail}
+              serviceIds={derived.branch ? derived.pickedServiceIds : []}
+              branchId={derived.branch?.id ?? null}
+              stylistId={state.stylistId}
+              date={state.date}
+              time={state.time}
+              controlledAvailability={state.availability}
+              onRetry={() => dispatch({ type: 'RETRY_AVAILABILITY' })}
+              onDateChange={(d) => dispatch({ type: 'SELECT_DATE', date: d, language })}
+              onTimeChange={(nextTime) => dispatch({ type: 'SELECT_TIME', time: nextTime })}
               idPrefix="booking"
             />
+
+            {state.fieldErrors.slot && (
+              <p className="field__error" role="alert">
+                {state.fieldErrors.slot}
+              </p>
+            )}
           </section>
 
-          <section className="card stack" aria-labelledby="b-step4">
-            <h2 id="b-step4" className="step-title">
-              {t('text155')}
-            </h2>
+          {/* Bước 4: Thông tin khách & xác nhận */}
+          <section id="step-contact" className="booking-section" aria-labelledby="b-step4">
+            <h2 id="b-step4">{t('text155')}</h2>
+
             {isCustomer ? (
-              <p className="muted">
-                {t('text156')} <strong className="text">{user?.name}</strong>.
+              <p className="muted text-sm">
+                {t('text156')} <strong>{user?.name}</strong>.
               </p>
             ) : (
-              <div className="grid" style={{ ['--min' as string]: '220px' }}>
-                <label className="field">
-                  <span>{t('text069')}</span>
-                  <input className="input" autoComplete="name" placeholder="Nguyễn Văn A" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
-                </label>
-                <label className="field">
-                  <span>{t('text074')}</span>
+              <div className="form-grid-2">
+                <div className="field">
+                  <label htmlFor="booking-fullname" className="field__label">
+                    {t('text069')}
+                  </label>
                   <input
+                    ref={fullNameRef}
+                    id="booking-fullname"
+                    className="input"
+                    autoComplete="name"
+                    placeholder="Nguyễn Minh Anh"
+                    value={state.guest.fullName}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_GUEST_FIELD',
+                        field: 'fullName',
+                        value: e.target.value,
+                        language,
+                      })
+                    }
+                    onBlur={() => dispatch({ type: 'BLUR_FIELD', field: 'fullName', language })}
+                    aria-invalid={state.fieldErrors.fullName ? true : undefined}
+                    aria-describedby={state.fieldErrors.fullName ? 'booking-fullname-err' : undefined}
+                    required
+                  />
+                  {state.fieldErrors.fullName && (
+                    <span id="booking-fullname-err" className="field__error" role="alert">
+                      {state.fieldErrors.fullName}
+                    </span>
+                  )}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="booking-phone" className="field__label">
+                    {t('text074')}
+                  </label>
+                  <input
+                    ref={phoneRef}
+                    id="booking-phone"
                     className="input"
                     type="tel"
                     inputMode="tel"
                     autoComplete="tel"
                     placeholder="09xx xxx xxx"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    value={state.guest.phone}
+                    onChange={(e) =>
+                      dispatch({
+                        type: 'SET_GUEST_FIELD',
+                        field: 'phone',
+                        value: e.target.value,
+                        language,
+                      })
+                    }
+                    onBlur={() => dispatch({ type: 'BLUR_FIELD', field: 'phone', language })}
+                    aria-invalid={state.fieldErrors.phone ? true : undefined}
+                    aria-describedby={state.fieldErrors.phone ? 'booking-phone-err' : undefined}
                     required
                   />
-                </label>
+                  {state.fieldErrors.phone && (
+                    <span id="booking-phone-err" className="field__error" role="alert">
+                      {state.fieldErrors.phone}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
-            <label className="field">
-              <span>{t('text157')}</span>
+
+            <div className="field">
+              <label htmlFor="booking-note" className="field__label">
+                {t('text157')}
+              </label>
               <textarea
+                id="booking-note"
                 className="input"
                 rows={3}
                 placeholder={t('text158')}
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
+                value={state.note}
+                onChange={(e) => dispatch({ type: 'SET_NOTE', value: e.target.value })}
               />
-            </label>
-            <label className="check">
-              <input type="checkbox" checked={consent} onChange={(e) => {
-                  setConsent(e.target.checked);
-                  setError(null);
-                }} required />
-              <span className="muted">
-                {t('text159')}{' '}
-                <Link to="/chinh-sach" target="_blank" rel="noopener">
-                  {t('text160')}
-                </Link>
-                ).
-              </span>
-            </label>
+            </div>
+
+            <div className="stack-xs">
+              <label className="check-row">
+                <input
+                  ref={consentRef}
+                  type="checkbox"
+                  checked={state.consent}
+                  onChange={(e) =>
+                    dispatch({ type: 'SET_CONSENT', checked: e.target.checked, language })
+                  }
+                  aria-invalid={state.fieldErrors.consent ? true : undefined}
+                  aria-describedby={state.fieldErrors.consent ? 'booking-consent-err' : undefined}
+                  required
+                />
+                <span className="muted">
+                  {t('text159')}{' '}
+                  <Link to="/chinh-sach" target="_blank" rel="noopener">
+                    {t('text160')}
+                  </Link>
+                  ).
+                </span>
+              </label>
+              {state.fieldErrors.consent && (
+                <span id="booking-consent-err" className="field__error" role="alert">
+                  {state.fieldErrors.consent}
+                </span>
+              )}
+            </div>
           </section>
         </div>
 
-        <aside className="sheet booking__aside stack" aria-label={t('text161')}>
-          <div className="label">{t('text162')}</div>
-          <div className="stack gap-10">
-            {picked.length ? (
-              picked.map((s) => (
-                <div key={s.id} className="sum-row">
+        {/* Cột tóm tắt lịch hẹn bên phải */}
+        <aside className="booking-aside" aria-label={t('text161')}>
+          <h3>{t('text162')}</h3>
+
+          <div className="summary-list">
+            {derived.pickedServices.length > 0 ? (
+              derived.pickedServices.map((s) => (
+                <div key={s.id} className="summary-row">
                   <span>{translateCatalog(s.name, language)}</span>
                   <strong>{priceText(s, vnd, language)}</strong>
                 </div>
               ))
             ) : (
-              <div className="muted">{t('text163')}</div>
+              <p className="muted text-sm">{t('text163')}</p>
             )}
           </div>
-          <dl className="sum-meta">
-            <div className="sum-row"><dt className="muted">{t('Chi nhánh', 'Branch')}</dt><dd>{branch?.name ?? t('Chưa chọn', 'Not selected')}</dd></div>
-            <div className="sum-row">
-              <dt className="muted">Stylist</dt>
-              <dd>{stylist?.fullName ?? t('text009')}</dd>
+
+          <dl className="summary-meta">
+            <div className="summary-row">
+              <dt className="muted">{vi ? 'Chi nhánh' : 'Branch'}</dt>
+              <dd>{derived.branch?.name ?? (vi ? 'Chưa chọn' : 'Not selected')}</dd>
             </div>
-            <div className="sum-row">
+            <div className="summary-row">
+              <dt className="muted">{vi ? 'Thợ' : 'Stylist'}</dt>
+              <dd>{derived.selectedStylist?.fullName ?? t('text009')}</dd>
+            </div>
+            <div className="summary-row">
               <dt className="muted">{t('text027')}</dt>
-              <dd>{language === 'vi' ? shortDay(date) : new Intl.DateTimeFormat('en', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date(`${date}T12:00:00+07:00`))} · {time ?? t('text164')}</dd>
+              <dd>
+                {formattedSelectedDate}
+                {state.time ? `, ${state.time}` : `, ${t('text164')}`}
+              </dd>
             </div>
-            <div className="sum-row">
+            <div className="summary-row">
               <dt className="muted">{t('text165')}</dt>
-              <dd>{duration} {t('text144')}</dd>
+              <dd>
+                {derived.totalDuration} {t('text144')}
+              </dd>
             </div>
           </dl>
-          <div className="sum-row sum-total">
-            <span className="display-14">{anyFrom ? t('text166') : t('text167')}</span>
-            <span className="sum-total__value">{vnd(total)}</span>
+
+          <div className="summary-total">
+            <span className="text-sm muted">{derived.hasPriceFrom ? t('text166') : t('text167')}</span>
+            <span className="summary-total__value">{vnd(derived.totalPrice)}</span>
           </div>
-          {picked.length > 0 && needDeposit && (
-            <div role="note" className="alert warn row nowrap align-start">
-              <span className="dot dot--warn" aria-hidden="true" />
+
+          {derived.pickedServices.length > 0 && derived.depositRequired && (
+            <div role="note" className="alert alert--warn">
               <span>
-                <strong className="text">{t('text168')}</strong>{' '}
-                {lastMinute && !avail?.depositRequired
+                <strong>{t('text168')}</strong>{' '}
+                {derived.isLastMinute &&
+                !(state.availability.kind === 'ready' && state.availability.data.depositRequired)
                   ? t('dynamic007', { p0: lockH })
                   : t('text169')}{' '}
                 {t('text170')}
               </span>
             </div>
           )}
-          {error && (
-            <div className="alert bad" role="alert">
-              {translateStored(error)}
+
+          {state.submission.kind === 'error' && (
+            <div className="alert alert--bad" role="alert">
+              <span>{translateStored(state.submission.message)}</span>
             </div>
           )}
-          <button type="submit" className="btn btn-gold btn-lg" disabled={submitting || !branch || !time || !avail?.slots.some((slot) => slot.time === time && slot.available)}>
-            {submitting ? t('text049') : t('text171')}
+
+          <button type="submit" className="btn btn-primary btn-lg" disabled={isSubmitting}>
+            {isSubmitting ? t('text049') : t('text171')}
           </button>
-          <p className="small muted">
-            {t('dynamic008', { p0: lockH })}
-          </p>
+
+          <p className="text-xs muted">{t('dynamic008', { p0: lockH })}</p>
         </aside>
       </form>
+
+      {/* Thanh tóm tắt cố định ở đáy màn hình trên mobile */}
+      <div className="mobile-booking-bar" aria-label={vi ? 'Tóm tắt nhanh' : 'Quick summary'}>
+        <div className="stack-xs">
+          <strong className="tabular">{vnd(derived.totalPrice)}</strong>
+          <span className="text-xs muted tabular">
+            {derived.pickedServices.length > 0
+              ? `${derived.totalDuration} ${t('text144')}${state.time ? `, ${state.time}` : ''}`
+              : vi
+                ? 'Chưa chọn dịch vụ'
+                : 'No services yet'}
+          </span>
+        </div>
+        {derived.validSelectedTime ? (
+          <button
+            type="submit"
+            form="booking-form"
+            className="btn btn-primary"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? t('text049') : vi ? 'Đặt lịch' : 'Confirm'}
+          </button>
+        ) : (
+          <a
+            href={
+              !derived.branch
+                ? '#step-branch'
+                : derived.pickedServices.length === 0
+                  ? '#step-services'
+                  : '#step-slot'
+            }
+            className="btn btn-primary"
+          >
+            {!derived.branch
+              ? vi
+                ? 'Chọn chi nhánh'
+                : 'Pick a branch'
+              : derived.pickedServices.length === 0
+                ? vi
+                  ? 'Chọn dịch vụ'
+                  : 'Pick services'
+                : vi
+                  ? 'Chọn giờ trống'
+                  : 'Pick a time'}
+          </a>
+        )}
+      </div>
     </div>
   );
 }

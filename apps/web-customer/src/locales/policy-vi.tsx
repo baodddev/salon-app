@@ -1,6 +1,11 @@
 import { Link } from 'react-router-dom';
 import { vnd } from '@salon/shared/format';
-import type { SalonInfo } from '../lib/types';
+import {
+  depositRatePercent,
+  resolveSalonAddress,
+  resolveSalonHotline,
+} from '../lib/salon-data';
+import type { Branch, SalonInfo } from '../lib/types';
 
 const SECTIONS = [
   { id: 'dat-lich', label: 'Đặt, đổi & hủy lịch' },
@@ -13,25 +18,33 @@ const SECTIONS = [
   { id: 'quyen', label: 'Quyền của bạn' },
 ];
 
-export default function PolicyContent({ info }: { info: SalonInfo | null }) {
+export default function PolicyContent({
+  info,
+  branches = [],
+}: {
+  info: SalonInfo | null;
+  branches?: Branch[];
+}) {
   const lockH = info?.cancelLockHours ?? 2;
   const grace = info?.graceMinutes ?? 15;
-  const hotline = info?.hotline ?? 'hotline của salon';
+  const hotline = resolveSalonHotline(info, branches) ?? 'hotline của salon';
+  const address = resolveSalonAddress(info, branches);
   const name = info?.name ?? 'Atelier Luxury Haircare';
+  const pct = depositRatePercent(info?.depositRate);
+
   return (
-    <div className="container page stack gap-32">
-      <header className="stack gap-8">
-        <div className="label">Chính sách</div>
-        <h1>Chính sách đặt lịch &amp; bảo mật dữ liệu</h1>
-        <p className="muted lead">
-          Áp dụng cho mọi lịch hẹn đặt trực tuyến, qua điện thoại hoặc tại quầy của {name}
-          {info ? ` (${info.address})` : ''}.
+    <div className="container page-shell stack-xl">
+      <header className="stack-sm">
+        <h1>Chính sách đặt lịch và bảo mật</h1>
+        <p className="lead">
+          Áp dụng cho mọi lịch hẹn trực tuyến hoặc tại {name}.
         </p>
+        {address && <p className="text-sm muted">{address}</p>}
       </header>
 
-      <div className="policy">
-        <nav aria-label="Mục lục chính sách" className="policy__toc card tight">
-          <div className="label">Mục lục</div>
+      <div className="policy-layout">
+        <nav aria-label="Mục lục chính sách" className="policy-toc stack-sm">
+          <strong className="text-sm">Mục lục</strong>
           <ol>
             {SECTIONS.map((s) => (
               <li key={s.id}>
@@ -41,99 +54,102 @@ export default function PolicyContent({ info }: { info: SalonInfo | null }) {
           </ol>
         </nav>
 
-        <article className="policy__body card stack gap-28">
-          <section id="dat-lich" className="stack gap-8">
-            <h2 className="step-title">1. Đặt, đổi &amp; hủy lịch</h2>
-            <ul className="policy__list">
-              <li>Bạn có thể đặt lịch không cần tài khoản; lịch ở trạng thái “Chờ xác nhận” cho tới khi lễ tân xác nhận.</li>
+        <article className="policy-body">
+          <section id="dat-lich">
+            <h2>1. Đặt, đổi &amp; hủy lịch</h2>
+            <ul>
+              <li>Bạn có thể đặt lịch không cần tài khoản. Lịch ở trạng thái “Chờ xác nhận” cho tới khi lễ tân xác nhận.</li>
               <li>
-                Thành viên được tự đổi giờ hoặc hủy lịch trên trang Tài khoản tới <strong>{lockH} giờ</strong> trước giờ hẹn.
+                Thành viên tự đổi giờ hoặc hủy lịch trên trang Tài khoản tới <strong>{lockH} giờ</strong> trước giờ hẹn.
               </li>
               <li>
-                Trong vòng {lockH} giờ trước giờ hẹn, việc đổi/hủy trực tuyến bị khóa — vui lòng gọi <strong>{hotline}</strong> để lễ tân hỗ trợ.
+                Trong vòng {lockH} giờ trước giờ hẹn, tính năng đổi hoặc hủy trực tuyến được khóa. Bạn hãy gọi{' '}
+                <strong className="tabular">{hotline}</strong> để lễ tân hỗ trợ.
               </li>
               <li>
-                Salon mở cửa {info ? `${info.openTime}–${info.closeTime}` : '08:00–20:00'} hằng ngày; khung giờ chỉ hiển thị khi còn đủ stylist có chuyên
-                môn và thợ phụ hỗ trợ.
+                Salon mở cửa {info ? `${info.openTime} - ${info.closeTime}` : '08:00 - 20:00'} hằng ngày. Khung giờ chỉ hiển thị khi còn đủ thợ có chuyên môn và thợ phụ hỗ trợ.
               </li>
             </ul>
           </section>
 
-          <section id="an-han" className="stack gap-8">
-            <h2 className="step-title">2. Thời gian ân hạn</h2>
+          <section id="an-han">
+            <h2>2. Thời gian ân hạn</h2>
             <p>
-              Lịch được giữ thêm <strong>{grace} phút</strong> sau giờ hẹn. Quá {grace} phút mà bạn không đến và salon không liên lạc được, lịch được
-              ghi nhận là <em>vắng mặt</em> và stylist được giải phóng cho khách khác.
+              Lịch được giữ thêm <strong>{grace} phút</strong> sau giờ hẹn. Quá {grace} phút mà bạn chưa tới và salon không liên lạc được, lịch được ghi nhận là <em>vắng mặt</em> để thợ phục vụ khách tiếp theo.
             </p>
           </section>
 
-          <section id="dat-coc" className="stack gap-8">
-            <h2 className="step-title">3. Vắng mặt &amp; đặt cọc</h2>
-            <ul className="policy__list">
-              <li>Dịch vụ dài hoặc dùng hóa chất (nhuộm, tẩy, uốn, duỗi) cần đặt cọc trước.</li>
+          <section id="dat-coc">
+            <h2>3. Vắng mặt &amp; đặt cọc</h2>
+            <ul>
+              <li>Dịch vụ thời lượng dài hoặc dùng hóa chất (nhuộm, tẩy, uốn, duỗi) cần đặt cọc trước.</li>
               <li>Lịch đặt trực tuyến sát giờ (dưới {lockH} giờ trước giờ hẹn) cần đặt cọc.</li>
-              <li>Khách đã vắng mặt không báo trước từ 2 lần trở lên cần đặt cọc cho các lần đặt tiếp theo.</li>
-              <li>Mức cọc {info ? `${info.depositRate}% giá tạm tính (tối thiểu ${vnd(info.depositMinAmount)})` : 'theo cấu hình của salon'}, được trừ vào hóa đơn khi bạn sử dụng dịch vụ. Lễ tân gửi thông tin chuyển khoản sau khi xác nhận lịch.</li>
-              <li>Tiền cọc có thể không được hoàn lại nếu bạn vắng mặt mà không báo trước.</li>
+              <li>Khách vắng mặt không báo trước từ 2 lần trở lên cần đặt cọc cho các lần đặt sau.</li>
+              <li>
+                Mức cọc{' '}
+                {info
+                  ? `${pct}% giá tạm tính (tối thiểu ${vnd(info.depositMinAmount)})`
+                  : 'theo quy định hiện hành của salon'}
+                , được trừ thẳng vào hóa đơn khi bạn làm tóc. Lễ tân gửi thông tin chuyển khoản sau khi xác nhận lịch.
+              </li>
+              <li>Tiền cọc có thể không được hoàn lại nếu bạn vắng mặt không báo trước.</li>
             </ul>
           </section>
 
-          <section id="du-lieu" className="stack gap-8">
-            <h2 className="step-title">4. Dữ liệu salon thu thập</h2>
-            <ul className="policy__list">
-              <li>Họ tên và số điện thoại (bắt buộc để đặt lịch).</li>
-              <li>Ngày sinh — chỉ khi bạn tự cung cấp.</li>
-              <li>Lịch sử lịch hẹn, dịch vụ đã sử dụng và hóa đơn.</li>
-              <li>Ghi chú tình trạng tóc, công thức màu do stylist ghi lại để phục vụ những lần sau.</li>
-              <li>Phản hồi/khiếu nại bạn gửi cho salon.</li>
+          <section id="du-lieu">
+            <h2>4. Dữ liệu salon thu thập</h2>
+            <ul>
+              <li>Họ tên và số điện thoại (bắt buộc để giữ lịch và liên hệ xác nhận).</li>
+              <li>Ngày sinh, chỉ khi bạn chủ động cung cấp.</li>
+              <li>Lịch sử lịch hẹn, dịch vụ đã dùng và hóa đơn.</li>
+              <li>Ghi chú chất tóc, công thức màu do thợ lưu lại để phục vụ các lần sau.</li>
+              <li>Phản hồi hoặc khiếu nại bạn gửi cho salon.</li>
             </ul>
-            <p className="small muted">Salon không thu thập số thẻ thanh toán, giấy tờ tùy thân hay vị trí của bạn.</p>
+            <p className="text-sm muted">Salon không thu thập số thẻ thanh toán, giấy tờ tùy thân hay vị trí của bạn.</p>
           </section>
 
-          <section id="muc-dich" className="stack gap-8">
-            <h2 className="step-title">5. Mục đích sử dụng</h2>
+          <section id="muc-dich">
+            <h2>5. Mục đích sử dụng</h2>
             <p>
-              Dữ liệu chỉ dùng để xác nhận và nhắc lịch, phân công stylist phù hợp, tư vấn dịch vụ dựa trên lịch sử tóc, lập hóa đơn, áp dụng ưu đãi
-              thành viên và xử lý phản hồi. Salon không bán hay chia sẻ dữ liệu cho bên thứ ba vì mục đích quảng cáo.
+              Dữ liệu chỉ dùng để xác nhận và nhắc lịch, sắp thợ phù hợp, tư vấn dựa trên lịch sử tóc, lập hóa đơn, áp dụng ưu đãi thành viên và xử lý phản hồi. Salon không bán hay chia sẻ dữ liệu cho bên thứ ba vì mục đích quảng cáo.
             </p>
           </section>
 
-          <section id="ai-xem" className="stack gap-8">
-            <h2 className="step-title">6. Ai được xem dữ liệu</h2>
-            <ul className="policy__list">
-              <li>Lễ tân và chủ salon: hồ sơ, lịch hẹn, hóa đơn để vận hành.</li>
-              <li>Stylist và thợ phụ: thông tin cần thiết cho lịch được phân công và ghi chú tóc.</li>
+          <section id="ai-xem">
+            <h2>6. Ai được xem dữ liệu</h2>
+            <ul>
+              <li>Lễ tân và quản lý salon: hồ sơ, lịch hẹn và hóa đơn để vận hành.</li>
+              <li>Thợ chính và thợ phụ: thông tin phục vụ lịch được phân công và ghi chú tóc.</li>
               <li>Bạn: hồ sơ, lịch hẹn, lịch sử dịch vụ và phản hồi của chính mình trên trang Tài khoản.</li>
             </ul>
-            <p className="small muted">Mỗi nhân viên dùng tài khoản riêng; thao tác quan trọng được ghi nhật ký.</p>
+            <p className="text-sm muted">Mỗi nhân viên dùng tài khoản riêng; mọi thao tác quan trọng đều có nhật ký.</p>
           </section>
 
-          <section id="bao-mat" className="stack gap-8">
-            <h2 className="step-title">7. Bảo mật tài khoản</h2>
+          <section id="bao-mat">
+            <h2>7. Bảo mật tài khoản</h2>
             <p>
-              Mật khẩu được mã hóa một chiều trước khi lưu — nhân viên salon không thể xem mật khẩu của bạn. Khi bạn quên mật khẩu, lễ tân gọi lại để xác
-              minh rồi cấp mật khẩu tạm; bạn phải đặt mật khẩu mới ngay ở lần đăng nhập kế tiếp.
+              Mật khẩu được mã hóa một chiều trước khi lưu nên nhân viên salon không thể xem mật khẩu của bạn. Khi quên mật khẩu, lễ tân gọi lại xác minh rồi cấp mật khẩu tạm để bạn đổi mới ở lần đăng nhập kế tiếp.
             </p>
           </section>
 
-          <section id="quyen" className="stack gap-8">
-            <h2 className="step-title">8. Quyền của bạn</h2>
-            <ul className="policy__list">
-              <li>Xem và sửa họ tên, ngày sinh trên trang Tài khoản bất cứ lúc nào.</li>
+          <section id="quyen">
+            <h2>8. Quyền của bạn</h2>
+            <ul>
+              <li>Xem và cập nhật họ tên, ngày sinh trên trang Tài khoản bất cứ lúc nào.</li>
               <li>
-                Yêu cầu chỉnh sửa số điện thoại, trích xuất hoặc xóa dữ liệu cá nhân bằng cách gọi <strong>{hotline}</strong>. Hóa đơn đã phát hành có
-                thể được lưu theo thời hạn kế toán bắt buộc.
+                Yêu cầu đổi số điện thoại, trích xuất hoặc xóa dữ liệu cá nhân bằng cách gọi{' '}
+                <strong className="tabular">{hotline}</strong>. Hóa đơn đã phát hành được lưu theo thời hạn kế toán bắt buộc.
               </li>
-              <li>Rút lại sự đồng ý xử lý dữ liệu; khi đó salon có thể không còn đặt lịch trực tuyến cho bạn được.</li>
+              <li>Rút lại sự đồng ý xử lý dữ liệu; khi đó bạn có thể không đặt lịch trực tuyến được nữa.</li>
             </ul>
-            <p>Salon tuân thủ các quy định pháp luật hiện hành của Việt Nam về bảo vệ dữ liệu cá nhân.</p>
+            <p>Salon tuân thủ quy định pháp luật hiện hành của Việt Nam về bảo vệ dữ liệu cá nhân.</p>
           </section>
 
-          <div className="row">
-            <Link to="/dat-lich" className="btn btn-gold">
-              Đặt lịch
+          <div className="cluster">
+            <Link to="/dat-lich" className="btn btn-primary">
+              Đặt lịch ngay
             </Link>
-            <Link to="/" className="btn btn-ghost">
+            <Link to="/" className="btn btn-secondary">
               Về trang chủ
             </Link>
           </div>

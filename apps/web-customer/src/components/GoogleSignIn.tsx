@@ -15,6 +15,7 @@ type Gis = {
     };
   };
 };
+
 declare global {
   interface Window {
     google?: Gis;
@@ -39,12 +40,10 @@ type Payload = { credential: string; phone?: string; otp?: string };
 
 export const googleEnabled = !!CLIENT_ID;
 
-/** Vẽ nút Google (Google Identity Services) và trả ID token qua `onCredential`. */
 export function GoogleButton({ onCredential, text = 'continue_with' }: { onCredential: (credential: string) => void; text?: string }) {
   const { language, t } = useLanguage();
   const box = useRef<HTMLDivElement>(null);
   const [failed, setFailed] = useState(false);
-  // Callback của Google giữ closure lúc khởi tạo, nên gọi qua ref để luôn dùng hàm mới nhất.
   const cb = useRef(onCredential);
   cb.current = onCredential;
 
@@ -72,7 +71,7 @@ export function GoogleButton({ onCredential, text = 'continue_with' }: { onCrede
 
   if (!CLIENT_ID) return null;
   return failed ? (
-    <div className="alert bad" role="alert">
+    <div className="alert alert--bad" role="alert">
       {t('Không tải được đăng nhập Google. Vui lòng thử lại sau.', 'Could not load Google sign-in. Please try again later.')}
     </div>
   ) : (
@@ -80,7 +79,7 @@ export function GoogleButton({ onCredential, text = 'continue_with' }: { onCrede
   );
 }
 
-/** Nút "Tiếp tục với Google", kèm bước nhập SĐT và OTP xác minh chủ số (lần đầu). Ẩn khi chưa cấu hình. */
+/** Đăng nhập với Google, kèm xác minh SĐT và OTP ở lần đầu tiên. */
 export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void }) {
   const { language, t, translateStored } = useLanguage();
   const { loginWithGoogle } = useAuth();
@@ -101,7 +100,9 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
       else if (err instanceof ApiError && err.rule === 'OTP_REQUIRED') {
         setStep('otp');
         setOtp('');
-      } else setError(customerError(err, language));
+      } else {
+        setError(customerError(err, language));
+      }
     } finally {
       setBusy(false);
     }
@@ -123,17 +124,15 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
   }
 
   const alert = error && (
-    <div className="alert bad" role="alert">
+    <div className="alert alert--bad" role="alert">
       {translateStored(error)}
     </div>
   );
 
-  if (step === 'button')
+  if (step === 'button') {
     return (
-      <div className="stack" style={{ marginTop: 16 }}>
-        <p className="muted small" style={{ textAlign: 'center' }}>
-          {t('hoặc', 'or')}
-        </p>
+      <div className="stack-md">
+        <p className="muted text-xs">{t('Hoặc đăng nhập bằng Google', 'Or continue with Google')}</p>
         <GoogleButton
           onCredential={(c) => {
             setCredential(c);
@@ -143,38 +142,79 @@ export default function GoogleSignIn({ onDone }: { onDone: (user: User) => void 
         {alert}
       </div>
     );
+  }
 
   return (
-    <form className="stack" style={{ marginTop: 16 }} onSubmit={step === 'phone' ? submitPhone : submitOtp} noValidate>
+    <form className="stack-md" onSubmit={step === 'phone' ? submitPhone : submitOtp} noValidate>
       {step === 'phone' ? (
         <div className="field">
-          <label htmlFor="google-phone" className="lbl">
+          <label htmlFor="google-phone" className="field__label">
             {t('text263')}
           </label>
-          <p className="muted small">{t('Lần đầu đăng nhập bằng Google, vui lòng nhập số điện thoại để salon gắn lịch hẹn của bạn.', 'First time with Google? Enter your phone number so the salon can link your appointments.')}</p>
-          <input id="google-phone" className="input" type="tel" inputMode="tel" autoComplete="tel" placeholder="09xx xxx xxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <p className="field__hint">
+            {t(
+              'Lần đầu đăng nhập bằng Google, nhập số điện thoại để salon nối lịch hẹn cũ của bạn.',
+              'First time with Google? Enter your phone number so the salon can link your appointments.',
+            )}
+          </p>
+          <input
+            id="google-phone"
+            className="input"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="09xx xxx xxx"
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
+          />
         </div>
       ) : (
         <div className="field">
-          <label htmlFor="google-otp" className="lbl">
+          <label htmlFor="google-otp" className="field__label">
             {t('Mã OTP', 'Verification code')}
           </label>
-          <p className="muted small" role="status">
-            {t('Nhập mã 6 số vừa gửi tới số điện thoại này để xác minh bạn là chủ số.', 'Enter the 6-digit code we just sent to this phone number to confirm it is yours.')}
+          <p className="field__hint" role="status">
+            {t(
+              'Nhập mã 6 số vừa gửi tới số điện thoại này để xác nhận.',
+              'Enter the 6-digit code sent to this phone number to verify.',
+            )}
           </p>
-          <input id="google-otp" className="input" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={(e) => setOtp(e.target.value)} />
-          <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => void send({ credential, phone: phone.replace(/\s/g, '') })}>
+          <input
+            id="google-otp"
+            className="input"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={otp}
+            onChange={(e) => setOtp(e.target.value)}
+          />
+          <button
+            type="button"
+            className="btn-link"
+            disabled={busy}
+            onClick={() => void send({ credential, phone: phone.replace(/\s/g, '') })}
+          >
             {t('Gửi lại mã', 'Resend code')}
           </button>
         </div>
       )}
       {alert}
-      <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>
-        {t('Tiếp tục', 'Continue')}
-      </button>
-      <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => { setStep('button'); setError(''); }}>
-        {t('Hủy', 'Cancel')}
-      </button>
+      <div className="cluster">
+        <button type="submit" className="btn btn-primary" disabled={busy}>
+          {t('Tiếp tục', 'Continue')}
+        </button>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          disabled={busy}
+          onClick={() => {
+            setStep('button');
+            setError('');
+          }}
+        >
+          {t('Hủy', 'Cancel')}
+        </button>
+      </div>
     </form>
   );
 }
