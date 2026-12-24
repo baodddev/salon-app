@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, ForbiddenExce
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, MaxLength, Min, NotEquals, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
 import { DataSource, Like } from 'typeorm';
 import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
@@ -15,36 +15,37 @@ import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
 
 export class ProductDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) sku: string;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(30) sku: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(160) name: string;
   /** Chi nhánh giữ tồn kho; bỏ trống = chi nhánh của người tạo. */
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   @IsEnum(ProductKind, { message: '$property phải là giá trị hợp lệ' }) kind: ProductKind;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) unit: string;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price: number;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) minStock: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(20) unit: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) price: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000) minStock: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class UpdateProductDto {
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) name?: string;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) unit?: string;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price?: number;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) minStock?: number;
-  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(160) name?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(20) unit?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) price?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000) minStock?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
 export class ReceiptLineDto {
   @IsInt({ message: '$property phải là số nguyên' }) productId: number;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) unitCost: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000) quantity: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) unitCost: number;
 }
 
 export class ReceiptDto {
   @IsOptional() @IsInt() @Min(1) supplierId?: number;
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => ReceiptLineDto) lines: ReceiptLineDto[];
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(500) note?: string;
+  @IsOptional() @IsString() @MaxLength(80) idempotencyKey?: string;
 }
 
 class SupplierDto {
@@ -65,7 +66,8 @@ export class TransferDto {
   @IsInt({ message: '$property phải là số nguyên' }) fromBranchId: number;
   @IsInt({ message: '$property phải là số nguyên' }) toBranchId: number;
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @ValidateNested({ each: true, message: 'Mỗi phần tử của $property phải là đối tượng hợp lệ' }) @Type(() => TransferLineDto) lines: TransferLineDto[];
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(500) note?: string;
+  @IsOptional() @IsString() @MaxLength(80) idempotencyKey?: string;
 }
 
 export class MovementDto {
@@ -175,6 +177,12 @@ export class InventoryService {
   /** Phiếu nhập kho (FR-18). */
   async receipt(dto: ReceiptDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      const idemKey = dto.idempotencyKey?.trim() || null;
+      if (idemKey) {
+        await m.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`receipt:${idemKey}`]);
+        const prev = await m.find(InventoryTransaction, { where: { idempotencyKey: idemKey } });
+        if (prev.length) return { reference: prev[0].reference, branch: prev[0].product.branch, supplier: prev[0].supplier, transactions: prev, duplicate: true };
+      }
       const ref = await this.codes.next('PN', m);
       const branch = await this.branches.resolve(dto.branchId, user.employeeId, m);
       const supplier = dto.supplierId == null ? null : await m.findOne(Supplier, {
@@ -182,14 +190,14 @@ export class InventoryService {
       });
       if (dto.supplierId != null && !supplier) throw new BadRequestException('Nhà cung cấp không tồn tại hoặc đã ngừng dùng');
       const out: InventoryTransaction[] = [];
-      for (const l of dto.lines) {
+      for (const l of [...dto.lines].sort((a, b) => a.productId - b.productId)) {
         await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [l.productId]);
         const p = await m.findOneBy(Product, { id: l.productId });
         if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
         this.assertBranch(p, branch.id, branch);
         p.stock += l.quantity;
         await m.save(p);
-        out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
+        out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, idempotencyKey: idemKey, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
       }
       await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref} tại ${branch.name}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, { lines: dto.lines, supplierId: supplier?.id }, m);
       return { reference: ref, branch, supplier, transactions: out };
@@ -202,12 +210,15 @@ export class InventoryService {
     if (dto.type === InventoryTxType.ADJUSTMENT && !DESK_ROLES.includes(user.role)) {
       throw new ForbiddenException('Chỉ chủ salon hoặc lễ tân được điều chỉnh tồn kho');
     }
+    if (dto.type !== InventoryTxType.ADJUSTMENT && dto.quantity <= 0) {
+      throw new BadRequestException('Số lượng xuất dùng / hàng hỏng phải lớn hơn 0');
+    }
     return this.ds.transaction(async (m) => {
       await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [dto.productId]);
       const p = await m.findOneBy(Product, { id: dto.productId });
       if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
       this.assertBranch(p, dto.branchId, p.branch);
-      const delta = dto.type === InventoryTxType.ADJUSTMENT ? dto.quantity : -Math.abs(dto.quantity);
+      const delta = dto.type === InventoryTxType.ADJUSTMENT ? dto.quantity : -dto.quantity;
       if (!this.rules.allowNegativeStock && p.stock + delta < 0) throw new BusinessRuleError('BR-09', `Tồn kho "${p.name}" không đủ (còn ${p.stock})`);
       p.stock += delta;
       await m.save(p);
@@ -235,42 +246,70 @@ export class InventoryService {
   async transfer(dto: TransferDto, user: AuthUser) {
     if (dto.fromBranchId === dto.toBranchId) throw new BusinessRuleError('BR-09', 'Chi nhánh gửi và chi nhánh nhận phải khác nhau');
     return this.ds.transaction(async (m) => {
+      const idemKey = dto.idempotencyKey?.trim() || null;
+      if (idemKey) {
+        await m.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`transfer:${idemKey}`]);
+        const prev = await m.find(InventoryTransaction, { where: { idempotencyKey: idemKey } });
+        if (prev.length) {
+          const from = await this.branches.get(dto.fromBranchId, m);
+          const to = await this.branches.get(dto.toBranchId, m);
+          return { reference: prev[0].reference, from, to, transactions: prev, duplicate: true };
+        }
+      }
       const from = await this.branches.get(dto.fromBranchId, m);
       const to = await this.branches.get(dto.toBranchId, m);
       const ref = await this.codes.next('PC', m);
       const moves: InventoryTransaction[] = [];
-      for (const l of dto.lines) {
-        await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [l.productId]);
-        const source = await m.findOneBy(Product, { id: l.productId });
-        if (!source) throw new NotFoundException('Không tìm thấy sản phẩm');
-        this.assertBranch(source, from.id, from);
-        let dest = await m.findOne(Product, { where: { sku: source.sku, branch: { id: to.id } } });
-        if (dest) {
-          // Khóa dòng đích rồi đọc lại tồn: tránh ghi đè khi có giao dịch khác cùng lúc.
-          await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [dest.id]);
-          dest = await m.findOneByOrFail(Product, { id: dest.id });
+      for (const l of [...dto.lines].sort((a, b) => a.productId - b.productId)) {
+        // Đọc sku trước khi khóa theo thứ tự ID tăng dần để triệt tiêu AB-BA deadlock khi 2 chi nhánh chuyển ngược chiều.
+        const peek = await m.findOneBy(Product, { id: l.productId });
+        if (!peek) throw new NotFoundException('Không tìm thấy sản phẩm');
+        this.assertBranch(peek, from.id, from);
+        // Khởi tạo an toàn dòng đích nếu chưa tồn tại (tránh 23505 khi 2 nguồn chuyển cùng SKU sang 1 chi nhánh mới).
+        await m.query(
+          `INSERT INTO products ("branchId", sku, name, kind, unit, price, stock, "minStock", active)
+           VALUES ($1, $2, $3, $4, $5, $6, 0, $7, $8)
+           ON CONFLICT ("branchId", sku) DO NOTHING`,
+          [to.id, peek.sku, peek.name, peek.kind, peek.unit, peek.price, peek.minStock, peek.active],
+        );
+        const destPeek = await m.findOneOrFail(Product, { where: { sku: peek.sku, branch: { id: to.id } }, select: { id: true } });
+        const lockOrder = [peek.id, destPeek.id].sort((a, b) => a - b);
+        for (const pid of lockOrder) {
+          await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [pid]);
         }
-        if (!dest) dest = m.create(Product, { sku: source.sku, name: source.name, kind: source.kind, unit: source.unit, price: source.price, minStock: source.minStock, active: source.active, stock: 0, branch: to });
+        const source = await m.findOneByOrFail(Product, { id: peek.id });
+        const dest = await m.findOneByOrFail(Product, { id: destPeek.id });
         applyTransfer(source, dest, l.quantity, this.rules.allowNegativeStock);
         await m.save(dest);
         await m.save(source);
         const recordedBy = user.employeeId ? ({ id: user.employeeId } as any) : null;
-        moves.push(await m.save(m.create(InventoryTransaction, { product: source, type: InventoryTxType.ADJUSTMENT, quantity: -l.quantity, stockAfter: source.stock, unitCost: 0, reference: ref, note: `Chuyển kho ${from.code} → ${to.code}`, recordedBy })));
-        moves.push(await m.save(m.create(InventoryTransaction, { product: dest, type: InventoryTxType.ADJUSTMENT, quantity: l.quantity, stockAfter: dest.stock, unitCost: 0, reference: ref, note: `Nhận chuyển kho ${from.code} → ${to.code}`, recordedBy })));
+        moves.push(await m.save(m.create(InventoryTransaction, { product: source, type: InventoryTxType.ADJUSTMENT, quantity: -l.quantity, stockAfter: source.stock, unitCost: 0, reference: ref, idempotencyKey: idemKey, note: `Chuyển kho ${from.code} → ${to.code}`, recordedBy })));
+        moves.push(await m.save(m.create(InventoryTransaction, { product: dest, type: InventoryTxType.ADJUSTMENT, quantity: l.quantity, stockAfter: dest.stock, unitCost: 0, reference: ref, idempotencyKey: idemKey, note: `Nhận chuyển kho ${from.code} → ${to.code}`, recordedBy })));
       }
       await this.audit.log(user, 'INVENTORY_TRANSFER', 'InventoryTransaction', ref, `Phiếu chuyển kho ${ref}: ${from.name} → ${to.name}, ${moves.length / 2} mặt hàng${dto.note ? ': ' + dto.note : ''}`, null, dto.lines, m);
       return { reference: ref, from, to, transactions: moves };
     });
   }
 
-  /** Các phiếu chuyển kho gần đây (gộp hai chân theo số phiếu). */
+  /** Các phiếu chuyển kho gần đây (lấy danh sách số phiếu trước rồi mới tải đủ hai chân, tránh cắt cụt giữa chừng). */
   async transfers(branchId?: number | null) {
-    const where: any = { reference: Like('PC-%') };
-    if (branchId) where.product = { branch: { id: branchId } };
-    const rows = await this.ds.manager.find(InventoryTransaction, { where, order: { createdAt: 'DESC' }, take: 400 });
+    const refs: { reference: string; createdAt: Date }[] = await this.ds.query(
+      `SELECT t.reference, MAX(t."createdAt") AS "createdAt"
+       FROM inventory_transactions t JOIN products p ON p.id = t."productId"
+       WHERE t.reference LIKE 'PC-%' AND ($1::int IS NULL OR p."branchId" = $1)
+       GROUP BY t.reference ORDER BY MAX(t."createdAt") DESC LIMIT 100`,
+      [branchId ?? null],
+    );
+    if (!refs.length) return [];
+    const rows = await this.ds.manager.createQueryBuilder(InventoryTransaction, 't')
+      .leftJoinAndSelect('t.product', 'p')
+      .leftJoinAndSelect('p.branch', 'b')
+      .where('t.reference IN (:...refs)', { refs: refs.map((r) => r.reference) })
+      .orderBy('t.id', 'ASC')
+      .getMany();
     const byRef = new Map<string, InventoryTransaction[]>();
     for (const t of rows) byRef.set(t.reference!, [...(byRef.get(t.reference!) ?? []), t]);
-    return [...byRef].map(([reference, lines]) => ({ reference, createdAt: lines[0].createdAt, lines }));
+    return refs.map((r) => ({ reference: r.reference, createdAt: r.createdAt, lines: byRef.get(r.reference) ?? [] }));
   }
 }
 
@@ -329,8 +368,8 @@ export class InventoryController {
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('transactions')
-  transactions(@CurrentUser() u: AuthUser, @Query('productId') productId?: string, @Query('branchId') branchId?: string) {
-    return this.svc.transactions(productId ? Number(productId) : undefined, branchScope(u, branchId));
+  transactions(@CurrentUser() u: AuthUser, @Query('productId', new ParseIntPipe({ optional: true })) productId?: number, @Query('branchId') branchId?: string) {
+    return this.svc.transactions(productId, branchScope(u, branchId));
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('transfers')
@@ -349,5 +388,6 @@ export class InventoryController {
   imports: [TypeOrmModule.forFeature([Product, InventoryTransaction, Supplier])],
   controllers: [InventoryController],
   providers: [InventoryService],
+  exports: [InventoryService],
 })
 export class InventoryModule {}

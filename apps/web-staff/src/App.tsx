@@ -15,6 +15,8 @@ import { ConsultationsPage } from './pages/ConsultationsPage';
 import { Loading } from './components/ui';
 import { TodayBoard } from './pages/reception/TodayBoard';
 import { AttendancePage } from './pages/reception/AttendancePage';
+import { DeskTabletPage } from './pages/reception/DeskTabletPage';
+import { TabletControlPage } from './pages/reception/TabletControlPage';
 import { BranchCalendarPage } from './pages/reception/BranchCalendarPage';
 import { SessionsPage } from './pages/reception/SessionsPage';
 import { WalkInQueuePage } from './pages/reception/WalkInQueuePage';
@@ -39,6 +41,7 @@ import { ExpensesPage } from './pages/owner/ExpensesPage';
 import { AuditPage } from './pages/owner/AuditPage';
 import { MyDay } from './pages/stylist/MyDay';
 import { MyShifts } from './pages/stylist/MyShifts';
+import { QuickScanCheckinPage } from './pages/stylist/QuickScanCheckinPage';
 import { MyCommission } from './pages/stylist/MyCommission';
 
 const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
@@ -71,6 +74,7 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/tac-pham', roles: ['STYLIST'], el: <PortfolioPage />, title: 'Ảnh tác phẩm' },
   { path: '/lich-hom-nay', roles: DESK, el: <TodayBoard />, title: 'Lịch hôm nay' },
   { path: '/cham-cong', roles: DESK, el: <AttendancePage />, title: 'Chấm công tại quầy' },
+  { path: '/dieu-khien-tablet', roles: DESK, el: <TabletControlPage />, title: 'Điều khiển Tablet' },
   { path: '/lich-theo-tho', roles: DESK, el: <BranchCalendarPage />, title: 'Lịch theo thợ' },
   { path: '/phuc-vu', roles: DESK, el: <SessionsPage />, title: 'Đang phục vụ' },
   { path: '/hang-cho-walk-in', roles: DESK, el: <WalkInQueuePage />, title: 'Hàng chờ walk-in' },
@@ -96,6 +100,7 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/nhat-ky', roles: OWNER, el: <AuditPage />, title: 'Nhật ký thao tác' },
   { path: '/ngay-cua-toi', roles: CRAFT, el: <MyDay />, title: 'Ngày của tôi' },
   { path: '/ca-cua-toi', roles: CRAFT, el: <MyShifts />, title: 'Ca làm việc' },
+  { path: '/cham-cong-nhanh', roles: PAID, el: <QuickScanCheckinPage />, title: 'Quét QR chấm công' },
   { path: '/hoa-hong-cua-toi', roles: CRAFT, el: <MyCommission />, title: 'Hoa hồng của tôi' },
   { path: '/luong-cua-toi', roles: PAID, el: <MyPayroll />, title: 'Lương của tôi' },
   { path: '/ho-so', roles: ALL_STAFF, el: <ProfilePage />, title: 'Hồ sơ của tôi' },
@@ -111,6 +116,10 @@ function TitleSync() {
     }
     if (loc.pathname === '/quen-mat-khau') {
       document.title = 'Quên mật khẩu · Atelier nhân viên';
+      return;
+    }
+    if (loc.pathname === '/man-hinh-quay') {
+      document.title = 'Màn hình quầy lễ tân · Atelier Luxury Haircare';
       return;
     }
     const r = ROUTES.find((x) => (x.path.includes(':') ? loc.pathname.startsWith(x.path.split('/:')[0] + '/') : x.path === loc.pathname));
@@ -142,6 +151,7 @@ export function App() {
       <Routes>
         <Route path="/dang-nhap" element={<LoginPage theme={theme} onToggleTheme={toggle} />} />
         <Route path="/quen-mat-khau" element={<ForgotPasswordPage theme={theme} onToggleTheme={toggle} />} />
+        <Route path="/man-hinh-quay" element={<Guard roles={DESK}><DeskTabletPage /></Guard>} />
         <Route element={user ? <StaffLayout theme={theme} onToggleTheme={toggle} /> : <Navigate to="/dang-nhap" replace />}>
           {ROUTES.map((r) => (
             <Route key={r.path} path={r.path} element={<Guard roles={r.roles}>{r.el}</Guard>} />

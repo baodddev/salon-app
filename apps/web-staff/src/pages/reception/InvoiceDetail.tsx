@@ -10,6 +10,7 @@ import type { Invoice, InvoiceItem, Payment, ServicePackage } from '../../lib/ty
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
+import { pushTabletState } from '../../lib/tabletControl';
 
 /** Số tiền khách đã trả thật (tiền mặt, chuyển khoản) trừ phần đã hoàn; cọc không tính (khớp InvoiceRules.cashPaid ở API). */
 function refundableAmount(payments: Payment[]): number {
@@ -170,6 +171,14 @@ export function InvoiceDetail() {
         title={`Hóa đơn ${invoice.code}`}
         actions={
           <>
+            <button
+              type="button"
+              className="btn btn-gold btn-sm"
+              disabled={act.busy}
+              onClick={() => void act.run(() => pushTabletState({ mode: 'pay', invoiceId: invoice.id }), `Đã đẩy hóa đơn ${invoice.code} & QR lên Tablet`)}
+            >
+              Hiện trên Tablet
+            </button>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => printInvoice(invoice.code)}>In hóa đơn / Lưu PDF</button>
             <StatusBadge map={INVOICE_STATUS} value={invoice.status} />
           </>
