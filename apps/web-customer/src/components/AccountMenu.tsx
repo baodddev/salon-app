@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
 import { useLanguage } from '../lib/language';
 
-/** Menu tài khoản trên header: nút + danh sách lựa chọn, Esc / bấm ra ngoài để đóng. */
+/** Menu tài khoản trên thanh điều hướng: mở/đóng bằng chuột hoặc bàn phím, Esc trả focus về nút mở. */
 export default function AccountMenu() {
   const { user, logout } = useAuth();
   const { t } = useLanguage();
@@ -15,7 +15,9 @@ export default function AccountMenu() {
   const btnRef = useRef<HTMLButtonElement>(null);
   const firstName = (user?.name ?? '').trim().split(/\s+/).slice(-1)[0] || 'Tài khoản';
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -23,7 +25,6 @@ export default function AccountMenu() {
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
     document.addEventListener('mousedown', onDown);
-    // Đưa focus vào mục đầu tiên khi mở
     wrapRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     return () => document.removeEventListener('mousedown', onDown);
   }, [open]);
@@ -52,7 +53,7 @@ export default function AccountMenu() {
       <button
         ref={btnRef}
         type="button"
-        className="btn btn-outline"
+        className="btn btn-secondary"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
@@ -62,14 +63,15 @@ export default function AccountMenu() {
           {firstName[0]?.toUpperCase()}
         </span>
         <span>{t('text002')}</span>
-        <span className="sr-only">{t('text003')} {user?.name}</span>
-        <span className={`acct-menu__caret${open ? ' is-open' : ''}`} aria-hidden="true" />
+        <span className="sr-only">
+          {t('text003')} {user?.name}
+        </span>
       </button>
       {open && (
-        <div id={menuId} role="menu" aria-label={t('text002')} className="acct-menu__list sheet">
-          <div className="acct-menu__who small muted" role="presentation">
-            {user?.name}
-            {user?.username && <span className="acct-menu__user">{user.username}</span>}
+        <div id={menuId} role="menu" aria-label={t('text002')} className="acct-menu__list">
+          <div className="acct-menu__who" role="presentation">
+            <span className="acct-menu__name">{user?.name}</span>
+            {user?.username && <span className="acct-menu__phone">{user.username}</span>}
           </div>
           <Link role="menuitem" to="/tai-khoan" className="acct-menu__item">
             {t('text004')}
@@ -83,7 +85,6 @@ export default function AccountMenu() {
             className="acct-menu__item acct-menu__item--danger"
             onClick={() => {
               navigate('/');
-              // Đăng xuất sau khi rời trang cần đăng nhập, tránh bị chuyển sang /dang-nhap
               window.setTimeout(logout, 0);
             }}
           >

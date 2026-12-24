@@ -1,16 +1,16 @@
-import { useLanguage } from '../lib/language';
-import { customerError } from '../lib/errors';
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { api, ApiError } from '@salon/shared/api';
-import { useSalonData } from '../lib/salon-data';
+import { api } from '@salon/shared/api';
+import { useLanguage } from '../lib/language';
+import { customerError } from '../lib/errors';
+import { resolveSalonHotline, useSalonData } from '../lib/salon-data';
 import AuthShell from '../components/AuthShell';
 
 const PHONE_RE = /^0\d{9,10}$/;
 
 export default function ForgotPassword() {
   const { language, t, translateStored } = useLanguage();
-  const { info } = useSalonData();
+  const { info, branches } = useSalonData();
   const [phone, setPhone] = useState('');
   const [fullName, setFullName] = useState('');
   const [note, setNote] = useState('');
@@ -18,6 +18,8 @@ export default function ForgotPassword() {
   const [formError, setFormError] = useState<string | null>(null);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const hotline = resolveSalonHotline(info, branches);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -30,7 +32,11 @@ export default function ForgotPassword() {
     setBusy(true);
     try {
       await api<{ ok: boolean; message: string }>('/auth/forgot-password', {
-        body: { phone: phone.replace(/\s/g, ''), fullName: fullName.trim(), note: note.trim() || undefined },
+        body: {
+          phone: phone.replace(/\s/g, ''),
+          fullName: fullName.trim(),
+          note: note.trim() || undefined,
+        },
       });
       setDone('sent');
     } catch (err) {
@@ -42,28 +48,42 @@ export default function ForgotPassword() {
 
   return (
     <AuthShell
-      eyebrow={t('text196')}
       title={t('text197')}
       lead={t('text198')}
-      perks={language === 'vi' ? ['Gửi yêu cầu với số điện thoại đã đăng ký.', 'Lễ tân gọi lại để xác minh danh tính.', 'Đăng nhập bằng mật khẩu tạm, rồi đặt mật khẩu mới.'] : ['Submit your registered phone number.', 'Reception will call to verify your identity.', 'Sign in with the temporary password and set a new one.']}
+      perks={
+        language === 'vi'
+          ? [
+              'Gửi yêu cầu bằng số điện thoại đã đăng ký.',
+              'Lễ tân gọi lại xác minh thông tin và cấp mật khẩu tạm.',
+              'Đăng nhập bằng mật khẩu tạm, rồi đổi sang mật khẩu mới.',
+            ]
+          : [
+              'Submit your registered phone number.',
+              'Reception calls back to verify your identity.',
+              'Sign in with the temporary password and choose a new one.',
+            ]
+      }
     >
       {done ? (
-        <div className="stack" role="status">
-          <div className="label">{t('text199')}</div>
-          <h2 className="step-title">{t('text200')}</h2>
-          <div className="alert ok">{t('text201')}</div>
-          <p className="muted">
-            {t('text202')} <strong className="text">{info?.hotline ?? ''}</strong>
-            {info ? ` (${info.openTime}–${info.closeTime} ${t('text203')})` : ''}.
-          </p>
-          <Link to="/dang-nhap" className="btn btn-dark">
-            {t('text204')}
-          </Link>
+        <div className="stack-md" role="status">
+          <h2>{t('text200')}</h2>
+          <div className="alert alert--ok">{t('text201')}</div>
+          {hotline && (
+            <p className="muted text-sm">
+              {t('text202')} <strong className="tabular">{hotline}</strong>
+              {info ? ` (${info.openTime} - ${info.closeTime} ${t('text203')})` : ''}.
+            </p>
+          )}
+          <div>
+            <Link to="/dang-nhap" className="btn btn-primary">
+              {t('text204')}
+            </Link>
+          </div>
         </div>
       ) : (
-        <form className="stack" onSubmit={submit} noValidate>
+        <form className="stack-md" onSubmit={submit} noValidate>
           <div className="field">
-            <label htmlFor="fp-phone" className="lbl">
+            <label htmlFor="fp-phone" className="field__label">
               {t('text205')}
             </label>
             <input
@@ -79,13 +99,14 @@ export default function ForgotPassword() {
               aria-describedby={errors.phone ? 'fp-phone-err' : undefined}
             />
             {errors.phone && (
-              <span id="fp-phone-err" className="field-error">
+              <span id="fp-phone-err" className="field__error">
                 {translateStored(errors.phone)}
               </span>
             )}
           </div>
+
           <div className="field">
-            <label htmlFor="fp-name" className="lbl">
+            <label htmlFor="fp-name" className="field__label">
               {t('text069')}
             </label>
             <input
@@ -98,13 +119,14 @@ export default function ForgotPassword() {
               aria-describedby={errors.fullName ? 'fp-name-err' : undefined}
             />
             {errors.fullName && (
-              <span id="fp-name-err" className="field-error">
+              <span id="fp-name-err" className="field__error">
                 {translateStored(errors.fullName)}
               </span>
             )}
           </div>
+
           <div className="field">
-            <label htmlFor="fp-note" className="lbl">
+            <label htmlFor="fp-note" className="field__label">
               {t('text206')}
             </label>
             <textarea
@@ -117,15 +139,18 @@ export default function ForgotPassword() {
               onChange={(e) => setNote(e.target.value)}
             />
           </div>
+
           {formError && (
-            <div className="alert bad" role="alert">
+            <div className="alert alert--bad" role="alert">
               {translateStored(formError)}
             </div>
           )}
-          <button type="submit" className="btn btn-gold btn-lg" disabled={busy}>
+
+          <button type="submit" className="btn btn-primary btn-lg" disabled={busy}>
             {busy ? t('text049') : t('text208')}
           </button>
-          <p className="muted">
+
+          <p className="muted text-sm">
             {t('text209')} <Link to="/dang-nhap">{t('text089')}</Link>
           </p>
         </form>

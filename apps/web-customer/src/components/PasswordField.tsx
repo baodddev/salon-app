@@ -8,20 +8,20 @@ interface Props {
   onChange: (v: string) => void;
   autoComplete: 'current-password' | 'new-password';
   error?: string | null;
-  /** Hiện danh sách tiêu chí mật khẩu (dùng cho mật khẩu mới) */
   showRules?: boolean;
   name?: string;
 }
 
-/** Ô mật khẩu có nút hiện/ẩn, lỗi tại chỗ và gợi ý quy tắc. */
+/** Ô mật khẩu có nút hiện/ẩn, lỗi tại chỗ và danh sách tiêu chí khi tạo mật khẩu mới. */
 export default function PasswordField({ label, value, onChange, autoComplete, error, showRules, name }: Props) {
   const { t, translateStored } = useLanguage();
   const id = useId();
   const [visible, setVisible] = useState(false);
   const describedBy = [error ? `${id}-err` : '', showRules ? `${id}-rules` : ''].filter(Boolean).join(' ') || undefined;
+
   return (
     <div className="field">
-      <label htmlFor={id} className="lbl">
+      <label htmlFor={id} className="field__label">
         {label}
       </label>
       <div className="pw-wrap">
@@ -49,16 +49,15 @@ export default function PasswordField({ label, value, onChange, autoComplete, er
       {showRules && (
         <ul id={`${id}-rules`} className="pw-rules" aria-label={t('text063')}>
           {passwordChecks(value).map((c, index) => (
-            <li key={c.label} className={c.ok ? 'is-ok' : undefined}>
-              <span className="pw-rules__mark" aria-hidden="true" />
-              {t(c.label, ['At least 6 characters', 'Contains a letter (a–z)', 'Contains a number'][index])}
+            <li key={c.label} data-ok={c.ok ? 'true' : 'false'}>
+              {t(c.label, ['At least 6 characters', 'Contains a letter (a-z)', 'Contains a number'][index])}
               <span className="sr-only">{c.ok ? t('text064') : t('text065')}</span>
             </li>
           ))}
         </ul>
       )}
       {error && (
-        <span id={`${id}-err`} className="field-error">
+        <span id={`${id}-err`} className="field__error">
           {translateStored(error)}
         </span>
       )}
