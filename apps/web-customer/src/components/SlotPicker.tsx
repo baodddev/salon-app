@@ -100,15 +100,45 @@ export default function SlotPicker({
   useEffect(() => {
     const strip = stripRef.current;
     const el = strip?.querySelector<HTMLElement>('[aria-pressed="true"]');
-    if (strip && el) strip.scrollLeft = el.offsetLeft - strip.offsetLeft - 8;
+    if (strip && el) {
+      strip.scrollTo({ left: Math.max(0, el.offsetLeft - strip.offsetLeft - 12), behavior: 'smooth' });
+    }
   }, [date]);
 
   const dayList = Array.from({ length: days }, (_, i) => todayVN(i));
+  const currentDayIdx = dayList.indexOf(date);
+  const nextAvailableDate = currentDayIdx >= 0 && currentDayIdx + 1 < dayList.length ? dayList[currentDayIdx + 1] : null;
   const nowMs = Date.now();
   const availData = availState.kind === 'ready' ? availState.data : null;
   const freeCount = availData
     ? availData.slots.filter((s) => effectiveSlotAvailable(s, date, nowMs)).length
     : 0;
+
+  const vi = language === 'vi';
+  const slotGroups = availData
+    ? (
+        [
+          {
+            key: 'morning',
+            label: vi ? 'Sáng' : 'Morning',
+            slots: availData.slots.filter((s) => Number(s.time.slice(0, 2)) < 12),
+          },
+          {
+            key: 'afternoon',
+            label: vi ? 'Chiều' : 'Afternoon',
+            slots: availData.slots.filter((s) => {
+              const h = Number(s.time.slice(0, 2));
+              return h >= 12 && h < 17;
+            }),
+          },
+          {
+            key: 'evening',
+            label: vi ? 'Tối' : 'Evening',
+            slots: availData.slots.filter((s) => Number(s.time.slice(0, 2)) >= 17),
+          },
+        ] as const
+      ).filter((g) => g.slots.length > 0)
+    : [];
 
   return (
     <div className="stack-md">
@@ -156,7 +186,11 @@ export default function SlotPicker({
         })}
       </div>
 
-      {!serviceIds.length ? (
+      {branchId === null ? (
+        <p className="muted text-sm">
+          {vi ? 'Chọn chi nhánh ở trên để xem khung giờ trống.' : 'Choose a branch above to see open times.'}
+        </p>
+      ) : !serviceIds.length ? (
         <p className="muted text-sm">{t('text093')}</p>
       ) : availState.kind === 'loading' ? (
         <div className="stack-sm" aria-busy="true" aria-label={t('text095')}>
@@ -172,17 +206,43 @@ export default function SlotPicker({
           <span>{availState.message}</span>
           {handleRetry && (
             <button type="button" className="btn btn-secondary btn-sm" onClick={handleRetry}>
-              {language === 'vi' ? 'Thử lại' : 'Try again'}
+              {vi ? 'Thử lại' : 'Try again'}
             </button>
           )}
         </div>
       ) : availData ? (
         <>
+          {freeCount > 0 && (
+            <p className="text-xs muted tabular">
+              {vi
+                ? `Còn ${freeCount} khung giờ trống trong ngày này.`
+                : `${freeCount} open ${freeCount === 1 ? 'slot' : 'slots'} available on this date.`}
+            </p>
+          )}
+
+          {freeCount === 0 && (
+            <div className="alert alert--warn" role="status">
+              <span>{t('text096')}</span>
+              {nextAvailableDate && (
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  onClick={() => {
+                    onDateChange(nextAvailableDate);
+                    if (!isControlled) onTimeChange(null);
+                  }}
+                >
+                  {vi ? `Xem ${shortDay(nextAvailableDate)}` : 'Try next day'}
+                </button>
+              )}
+            </div>
+          )}
+
           <div
-            className="slot-grid"
+            className="slot-groups"
             role="group"
             aria-label={
-              language === 'vi'
+              vi
                 ? `Khung giờ ngày ${shortDay(date)}`
                 : `Times for ${new Intl.DateTimeFormat('en', {
                     dateStyle: 'long',
@@ -191,35 +251,51 @@ export default function SlotPicker({
             }
             id={`${idPrefix}-grid`}
           >
-            {availData.slots.map((s) => {
-              const available = effectiveSlotAvailable(s, date, nowMs);
-              const reason = effectiveSlotReason(s, date, language, nowMs);
-              const on = available && s.time === time;
+            {slotGroups.map((group) => {
+              const groupOpen = group.slots.filter((s) => effectiveSlotAvailable(s, date, nowMs)).length;
               return (
-                <button
-                  key={s.time}
-                  type="button"
-                  className="slot"
-                  aria-pressed={on}
-                  disabled={!available}
-                  title={available ? undefined : reason}
-                  aria-label={
-                    available
-                      ? `${s.time} — ${t('text094')}`
-                      : `${s.time} — ${reason ?? (language === 'vi' ? 'không khả dụng' : 'unavailable')}`
-                  }
-                  onClick={() => onTimeChange(on ? null : s.time)}
-                >
-                  {s.time}
-                </button>
+                <div key={group.key} className="slot-group">
+                  <div className="slot-group__head">
+                    <span className="slot-group__label">{group.label}</span>
+                    <span className="text-xs muted tabular">
+                      {groupOpen > 0
+                        ? vi
+                          ? `${groupOpen} giờ trống`
+                          : `${groupOpen} open`
+                        : vi
+                          ? 'Hết giờ trống'
+                          : 'Full'}
+                    </span>
+                  </div>
+                  <div className="slot-grid">
+                    {group.slots.map((s) => {
+                      const available = effectiveSlotAvailable(s, date, nowMs);
+                      const reason = effectiveSlotReason(s, date, language, nowMs);
+                      const on = available && s.time === time;
+                      return (
+                        <button
+                          key={s.time}
+                          type="button"
+                          className="slot"
+                          aria-pressed={on}
+                          disabled={!available}
+                          title={available ? undefined : reason}
+                          aria-label={
+                            available
+                              ? `${s.time} — ${t('text094')}`
+                              : `${s.time} — ${reason ?? (vi ? 'không khả dụng' : 'unavailable')}`
+                          }
+                          onClick={() => onTimeChange(on ? null : s.time)}
+                        >
+                          {s.time}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               );
             })}
           </div>
-          {freeCount === 0 && (
-            <div className="alert alert--warn" role="status">
-              {t('text096')}
-            </div>
-          )}
           <div className="slot-legend" aria-hidden="true">
             <span className="slot-legend__item">
               <span className="slot-legend__swatch" /> {t('text097')}

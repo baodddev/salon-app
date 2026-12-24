@@ -11,6 +11,7 @@ import { customerError } from '../lib/errors';
 import { priceText, resolveSalonHotline, useSalonData } from '../lib/salon-data';
 import {
   bookingReducer,
+  computeEndTime,
   createInitialBookingState,
   deriveBooking,
   normalizePhone,
@@ -49,6 +50,20 @@ function parseInitialServices(raw: string | null): number[] {
     .split(',')
     .map(Number)
     .filter((id) => Number.isInteger(id) && id > 0);
+}
+
+function StepCheckIcon() {
+  return (
+    <svg width="13" height="13" viewBox="0 0 14 14" fill="none" aria-hidden="true">
+      <path
+        d="M2.5 7.5L5.5 10.5L11.5 3.5"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
 }
 
 export default function Booking() {
@@ -92,6 +107,13 @@ export default function Booking() {
       }),
     [state, branches, services, allStylists, info, isCustomer],
   );
+
+  // Tự chọn chi nhánh đầu tiên nếu khách vào trực tiếp mà chưa truyền ?branch=
+  useEffect(() => {
+    if (state.branchId === null && branches.length > 0) {
+      dispatch({ type: 'SYNC_DEFAULT_BRANCH', branchId: branches[0].id });
+    }
+  }, [state.branchId, branches]);
 
   // Tải khung giờ trống mỗi khi chi nhánh, dịch vụ, thợ hoặc ngày thay đổi (chống race condition bằng requestId).
   const pickedKey = derived.pickedServiceIds.join(',');
@@ -142,8 +164,41 @@ export default function Booking() {
   const preselectedService = services.find((s) => s.id === initialServices[0]);
   const audience = state.audienceOverride ?? (preselectedService?.audience === 'SHORT' ? 'SHORT' : 'LONG');
   const shownServices = services.filter((s) => s.audience === audience || s.audience === 'ALL');
+  const shownServiceIds = useMemo(() => new Set(shownServices.map((s) => s.id)), [shownServices]);
+  const hiddenPickedServices = derived.pickedServices.filter((s) => !shownServiceIds.has(s.id));
   const lockH = info?.cancelLockHours ?? 2;
   const hotline = resolveSalonHotline(info, branches);
+  const estimatedEndTime = computeEndTime(state.time, derived.totalDuration);
+
+  const activeStep = !derived.stepDone.services
+    ? 1
+    : !derived.stepDone.stylist
+      ? 2
+      : !derived.stepDone.slot
+        ? 3
+        : 4;
+
+  const missingHint = !derived.branch
+    ? vi
+      ? 'Chọn chi nhánh ở bước 1a để bắt đầu.'
+      : 'Choose a branch in step 1a to begin.'
+    : derived.pickedServices.length === 0
+      ? vi
+        ? 'Chọn ít nhất 1 dịch vụ để xem khung giờ trống.'
+        : 'Select at least 1 service to view open slots.'
+      : !derived.validSelectedTime
+        ? vi
+          ? 'Chọn 1 khung giờ còn trống ở bước 3.'
+          : 'Pick an available time slot in step 3.'
+        : !derived.stepDone.contact
+          ? vi
+            ? isCustomer
+              ? 'Đánh dấu đồng ý chính sách ở bước 4 để gửi lịch.'
+              : 'Điền họ tên, số điện thoại và đồng ý chính sách ở bước 4.'
+            : isCustomer
+              ? 'Accept the booking policy in step 4 to submit.'
+              : 'Enter your name, phone, and accept the policy in step 4.'
+          : null;
 
   function focusFirstInvalid(errors: Partial<Record<BookingField, string>>) {
     const order: BookingField[] = ['branch', 'services', 'stylist', 'slot', 'fullName', 'phone', 'consent'];
@@ -270,26 +325,58 @@ export default function Booking() {
       <nav aria-label={vi ? 'Các bước đặt lịch' : 'Booking steps'}>
         <ol className="booking-steps">
           <li>
-            <a href="#step-services" className="booking-step-link" data-done={derived.stepDone.services}>
-              <span className="booking-step-num">1</span>
+            <a
+              href={derived.branch ? '#step-services' : '#step-branch'}
+              className="booking-step-link"
+              data-done={derived.stepDone.services}
+              data-active={activeStep === 1}
+              aria-current={activeStep === 1 ? 'step' : undefined}
+            >
+              <span className="booking-step-num">
+                {derived.stepDone.services ? <StepCheckIcon /> : '1'}
+              </span>
               <span>{vi ? 'Chi nhánh & dịch vụ' : 'Branch & services'}</span>
             </a>
           </li>
           <li>
-            <a href="#step-stylist" className="booking-step-link" data-done={derived.stepDone.stylist}>
-              <span className="booking-step-num">2</span>
+            <a
+              href="#step-stylist"
+              className="booking-step-link"
+              data-done={derived.stepDone.stylist}
+              data-active={activeStep === 2}
+              aria-current={activeStep === 2 ? 'step' : undefined}
+            >
+              <span className="booking-step-num">
+                {derived.stepDone.stylist ? <StepCheckIcon /> : '2'}
+              </span>
               <span>{vi ? 'Chọn thợ' : 'Stylist'}</span>
             </a>
           </li>
           <li>
-            <a href="#step-slot" className="booking-step-link" data-done={derived.stepDone.slot}>
-              <span className="booking-step-num">3</span>
+            <a
+              href="#step-slot"
+              className="booking-step-link"
+              data-done={derived.stepDone.slot}
+              data-active={activeStep === 3}
+              aria-current={activeStep === 3 ? 'step' : undefined}
+            >
+              <span className="booking-step-num">
+                {derived.stepDone.slot ? <StepCheckIcon /> : '3'}
+              </span>
               <span>{vi ? 'Ngày & giờ' : 'Date & time'}</span>
             </a>
           </li>
           <li>
-            <a href="#step-contact" className="booking-step-link" data-done={derived.stepDone.contact}>
-              <span className="booking-step-num">4</span>
+            <a
+              href="#step-contact"
+              className="booking-step-link"
+              data-done={derived.stepDone.contact}
+              data-active={activeStep === 4}
+              aria-current={activeStep === 4 ? 'step' : undefined}
+            >
+              <span className="booking-step-num">
+                {derived.stepDone.contact ? <StepCheckIcon /> : '4'}
+              </span>
               <span>{vi ? 'Xác nhận' : 'Details'}</span>
             </a>
           </li>
@@ -315,6 +402,53 @@ export default function Booking() {
                 {vi ? 'Mỗi chi nhánh có đội ngũ thợ và khung giờ trống riêng.' : 'Each branch has its own stylists and live schedule.'}
               </p>
             </div>
+
+            {derived.selectedStylist && (
+              <div className="alert alert--info" role="status">
+                <span>
+                  {t('text146')} <strong>{derived.selectedStylist.fullName}</strong>.
+                </span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
+                >
+                  {t('text147')}
+                </button>
+              </div>
+            )}
+
+            {hiddenPickedServices.length > 0 && (
+              <div className="selected-chips" aria-label={vi ? 'Dịch vụ đã chọn ở nhóm khác' : 'Selected from other category'}>
+                <span className="text-xs muted">
+                  {vi ? 'Đã chọn ở nhóm khác:' : 'Selected in other tab:'}
+                </span>
+                {hiddenPickedServices.map((s) => (
+                  <span key={s.id} className="selected-chip">
+                    <span>{translateCatalog(s.name, language)}</span>
+                    <button
+                      type="button"
+                      className="selected-chip__remove"
+                      aria-label={
+                        vi
+                          ? `Bỏ chọn ${translateCatalog(s.name, language)}`
+                          : `Remove ${translateCatalog(s.name, language)}`
+                      }
+                      onClick={() =>
+                        dispatch({
+                          type: 'TOGGLE_SERVICE',
+                          serviceId: s.id,
+                          currentStylist: derived.selectedStylist,
+                          language,
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
 
             {loading ? (
               <div className="skeleton-grid" aria-busy="true">
@@ -419,6 +553,53 @@ export default function Booking() {
               </div>
             </div>
 
+            {derived.selectedStylist && (
+              <div className="alert alert--info" role="status">
+                <span>
+                  {t('text146')} <strong>{derived.selectedStylist.fullName}</strong>.
+                </span>
+                <button
+                  type="button"
+                  className="btn-link"
+                  onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
+                >
+                  {t('text147')}
+                </button>
+              </div>
+            )}
+
+            {hiddenPickedServices.length > 0 && (
+              <div className="selected-chips" aria-label={vi ? 'Dịch vụ đã chọn ở nhóm khác' : 'Selected from other category'}>
+                <span className="text-xs muted">
+                  {vi ? 'Đã chọn ở nhóm khác:' : 'Selected in other tab:'}
+                </span>
+                {hiddenPickedServices.map((s) => (
+                  <span key={s.id} className="selected-chip">
+                    <span>{translateCatalog(s.name, language)}</span>
+                    <button
+                      type="button"
+                      className="selected-chip__remove"
+                      aria-label={
+                        vi
+                          ? `Bỏ chọn ${translateCatalog(s.name, language)}`
+                          : `Remove ${translateCatalog(s.name, language)}`
+                      }
+                      onClick={() =>
+                        dispatch({
+                          type: 'TOGGLE_SERVICE',
+                          serviceId: s.id,
+                          currentStylist: derived.selectedStylist,
+                          language,
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
             {loading ? (
               <div className="skeleton-grid" aria-busy="true">
                 {Array.from({ length: 6 }, (_, i) => (
@@ -480,19 +661,6 @@ export default function Booking() {
                   );
                 })}
               </div>
-            )}
-
-            {derived.selectedStylist && (
-              <p className="text-sm muted">
-                {t('text146')} <strong>{derived.selectedStylist.fullName}</strong>.{' '}
-                <button
-                  type="button"
-                  className="btn-link"
-                  onClick={() => dispatch({ type: 'SELECT_STYLIST', stylistId: null, language })}
-                >
-                  {t('text147')}
-                </button>
-              </p>
             )}
 
             {state.fieldErrors.services && (
@@ -755,9 +923,30 @@ export default function Booking() {
           <div className="summary-list">
             {derived.pickedServices.length > 0 ? (
               derived.pickedServices.map((s) => (
-                <div key={s.id} className="summary-row">
+                <div key={s.id} className="summary-row summary-row--service">
                   <span>{translateCatalog(s.name, language)}</span>
-                  <strong>{priceText(s, vnd, language)}</strong>
+                  <span className="summary-row__right">
+                    <strong>{priceText(s, vnd, language)}</strong>
+                    <button
+                      type="button"
+                      className="summary-remove"
+                      aria-label={
+                        vi
+                          ? `Bỏ ${translateCatalog(s.name, language)}`
+                          : `Remove ${translateCatalog(s.name, language)}`
+                      }
+                      onClick={() =>
+                        dispatch({
+                          type: 'TOGGLE_SERVICE',
+                          serviceId: s.id,
+                          currentStylist: derived.selectedStylist,
+                          language,
+                        })
+                      }
+                    >
+                      ×
+                    </button>
+                  </span>
                 </div>
               ))
             ) : (
@@ -778,7 +967,11 @@ export default function Booking() {
               <dt className="muted">{t('text027')}</dt>
               <dd>
                 {formattedSelectedDate}
-                {state.time ? `, ${state.time}` : `, ${t('text164')}`}
+                {state.time
+                  ? estimatedEndTime
+                    ? `, ${state.time} – ${estimatedEndTime}`
+                    : `, ${state.time}`
+                  : `, ${t('text164')}`}
               </dd>
             </div>
             <div className="summary-row">
@@ -813,6 +1006,8 @@ export default function Booking() {
             </div>
           )}
 
+          {missingHint && <p className="summary-hint text-xs muted">{missingHint}</p>}
+
           <button type="submit" className="btn btn-primary btn-lg" disabled={isSubmitting}>
             {isSubmitting ? t('text049') : t('text171')}
           </button>
@@ -827,20 +1022,22 @@ export default function Booking() {
           <strong className="tabular">{vnd(derived.totalPrice)}</strong>
           <span className="text-xs muted tabular">
             {derived.pickedServices.length > 0
-              ? `${derived.totalDuration} ${t('text144')}${state.time ? `, ${state.time}` : ''}`
+              ? `${derived.totalDuration} ${t('text144')}${
+                  state.time ? (estimatedEndTime ? `, ${state.time}–${estimatedEndTime}` : `, ${state.time}`) : ''
+                }`
               : vi
                 ? 'Chưa chọn dịch vụ'
                 : 'No services yet'}
           </span>
         </div>
-        {derived.validSelectedTime ? (
+        {derived.validSelectedTime && derived.stepDone.contact ? (
           <button
             type="submit"
             form="booking-form"
             className="btn btn-primary"
             disabled={isSubmitting}
           >
-            {isSubmitting ? t('text049') : vi ? 'Đặt lịch' : 'Confirm'}
+            {isSubmitting ? t('text049') : vi ? 'Gửi đặt lịch' : 'Confirm'}
           </button>
         ) : (
           <a
@@ -849,7 +1046,9 @@ export default function Booking() {
                 ? '#step-branch'
                 : derived.pickedServices.length === 0
                   ? '#step-services'
-                  : '#step-slot'
+                  : !derived.validSelectedTime
+                    ? '#step-slot'
+                    : '#step-contact'
             }
             className="btn btn-primary"
           >
@@ -861,9 +1060,13 @@ export default function Booking() {
                 ? vi
                   ? 'Chọn dịch vụ'
                   : 'Pick services'
-                : vi
-                  ? 'Chọn giờ trống'
-                  : 'Pick a time'}
+                : !derived.validSelectedTime
+                  ? vi
+                    ? 'Chọn giờ trống'
+                    : 'Pick a time'
+                  : vi
+                    ? 'Điền thông tin'
+                    : 'Enter details'}
           </a>
         )}
       </div>
