@@ -200,7 +200,7 @@ export default function CustomerChatWidget() {
     loadedHistoryForRef.current = user.accountId;
 
     let active = true;
-    api<{ messages: { id: string; role: 'user' | 'assistant'; text: string; links?: { label: string; to: string }[] }[] }>(
+    api<{ messages: { id: string; role: 'user' | 'assistant'; text: string; cards?: ChatCard[]; links?: { label: string; to: string }[] }[] }>(
       '/customer-assistant/history',
       { query: { limit: 30 } },
     )
@@ -212,6 +212,7 @@ export default function CustomerChatWidget() {
             id: m.id,
             role: m.role,
             text: m.text,
+            cards: m.cards,
             links: m.links,
           }));
         });
