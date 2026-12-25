@@ -38,6 +38,7 @@ import {
 import { buildPublicContext, PublicSalonContext } from './customer-assistant.rag';
 import { CustomerActionTokenService, isValidGuestSessionId } from './customer-assistant.token';
 import { CustomerChatHistoryService } from './customer-chat-history.service';
+import { DeskEvents } from '../../realtime/realtime.module';
 import {
   BookingDraft,
   ChatLanguage,
@@ -93,6 +94,7 @@ export class CustomerAssistantService {
     private readonly customers: CustomersService,
     private readonly rules: BusinessRulesConfig,
     @Optional() private readonly history?: CustomerChatHistoryService,
+    @Optional() private readonly deskEvents?: DeskEvents,
   ) {}
 
   now(): Date {
@@ -273,6 +275,7 @@ export class CustomerAssistantService {
           assistantReply: reply,
           mode: finalMode,
           links: res.links,
+          cards: res.cards,
         });
       }
       return {
@@ -297,12 +300,14 @@ export class CustomerAssistantService {
 
     if (parsed.intent === 'HUMAN_HANDOFF') {
       const h = this.handoffData(ctx);
+      void this.deskEvents?.publishHandoff(currentDraft?.branchId ?? null, user?.role === Role.CUSTOMER);
       return finish({
         reply:
           lang === 'en'
-            ? `You can reach our team directly via ${this.hotlineText(ctx, lang)} (${h.openTime}–${h.closeTime}). We are happy to assist you.`
+            ? `You can reach our team directly via ${this.hotlineText(ctx, lang)} (${h.openTime}–${h.closeTime}). We have notified reception to stand by.`
             : `Bạn có thể liên hệ trực tiếp ${this.hotlineText(ctx, lang)} (${h.openTime}–${h.closeTime}) để gặp lễ tân hỗ trợ ngay ạ.`,
         handoff: h,
+        draft: null,
         links: [{ label: lang === 'en' ? 'Booking page' : 'Trang đặt lịch', to: '/dat-lich' }],
       });
     }
@@ -1110,12 +1115,29 @@ export class CustomerAssistantService {
       });
     }
 
-    // --- FALLBACK ---
+    // --- FALLBACK (tự động đề xuất gặp nhân viên sau 2 lượt HELP liên tiếp) ---
+    const nextHelpStreak = (typeof dto.draft?.helpStreak === 'number' ? dto.draft.helpStreak : 0) + 1;
+    if (nextHelpStreak >= 2) {
+      const h = this.handoffData(ctx);
+      void this.deskEvents?.publishHandoff(currentDraft?.branchId ?? null, user?.role === Role.CUSTOMER);
+      return finish({
+        reply:
+          lang === 'en'
+            ? `It looks like you need direct assistance. Please reach our team via ${this.hotlineText(ctx, lang)} (${h.openTime}–${h.closeTime}), or choose an option below.`
+            : `Có vẻ mình chưa hiểu đúng ý bạn. Để được hỗ trợ nhanh nhất, bạn có thể gọi ${this.hotlineText(ctx, lang)} (${h.openTime}–${h.closeTime}) hoặc chọn nhanh bên dưới nhé.`,
+        handoff: h,
+        draft: { ...(currentDraft ?? createEmptyDraft()), helpStreak: 0 },
+        suggestions: this.quickActions(lang, user?.role === Role.CUSTOMER).slice(0, 4).map((q) => q.prompt),
+        links: [{ label: lang === 'en' ? 'Booking page' : 'Trang đặt lịch', to: '/dat-lich' }],
+      });
+    }
+
     return finish({
       reply:
         lang === 'en'
           ? 'I can help you check prices, get hair service suggestions, view open slots, or book/manage your appointments. Choose a quick option below!'
           : 'Mình có thể hỗ trợ xem bảng giá, tư vấn dịch vụ tóc, kiểm tra giờ trống, đặt/đổi/hủy lịch. Bạn chọn nhanh bên dưới hoặc mô tả nhu cầu nhé!',
+      draft: { ...(currentDraft ?? createEmptyDraft()), helpStreak: nextHelpStreak },
       suggestions: this.quickActions(lang, user?.role === Role.CUSTOMER).slice(0, 4).map((q) => q.prompt),
       links: [{ label: lang === 'en' ? 'Booking page' : 'Trang đặt lịch', to: '/dat-lich' }],
     });

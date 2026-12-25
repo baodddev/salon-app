@@ -62,6 +62,7 @@ export interface BookingDraft {
   phone: string | null;
   awaitingSlot?: 'service' | 'branch' | 'date' | 'time' | 'name' | 'phone' | 'reschedule_date' | 'reschedule_time' | null;
   targetAppointmentId?: number | null;
+  helpStreak?: number;
 }
 
 export class ChatHistoryItemDto {
@@ -115,6 +116,10 @@ export class BookingDraftDto {
   @IsOptional()
   @IsInt()
   targetAppointmentId?: number | null;
+
+  @IsOptional()
+  @IsInt()
+  helpStreak?: number;
 }
 
 export class CustomerAssistantQueryDto {

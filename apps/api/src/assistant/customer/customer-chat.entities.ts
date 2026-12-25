@@ -49,4 +49,7 @@ export class CustomerChatMessage extends BaseEntity {
 
   @Column({ type: 'jsonb', nullable: true })
   links: { label: string; to: string }[] | null;
+
+  @Column({ type: 'jsonb', nullable: true })
+  cards: { title: string; subtitle?: string; rows: { label: string; value: string; tone?: string }[] }[] | null;
 }

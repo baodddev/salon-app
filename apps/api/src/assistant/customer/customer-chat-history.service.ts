@@ -5,13 +5,39 @@ import { scrubOutput, stripInvisibleChars } from './customer-assistant.guard';
 import { ChatLanguage } from './customer-assistant.types';
 import { CustomerChatConversation, CustomerChatMessage } from './customer-chat.entities';
 
+export interface SavedChatCardView {
+  title: string;
+  subtitle?: string;
+  rows: { label: string; value: string; tone?: 'ok' | 'warn' | 'bad' | 'info' | 'muted' }[];
+}
+
 export interface SavedChatMessageView {
   id: string;
   role: 'user' | 'assistant';
   text: string;
   mode?: string | null;
   links?: { label: string; to: string }[];
+  cards?: SavedChatCardView[];
   createdAt: string;
+}
+
+const ALLOWED_TONES = new Set(['ok', 'warn', 'bad', 'info', 'muted']);
+
+/** Lưu thẻ chỉ đọc (bỏ toàn bộ `actions` để không replay nút/prompt cũ sau reload). */
+export function sanitizeCards(
+  cards: { title: string; subtitle?: string; rows: { label: string; value: string; tone?: string }[] }[] | undefined,
+): SavedChatCardView[] | null {
+  if (!cards?.length) return null;
+  const safe = cards.slice(0, 3).map((c) => ({
+    title: sanitizeStoredText(String(c.title ?? ''), 120),
+    ...(c.subtitle ? { subtitle: sanitizeStoredText(String(c.subtitle), 160) } : {}),
+    rows: (Array.isArray(c.rows) ? c.rows : []).slice(0, 10).map((r) => ({
+      label: sanitizeStoredText(String(r.label ?? ''), 120),
+      value: sanitizeStoredText(String(r.value ?? ''), 200),
+      ...(r.tone && ALLOWED_TONES.has(r.tone) ? { tone: r.tone as SavedChatCardView['rows'][number]['tone'] } : {}),
+    })),
+  }));
+  return safe.length ? safe : null;
 }
 
 function sanitizeLinks(links: { label: string; to: string }[] | undefined): { label: string; to: string }[] | null {
@@ -61,6 +87,7 @@ export class CustomerChatHistoryService {
         text: r.content,
         mode: r.mode,
         links: r.links ?? undefined,
+        cards: (r.cards as SavedChatCardView[] | null) ?? undefined,
         createdAt: r.createdAt.toISOString(),
       })),
     };
@@ -102,6 +129,7 @@ export class CustomerChatHistoryService {
     assistantReply: string;
     mode: string;
     links?: { label: string; to: string }[];
+    cards?: { title: string; subtitle?: string; rows: { label: string; value: string; tone?: string }[] }[];
   }): Promise<void> {
     try {
       const conv = await this.ensureActiveConversation(params.customerId, params.accountId, params.language);
@@ -112,6 +140,7 @@ export class CustomerChatHistoryService {
           content: sanitizeStoredText(params.userMessage, 500),
           mode: null,
           links: null,
+          cards: null,
         }),
         this.msgs.create({
           conversationId: conv.id,
@@ -119,6 +148,7 @@ export class CustomerChatHistoryService {
           content: sanitizeStoredText(params.assistantReply, 2000),
           mode: params.mode,
           links: sanitizeLinks(params.links),
+          cards: sanitizeCards(params.cards),
         }),
       ]);
     } catch (err) {

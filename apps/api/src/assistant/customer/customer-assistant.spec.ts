@@ -22,6 +22,7 @@ import {
 import { buildPublicContext, projectPublicService, resolveSalonHotline } from './customer-assistant.rag';
 import { CustomerAssistantService } from './customer-assistant.service';
 import { CustomerActionTokenService, deriveActionSecret } from './customer-assistant.token';
+import { sanitizeCards } from './customer-chat-history.service';
 import { PublicServiceView } from './customer-assistant.types';
 
 const SERVICES: PublicServiceView[] = [
@@ -431,5 +432,70 @@ describe('CustomerAssistant red-team & unit suite', () => {
     );
     expect(await svc.getHistory(custUser)).toEqual({ conversationId: 1, messages: [] });
     expect(await svc.clearHistory(custUser)).toEqual({ cleared: 1 });
+  });
+
+  it('14. auto-hands off after 2 consecutive HELP turns and strips actions from stored cards', async () => {
+    const safeCards = sanitizeCards([
+      {
+        title: 'Bảng giá',
+        rows: [
+          { label: 'Cắt tóc', value: '100.000 ₫', tone: 'info', actions: [{ label: 'Đặt', prompt: 'Đặt lịch' }] } as any,
+        ],
+      },
+    ]);
+    expect(safeCards?.[0].rows[0]).toEqual({ label: 'Cắt tóc', value: '100.000 ₫', tone: 'info' });
+    expect((safeCards?.[0].rows[0] as any).actions).toBeUndefined();
+
+    const rules = {
+      cancelLockHours: 2,
+      graceMinutes: 15,
+      depositRate: 0.2,
+      depositMinAmount: 100_000,
+      depositHoldHours: 24,
+      checkInEarlyMinutes: 60,
+    } as BusinessRulesConfig;
+    const appointments = { availability: jest.fn(), listForCustomer: jest.fn(async () => []) } as any;
+    const catalog = {
+      salonInfo: () => ({
+        name: 'Atelier',
+        openTime: '08:00',
+        closeTime: '20:00',
+        hotline: '[SỐ HOTLINE]',
+        address: '[ĐỊA CHỈ SALON]',
+        cancelLockHours: 2,
+        graceMinutes: 15,
+        depositRate: 0.2,
+        depositMinAmount: 100_000,
+        depositHoldHours: 24,
+        checkInEarlyMinutes: 60,
+      }),
+      list: async () => SERVICES,
+      publicStylists: async () => [],
+      listClosedDays: async () => [],
+    } as any;
+    const branches = { list: async () => BRANCHES } as any;
+    const loyalty = { ofCustomer: jest.fn() } as any;
+    const customers = { get: jest.fn() } as any;
+    const deskEvents = { publishHandoff: jest.fn(async () => undefined) } as any;
+
+    const svc = new CustomerAssistantService(appointments, catalog, branches, loyalty, customers, rules, undefined, deskEvents);
+
+    const turn1 = await svc.query(
+      { message: 'asdfghjkl', language: 'vi', draft: { helpStreak: 0 } },
+      null,
+      { ip: '10.0.0.5', guestSessionId: VALID_GUEST_SID },
+    );
+    expect(turn1.draft?.helpStreak).toBe(1);
+    expect(turn1.handoff).toBeUndefined();
+    expect(deskEvents.publishHandoff).not.toHaveBeenCalled();
+
+    const turn2 = await svc.query(
+      { message: 'zxcvbnm', language: 'vi', draft: { helpStreak: 1 } },
+      null,
+      { ip: '10.0.0.5', guestSessionId: VALID_GUEST_SID },
+    );
+    expect(turn2.handoff?.hotline).toBe('0901234567');
+    expect(turn2.reply).toContain('0901234567');
+    expect(deskEvents.publishHandoff).toHaveBeenCalledWith(null, false);
   });
 });
