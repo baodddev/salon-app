@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@salon/shared/api';
+import { useAuth } from '@salon/shared/auth';
 import { shortDay, todayVN } from '@salon/shared/format';
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
@@ -221,19 +222,29 @@ export default function SlotPicker({
           )}
 
           {freeCount === 0 && (
-            <div className="alert alert--warn" role="status">
-              <span>{t('text096')}</span>
-              {nextAvailableDate && (
-                <button
-                  type="button"
-                  className="btn btn-secondary btn-sm"
-                  onClick={() => {
-                    onDateChange(nextAvailableDate);
-                    if (!isControlled) onTimeChange(null);
-                  }}
-                >
-                  {vi ? `Xem ${shortDay(nextAvailableDate)}` : 'Try next day'}
-                </button>
+            <div className="stack-sm">
+              <div className="alert alert--warn" role="status">
+                <span>{t('text096')}</span>
+                {nextAvailableDate && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    onClick={() => {
+                      onDateChange(nextAvailableDate);
+                      if (!isControlled) onTimeChange(null);
+                    }}
+                  >
+                    {vi ? `Xem ${shortDay(nextAvailableDate)}` : 'Try next day'}
+                  </button>
+                )}
+              </div>
+              {branchId && serviceIds.length > 0 && (
+                <WaitlistInlineForm
+                  branchId={branchId}
+                  desiredDate={date}
+                  serviceIds={serviceIds}
+                  stylistId={stylistId}
+                />
               )}
             </div>
           )}
@@ -311,5 +322,111 @@ export default function SlotPicker({
         </>
       ) : null}
     </div>
+  );
+}
+
+function WaitlistInlineForm({
+  branchId,
+  desiredDate,
+  serviceIds,
+  stylistId,
+}: {
+  branchId: number;
+  desiredDate: string;
+  serviceIds: number[];
+  stylistId: number | null;
+}) {
+  const { language } = useLanguage();
+  const { user } = useAuth();
+  const vi = language === 'vi';
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(user?.role === 'CUSTOMER' ? (user.name ?? '') : '');
+  const [phone, setPhone] = useState('');
+  const [preferredTime, setPreferredTime] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  if (done) {
+    return (
+      <div className="alert alert--ok" role="status">
+        {vi
+          ? `Đã ghi nhận bạn vào danh sách chờ ngày ${shortDay(desiredDate)}. Khi có lịch hủy phù hợp, salon sẽ ưu tiên liên hệ.`
+          : `You are on the waitlist for ${desiredDate}. We will contact you as soon as a slot opens.`}
+      </div>
+    );
+  }
+
+  if (!open) {
+    return (
+      <div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(true)}>
+          {vi ? 'Đăng ký danh sách chờ ngày này' : 'Join waitlist for this date'}
+        </button>
+      </div>
+    );
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!name.trim() || !phone.trim()) {
+      setErr(vi ? 'Vui lòng nhập họ tên và số điện thoại.' : 'Please enter your name and phone number.');
+      return;
+    }
+    setBusy(true);
+    setErr(null);
+    try {
+      await api('/waitlist', {
+        body: {
+          branchId,
+          desiredDate,
+          serviceIds,
+          stylistId: stylistId ?? undefined,
+          name: name.trim(),
+          phone: phone.trim(),
+          preferredTime: preferredTime || undefined,
+          note: note.trim() || undefined,
+        },
+      });
+      setDone(true);
+    } catch (error) {
+      setErr(customerError(error, language));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="surface-panel stack-sm" onSubmit={submit}>
+      <strong className="text-sm">{vi ? `Danh sách chờ ngày ${shortDay(desiredDate)}` : `Waitlist for ${desiredDate}`}</strong>
+      <div className="form-grid">
+        <label className="field">
+          <span>{vi ? 'Họ tên' : 'Full name'}</span>
+          <input className="input" required value={name} onChange={(e) => setName(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{vi ? 'Số điện thoại' : 'Phone number'}</span>
+          <input className="input" required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{vi ? 'Giờ ưu tiên (tùy chọn)' : 'Preferred time (optional)'}</span>
+          <input className="input" type="time" value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} />
+        </label>
+        <label className="field">
+          <span>{vi ? 'Ghi chú (tùy chọn)' : 'Note (optional)'}</span>
+          <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      {err && <p className="field__error" role="alert">{err}</p>}
+      <div className="cluster">
+        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+          {busy ? (vi ? 'Đang gửi…' : 'Submitting…') : vi ? 'Gửi đăng ký' : 'Join waitlist'}
+        </button>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>
+          {vi ? 'Hủy' : 'Cancel'}
+        </button>
+      </div>
+    </form>
   );
 }
