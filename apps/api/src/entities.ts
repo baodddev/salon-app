@@ -7,7 +7,9 @@ import { Customer } from './customers/customer.entity';
 import { HairFormulaRecord } from './customers/hair-formula.entity';
 import { AttendancePin, AttendancePolicy, AttendanceRecord } from './payroll/attendance.entities';
 import { Employee, LeaveRequest, PayrollAdjustment, WorkShift } from './employees/employee.entities';
+import { EmployeeBranchRotation } from './employees/employee-branch-rotation.entity';
 import { SalonService } from './catalog/service.entity';
+import { BranchServiceOverride } from './catalog/branch-service-override.entity';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointments/appointment.entities';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from './sessions/session.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing/billing.entities';
@@ -22,7 +24,7 @@ import {
 
 /** Toàn bộ lớp miền được ánh xạ xuống CSDL quan hệ. */
 export const ENTITIES = [
-  UserAccount, PasswordResetRequest, Customer, HairFormulaRecord, Employee, WorkShift, SalonService,
+  UserAccount, PasswordResetRequest, Customer, HairFormulaRecord, Employee, EmployeeBranchRotation, WorkShift, SalonService, BranchServiceOverride,
   Appointment, AppointmentItem, ServiceSession, ServiceSessionItem, ServiceAssignment,
   Invoice, InvoiceItem, Payment, Promotion, CommissionLine, CashDrawerShift, DiscountApprovalRequest,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,

@@ -5,6 +5,7 @@ export interface PromotionEligibilityContext {
   promo: PromoDefinition;
   customer: PromoCustomer | null;
   date: string;
+  branchId?: number | null;
 }
 
 /** Specification Pattern kiểm tra điều kiện áp dụng khuyến mãi (ghép linh hoạt bằng `AllOfSpec`). */
@@ -36,6 +37,13 @@ export class FirstVisitSpec implements PromotionSpecification {
   }
 }
 
+export class BranchScopeSpec implements PromotionSpecification {
+  isSatisfiedBy({ promo, branchId }: PromotionEligibilityContext): boolean {
+    if (!promo.branch?.id) return true;
+    return promo.branch.id === branchId;
+  }
+}
+
 export class AllOfPromotionSpec implements PromotionSpecification {
   constructor(private readonly specs: PromotionSpecification[]) {}
 
@@ -49,6 +57,7 @@ export const DEFAULT_PROMOTION_SPEC: PromotionSpecification = new AllOfPromotion
   new ActiveDateSpec(),
   new MemberOnlySpec(),
   new FirstVisitSpec(),
+  new BranchScopeSpec(),
 ]);
 
 /** Strategy Pattern tính phân bổ giảm giá theo từng dòng dịch vụ. */

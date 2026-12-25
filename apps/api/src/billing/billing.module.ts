@@ -55,6 +55,7 @@ export class PromotionDto {
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) memberOnly?: boolean;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) firstVisitOnly?: boolean;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) serviceCategory?: string | null;
+  @IsOptional() @IsInt() branchId?: number | null;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) startDate?: string | null;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) endDate?: string | null;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;

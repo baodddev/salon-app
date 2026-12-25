@@ -22,6 +22,7 @@ import {
   AppointmentStatus, DepositStatus, InventoryTxType, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus,
   ProductKind, PromotionType, Role, SessionItemStatus, SessionStatus,
 } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
 import { Employee } from '../employees/employee.entities';
 import { entityRef } from '../common/value-objects';
 import { SalonService } from '../catalog/service.entity';
@@ -141,6 +142,9 @@ export class BillingService {
       promos,
       serviceLines.map((l, idx) => ({ key: idx, category: sessionItems.find((s) => s.id === l.refId)?.service.category ?? '', amount: l.unitPrice * l.quantity })).filter((l) => !skip.has(l.key)),
       vnDateString(new Date()),
+      undefined,
+      undefined,
+      inv.branch?.id ?? null,
     );
     inv.items.forEach((i) => (i.discount = 0));
     serviceLines.forEach((l, idx) => (l.discount = result.discounts.get(idx) ?? 0));
@@ -593,11 +597,15 @@ export class BillingService {
     return this.ds.manager.find(Promotion, { order: { id: 'DESC' } });
   }
 
-  async savePromotion(data: Partial<Promotion>, user: AuthUser, id?: number) {
+  async savePromotion(data: Partial<Promotion> & { branchId?: number | null }, user: AuthUser, id?: number) {
     const repo = this.ds.getRepository(Promotion);
     const p = id ? await repo.findOneBy({ id }) : repo.create();
     if (!p) throw new NotFoundException('Không tìm thấy khuyến mãi');
-    Object.assign(p, data);
+    const { branchId, ...rest } = data;
+    Object.assign(p, rest);
+    if (branchId !== undefined) {
+      p.branch = branchId ? entityRef<Branch>(branchId) : null;
+    }
     if (p.startDate === '') p.startDate = null;
     if (p.endDate === '') p.endDate = null;
     if (p.startDate && !isValidVnDate(p.startDate)) throw new BusinessRuleError('PROMO', 'Ngày bắt đầu không hợp lệ (YYYY-MM-DD)');

@@ -8,7 +8,9 @@ import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
 import { ReminderJobService } from './reminder.service';
 import { SalonService } from '../catalog/service.entity';
+import { BranchServiceOverride, effectiveServicePrice } from '../catalog/branch-service-override.entity';
 import { Employee, WorkShift } from '../employees/employee.entities';
+import { EmployeeBranchRotation } from '../employees/employee-branch-rotation.entity';
 import { Customer } from '../customers/customer.entity';
 import { Equipment } from '../operations/operations.entities';
 import { ServiceMaterial } from '../inventory/inventory.entities';
@@ -91,10 +93,24 @@ export class AppointmentsService {
   private async buildEngine(q: AvailabilityQuery, m: EntityManager, excludeAppointmentId?: number, now = this.now()) {
     const branch = await this.branches.resolve(q.branchId, null, m);
     const services = await this.loadServices(q.serviceIds, m);
-    const staff = await m.find(Employee, {
-      where: { position: In([EmployeePosition.STYLIST, EmployeePosition.ASSISTANT]), status: EmployeeStatus.ACTIVE, branch: { id: branch.id } },
+    const overrides = await m.find(BranchServiceOverride, { where: { branch: { id: branch.id }, service: { id: In(q.serviceIds) } } });
+    const overrideBySvc = new Map(overrides.map((o) => [o.service.id, o]));
+    const servicePrice = (s: SalonService) => effectiveServicePrice(s.basePrice, overrideBySvc.get(s.id));
+    const serviceBookable = (s: SalonService) => s.isBookable() && (overrideBySvc.get(s.id)?.active ?? true);
+
+    const weekday = new Date(`${q.date}T00:00:00Z`).getUTCDay();
+    const rotations = await m.find(EmployeeBranchRotation, { where: { weekday } });
+    const rotatedToHere = rotations.filter((r) => r.branch.id === branch.id).map((r) => r.employee.id);
+    const rotatedAway = new Set(rotations.filter((r) => r.branch.id !== branch.id).map((r) => r.employee.id));
+    const staffAll = await m.find(Employee, {
+      where: {
+        position: In([EmployeePosition.STYLIST, EmployeePosition.ASSISTANT]),
+        status: EmployeeStatus.ACTIVE,
+        ...(rotatedToHere.length ? [{ branch: { id: branch.id } }, { id: In(rotatedToHere) }] : { branch: { id: branch.id } }),
+      } as any,
       relations: { skills: true },
     });
+    const staff = staffAll.filter((e) => !rotatedAway.has(e.id));
     const shifts = await m.find(WorkShift, { where: { date: q.date, status: ShiftStatus.SCHEDULED, branch: { id: branch.id } } });
     const { from, to } = vnDayRange(q.date);
     const items = await m.find(AppointmentItem, {
@@ -144,7 +160,7 @@ export class AppointmentsService {
         assistantMinutes: s.assistantMinutes,
         processingStartMin: s.processingStartMin ?? 0,
         processingDurationMin: s.processingDurationMin ?? 0,
-        bookable: s.isBookable(),
+        bookable: serviceBookable(s),
         equipmentKind: s.requiredEquipment,
       })),
       equipment,
@@ -157,18 +173,18 @@ export class AppointmentsService {
       slotMinutes: this.rules.slotMinutes,
       now,
     });
-    return { engine, services, staff, branch };
+    return { engine, services, staff, branch, servicePrice };
   }
 
   async availability(q: AvailabilityQuery, excludeAppointmentId?: number) {
-    const { engine, services, branch } = await this.buildEngine(q, this.ds.manager, excludeAppointmentId);
+    const { engine, services, branch, servicePrice } = await this.buildEngine(q, this.ds.manager, excludeAppointmentId);
     this.branches.assertOpen(branch);
     const totalDuration = engine.totalDuration();
     return {
       date: q.date,
       branch: { id: branch.id, code: branch.code, name: branch.name, openTime: branch.openTime, closeTime: branch.closeTime },
       totalDuration,
-      totalPrice: services.reduce((s, x) => s + x.basePrice, 0),
+      totalPrice: services.reduce((s, x) => s + servicePrice(x), 0),
       depositRequired: this.depositByServices(services),
       slots: engine.slots().map(({ plan, ...rest }) => rest),
     };
@@ -213,7 +229,7 @@ export class AppointmentsService {
         }
       }
 
-      const { engine, services, branch } = await this.buildEngine(input, m);
+      const { engine, services, branch, servicePrice } = await this.buildEngine(input, m);
       this.branches.assertOpen(branch);
       const result = engine.check(input.time);
       if (!result.available) throw new BusinessRuleError(result.rule ?? 'BOOKING', result.reason ?? 'Khung giờ không khả dụng');
@@ -239,7 +255,7 @@ export class AppointmentsService {
             assistantEndAt: p.assistantEnd,
             processingStartAt: p.processingStart,
             processingEndAt: p.processingEnd,
-            quotedPrice: services.find((s) => s.id === p.serviceId)!.basePrice,
+            quotedPrice: servicePrice(services.find((s) => s.id === p.serviceId)!),
           }),
         ),
       });
@@ -664,7 +680,7 @@ export class AppointmentsService {
       const mins = minutesOf(vnTimeString(now));
       const rounded = Math.ceil(mins / 5) * 5;
       const time = `${String(Math.floor(rounded / 60)).padStart(2, '0')}:${String(rounded % 60).padStart(2, '0')}`;
-      const { engine, services, branch } = await this.buildEngine({ date, serviceIds: input.serviceIds, stylistId: input.stylistId ?? null, branchId: input.branchId ?? null }, m, undefined, addMinutes(now, -1));
+      const { engine, services, branch, servicePrice } = await this.buildEngine({ date, serviceIds: input.serviceIds, stylistId: input.stylistId ?? null, branchId: input.branchId ?? null }, m, undefined, addMinutes(now, -1));
       this.branches.assertOpen(branch);
       const r = engine.check(time);
       if (!r.available) {
@@ -690,7 +706,8 @@ export class AppointmentsService {
               leadStylist: { id: p.leadId } as Employee,
               assistant: p.assistantId ? ({ id: p.assistantId } as Employee) : null,
               startAt: p.start, endAt: p.end, assistantStartAt: p.assistantStart, assistantEndAt: p.assistantEnd,
-              quotedPrice: services.find((s) => s.id === p.serviceId)!.basePrice,
+              processingStartAt: p.processingStart, processingEndAt: p.processingEnd,
+              quotedPrice: servicePrice(services.find((s) => s.id === p.serviceId)!),
             }),
           ),
         }),

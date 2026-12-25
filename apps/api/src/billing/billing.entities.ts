@@ -247,6 +247,10 @@ export class Promotion extends BaseEntity {
   @Column({ type: 'varchar', length: 40, nullable: true })
   serviceCategory: string | null;
 
+  /** null = áp dụng toàn hệ thống; có giá trị = chỉ áp dụng tại chi nhánh này. */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
+
   @Column({ type: 'date', nullable: true })
   startDate: string | null;
 

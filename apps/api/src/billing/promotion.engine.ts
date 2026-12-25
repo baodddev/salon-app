@@ -18,6 +18,7 @@ export interface PromoDefinition {
   memberOnly: boolean;
   firstVisitOnly: boolean;
   serviceCategory: string | null;
+  branch?: { id: number } | null;
   isValidOn(date: string): boolean;
 }
 
@@ -48,10 +49,11 @@ export class PromotionEngine {
     date: string,
     spec: PromotionSpecification = DEFAULT_PROMOTION_SPEC,
     registry: DiscountStrategyRegistry = DEFAULT_DISCOUNT_REGISTRY,
+    branchId: number | null = null,
   ): PromoResult {
     let best: PromoResult = { promotion: null, discounts: new Map(), total: 0 };
     for (const promo of promos) {
-      if (!spec.isSatisfiedBy({ promo, customer, date })) continue;
+      if (!spec.isSatisfiedBy({ promo, customer, date, branchId })) continue;
       const eligible = lines.filter((l) => l.amount > 0 && (!promo.serviceCategory || l.category === promo.serviceCategory));
       if (eligible.length === 0) continue;
       const strategy = registry.resolve(promo.type);

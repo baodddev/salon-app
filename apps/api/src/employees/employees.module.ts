@@ -1,9 +1,12 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
 import { Between, DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
 import { Employee, LeaveRequest, WorkShift } from './employee.entities';
+import { EmployeeBranchRotation, resolveEffectiveBranchId } from './employee-branch-rotation.entity';
+import { Branch } from '../branches/branch.entity';
+import { entityRef } from '../common/value-objects';
 import { AttendanceRecord } from '../payroll/attendance.entities';
 import { IsNull } from 'typeorm';
 import { forgetAccount } from '../common/auth.guard';
@@ -285,9 +288,12 @@ export class EmployeesService {
       for (let d = new Date(dto.from + 'T00:00:00Z'); d <= new Date(dto.to + 'T00:00:00Z'); d = new Date(d.getTime() + 86400000)) {
         if (!dto.weekdays.includes(d.getUTCDay())) continue;
         const date = d.toISOString().slice(0, 10);
+        const weekday = d.getUTCDay();
         for (const e of emps) {
           if (await m.existsBy(WorkShift, { employee: { id: e.id }, date })) continue;
-          await m.save(m.create(WorkShift, { employee: e, branch: e.branch, date, startTime: dto.startTime, endTime: dto.endTime }));
+          const rots = await m.find(EmployeeBranchRotation, { where: { employee: { id: e.id } } });
+          const effBranchId = resolveEffectiveBranchId(e.branch.id, weekday, rots.map((r) => ({ weekday: r.weekday, branchId: r.branch.id })));
+          await m.save(m.create(WorkShift, { employee: e, branch: entityRef<Branch>(effBranchId), date, startTime: dto.startTime, endTime: dto.endTime }));
           created++;
         }
       }
@@ -434,6 +440,42 @@ export class EmployeesService {
       return { ok: true, rearranged };
     });
   }
+
+  // ---------------------------------------------------------------- Luân chuyển thợ liên chi nhánh theo thứ
+
+  listRotations(employeeId: number) {
+    return this.ds.getRepository(EmployeeBranchRotation).find({
+      where: { employee: { id: employeeId } },
+      order: { weekday: 'ASC' },
+    });
+  }
+
+  async setRotation(employeeId: number, weekday: number, branchId: number, user: AuthUser) {
+    if (weekday < 0 || weekday > 6) throw new BusinessRuleError('INPUT', 'weekday phải từ 0 (Chủ nhật) đến 6 (Thứ bảy)');
+    return this.ds.transaction(async (m) => {
+      const [emp, branch] = await Promise.all([
+        m.findOneBy(Employee, { id: employeeId }),
+        m.findOneBy(Branch, { id: branchId }),
+      ]);
+      if (!emp) throw new NotFoundException('Không tìm thấy nhân viên');
+      if (!branch) throw new NotFoundException('Không tìm thấy chi nhánh');
+      let rot = await m.findOne(EmployeeBranchRotation, { where: { employee: { id: employeeId }, weekday } });
+      if (!rot) rot = m.create(EmployeeBranchRotation, { employee: entityRef<Employee>(employeeId), weekday, branch: entityRef<Branch>(branchId) });
+      else rot.branch = entityRef<Branch>(branchId);
+      const saved = await m.save(rot);
+      await this.audit.log(user, 'EMPLOYEE_ROTATION_SET', 'EmployeeBranchRotation', saved.id, `Luân chuyển ${emp.fullName} thứ ${weekday} → ${branch.name}`, null, { weekday, branchId }, m);
+      return m.findOneByOrFail(EmployeeBranchRotation, { id: saved.id });
+    });
+  }
+
+  async deleteRotation(employeeId: number, weekday: number, user: AuthUser) {
+    const repo = this.ds.getRepository(EmployeeBranchRotation);
+    const rot = await repo.findOne({ where: { employee: { id: employeeId }, weekday } });
+    if (!rot) throw new NotFoundException('Không tìm thấy lịch luân chuyển');
+    await repo.delete(rot.id);
+    await this.audit.log(user, 'EMPLOYEE_ROTATION_DEL', 'EmployeeBranchRotation', rot.id, `Bỏ lịch luân chuyển nhân viên #${employeeId} thứ ${weekday}`, null, null);
+    return { ok: true };
+  }
 }
 
 @ApiTags('employees')
@@ -522,10 +564,25 @@ export class EmployeesController {
   deleteShift(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
     return this.svc.deleteShift(id, u);
   }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST) @Get('employees/:id/rotations')
+  listRotations(@Param('id', ParseIntPipe) id: number) {
+    return this.svc.listRotations(id);
+  }
+
+  @Roles(Role.OWNER) @Put('employees/:id/rotations/:weekday')
+  setRotation(@Param('id', ParseIntPipe) id: number, @Param('weekday', ParseIntPipe) weekday: number, @Body('branchId', ParseIntPipe) branchId: number, @CurrentUser() u: AuthUser) {
+    return this.svc.setRotation(id, weekday, branchId, u);
+  }
+
+  @Roles(Role.OWNER) @Delete('employees/:id/rotations/:weekday')
+  deleteRotation(@Param('id', ParseIntPipe) id: number, @Param('weekday', ParseIntPipe) weekday: number, @CurrentUser() u: AuthUser) {
+    return this.svc.deleteRotation(id, weekday, u);
+  }
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Employee, WorkShift, LeaveRequest, SalonService, UserAccount]), AppointmentsModule],
+  imports: [TypeOrmModule.forFeature([Employee, EmployeeBranchRotation, WorkShift, LeaveRequest, SalonService, UserAccount]), AppointmentsModule],
   controllers: [EmployeesController],
   providers: [EmployeesService],
   exports: [EmployeesService],
