@@ -54,7 +54,12 @@ export function Notifier({ branchId }: { branchId?: number }) {
       if (event.branchId !== branchId) return;
       dispatchDeskEvent(event);
       const title = event.operationId ? 'Đã tiếp nhận khách walk-in'
-        : { 'appointment.created': 'Có lịch hẹn mới', 'appointment.checked_in': 'Khách đã check-in', 'session.completed': 'Dịch vụ đã hoàn thành' }[event.kind];
+        : {
+          'appointment.created': 'Có lịch hẹn mới',
+          'appointment.checked_in': 'Khách đã check-in',
+          'session.completed': 'Dịch vụ đã hoàn thành',
+          'desk.waitlist': 'Có khách waitlist khớp lịch trống',
+        }[event.kind];
       const key = event.operationId ?? (event.kind === 'appointment.created' ? `appt-${event.appointmentId}-new` : event.eventId);
       show([{ key, title, tone: 'info', body: event.businessDate }]);
     });

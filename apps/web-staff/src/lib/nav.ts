@@ -81,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: 'customers',
     items: [
       { to: '/khach-hang', label: 'Khách hàng', roles: DESK },
+      { to: '/cham-soc-quay-lai', label: 'Chăm sóc & Waitlist', roles: DESK },
       { to: '/tu-van', label: 'Tư vấn', roles: CONSULT },
       { to: '/khieu-nai', label: 'Khiếu nại', roles: DESK },
       { to: '/danh-gia', label: 'Đánh giá', roles: OWNER },
@@ -92,6 +93,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: 'finance',
     items: [
       { to: '/hoa-don', label: 'Hóa đơn', roles: DESK },
+      { to: '/chot-ket', label: 'Chốt két tiền mặt', roles: DESK },
+      { to: '/duyet-giam-gia', label: 'Duyệt giảm giá', roles: DESK },
       { to: '/hoa-hong', label: 'Hoa hồng', roles: OWNER },
       { to: '/luong', label: 'Bảng lương', roles: OWNER },
       { to: '/chi-phi', label: 'Chi phí vận hành', roles: OWNER },

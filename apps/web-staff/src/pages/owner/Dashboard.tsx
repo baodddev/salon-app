@@ -2,11 +2,11 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, COMPLAINT_STATUS, dateTime, shortDay, todayVN, vnd } from '@salon/shared/format';
-import { EQUIPMENT_STATUS, POSITION_LABEL } from '../../lib/labels';
+import { ANOMALY_SEVERITY_LABEL, EQUIPMENT_STATUS, POSITION_LABEL, STOCK_RISK_LABEL } from '../../lib/labels';
 import { addDays, useLoad } from '../../lib/util';
 import { exportDashboardExcel } from './dashboard-export';
 import { useStaffBranch } from '../../layout/StaffLayout';
-import type { BranchComparison, CustomerAnalysis, Summary } from '../../lib/types';
+import type { BranchComparison, CustomerAnalysis, StaffAnomalyAlert, StockForecastRow, Summary } from '../../lib/types';
 import { Empty, ErrorAlert, Kpi, Loading, PageHead, Section, Segmented, StatusBadge } from '../../components/ui';
 import { DateRangeBar, lastMonthRange } from '../../components/DatePicker';
 
@@ -38,6 +38,8 @@ export function Dashboard() {
   const cancels = useLoad(() => api<Cancellation[]>('/reports/cancellations', { query }), [range.from, range.to, branchId]);
   const compare = useLoad(() => api<BranchComparison>('/reports/branches', { query: range }), [range.from, range.to]);
   const customers = useLoad(() => api<CustomerAnalysis>('/reports/customers', { query: { ...query, inactiveDays: INACTIVE_DAYS } }), [range.from, range.to, branchId]);
+  const forecast = useLoad(() => api<StockForecastRow[]>('/reports/intelligence/stock-forecast', { query: { branchId: branchId || undefined } }), [branchId]);
+  const anomalies = useLoad(() => api<StaffAnomalyAlert[]>('/reports/intelligence/anomalies', { query: { branchId: branchId || undefined } }), [branchId]);
   const s = sum.data;
   const scopeName = branchId ? branches.find((b) => String(b.id) === branchId)?.name ?? 'Chi nhánh' : 'Toàn hệ thống';
 
@@ -108,12 +110,12 @@ export function Dashboard() {
             <Kpi
               label="Chi phí"
               value={vnd(s.expenses)}
-              sub={`Vận hành · HH ${vnd(s.commissions)} · Nhập ${vnd(s.purchases)} · Lương CB ${vnd(s.salaries)}`}
+              sub={`Vận hành · HH ${vnd(s.commissions)} · Giá vốn ${vnd(s.cogs ?? 0)} · Nhập kho ${vnd(s.purchases)} · Lương CB ${vnd(s.salaries)}${s.salaryAdjustments ? ` · Thưởng/phạt ${vnd(s.salaryAdjustments)}` : ''}`}
             />
             <Kpi
               label="Lợi nhuận ước tính"
               value={vnd(s.profitEstimate)}
-              sub={s.forfeitedDeposits ? `Gồm cọc giữ ${vnd(s.forfeitedDeposits)} − toàn bộ chi phí` : 'DT − vận hành − HH − nhập kho − lương CB'}
+              sub={`${s.forfeitedDeposits ? `Gồm cọc giữ ${vnd(s.forfeitedDeposits)} · ` : ''}DT − vận hành − HH − COGS − lương${s.tips ? ` (tip tách riêng: ${vnd(s.tips)})` : ''}`}
               tone={s.profitEstimate < 0 ? 'bad' : undefined}
             />
           </div>
@@ -170,6 +172,11 @@ export function Dashboard() {
 
           <BranchCompare data={compare.data} error={compare.error} />
           <CustomerPanel data={customers.data} error={customers.error} />
+
+          <div className="two-col even">
+            <StockForecastPanel data={forecast.data} error={forecast.error} />
+            <AnomalyPanel data={anomalies.data} error={anomalies.error} />
+          </div>
 
           <div className="insights-wrap">
             <div className="insights-grid">
@@ -395,6 +402,66 @@ function CustomerPanel({ data, error }: { data: CustomerAnalysis | null; error: 
               <p className="muted small" style={{ margin: '8px 0 0' }}>Hiển thị tối đa 100 khách, chi tiêu nhiều nhất trước.</p>
             </div>
           )}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function StockForecastPanel({ data, error }: { data: StockForecastRow[] | null; error: string | null }) {
+  const rows = (data ?? []).filter((r) => r.risk !== 'OK' || r.dailyBurn > 0).slice(0, 10);
+  return (
+    <Section title="Dự báo hết thuốc & vật tư (30 ngày)" actions={<Link to="/kho">Quản lý kho</Link>}>
+      <ErrorAlert error={error} />
+      {data && rows.length === 0 && <p className="muted small">Chưa có dữ liệu tiêu hao hoặc mọi mặt hàng đều ổn định.</p>}
+      {rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr><th>Vật tư</th><th className="num">Tồn</th><th className="num">Tiêu hao/ngày</th><th className="num">Còn (ngày)</th><th>Mức độ</th></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.productId}>
+                  <td>
+                    <div>{r.name}</div>
+                    <div className="muted small">{r.sku}</div>
+                  </td>
+                  <td className="num">{r.stock} {r.unit}</td>
+                  <td className="num">{r.dailyBurn}</td>
+                  <td className="num">{r.daysRemaining != null ? r.daysRemaining : '—'}</td>
+                  <td><StatusBadge map={STOCK_RISK_LABEL} value={r.risk} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function AnomalyPanel({ data, error }: { data: StaffAnomalyAlert[] | null; error: string | null }) {
+  return (
+    <Section title="Cảnh báo bất thường theo thợ (30 ngày)">
+      <ErrorAlert error={error} />
+      {data && data.length === 0 && (
+        <p className="muted small">Chưa ghi nhận bất thường về hủy lịch, vắng mặt, khiếu nại hoặc bảo hành.</p>
+      )}
+      {data && data.length > 0 && (
+        <div className="stack" style={{ gap: 10 }}>
+          {data.map((a) => (
+            <div key={a.employeeId} className="subpanel stack" style={{ gap: 4 }}>
+              <div className="spread">
+                <strong>{a.fullName} <span className="muted small">{a.code}</span></strong>
+                <StatusBadge map={ANOMALY_SEVERITY_LABEL} value={a.severity} />
+              </div>
+              <div className="small muted">
+                Hủy {a.cancelRate}% · Vắng {a.noShowRate}% · Khiếu nại {a.complaintCount} · Bảo hành {a.warrantyReworkCount}
+              </div>
+              <div className="small">{a.reasons.join(' · ')}</div>
+            </div>
+          ))}
         </div>
       )}
     </Section>

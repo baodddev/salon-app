@@ -1,11 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
-import { EMPLOYEE_STATUS, POSITION_LABEL } from '../../lib/labels';
+import { EMPLOYEE_STATUS, POSITION_LABEL, WEEKDAY_LABEL } from '../../lib/labels';
 import { useAction, useLoad } from '../../lib/util';
 import { useServices } from '../../lib/data';
 import { BranchStatus, branchLabel, useStaffBranch, type Branch } from '../../layout/StaffLayout';
-import type { Employee, Position, Service } from '../../lib/types';
+import type { Employee, EmployeeBranchRotation, Position, Service } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
 
@@ -28,6 +28,7 @@ function BranchEmployees({ branch }: { branch: Branch }) {
   const services = useServices(true);
   const [editing, setEditing] = useState<Employee | null>(null);
   const [moving, setMoving] = useState<Employee | null>(null);
+  const [rotating, setRotating] = useState<Employee | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const rows = emps.data?.filter((employee) => employee.branch?.id === branch.id);
 
@@ -59,8 +60,11 @@ function BranchEmployees({ branch }: { branch: Branch }) {
                   <td className="small">{e.skills?.length ? `${e.skills.length} dịch vụ` : '—'}</td>
                   <td className="small">{e.username ?? <span className="muted">Chưa có</span>}</td>
                   <td><StatusBadge map={EMPLOYEE_STATUS} value={e.status} /></td>
-                  <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Sửa</button>{' '}
-                    <button type="button" className="btn btn-outline btn-sm" disabled={emps.loading || !!emps.error} onClick={() => { setMoving(e); setMessage(null); }}>Điều chuyển</button></td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Sửa</button>{' '}
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setRotating(e)}>Luân chuyển</button>{' '}
+                    <button type="button" className="btn btn-outline btn-sm" disabled={emps.loading || !!emps.error} onClick={() => { setMoving(e); setMessage(null); }}>Điều chuyển</button>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -84,6 +88,7 @@ function BranchEmployees({ branch }: { branch: Branch }) {
           }}
         />
       )}
+      {rotating && <EmployeeRotationsModal employee={rotating} homeBranch={branch} onClose={() => setRotating(null)} />}
     </div>
   );
 }
@@ -210,6 +215,60 @@ function EmployeeForm({ emp, services, onClose, onDone }: { emp: Employee | null
         <p className="muted small" style={{ margin: 0 }}>Tài khoản đăng nhập và mật khẩu được quản lý ở trang <Link to="/tai-khoan">Tài khoản nhân viên</Link>.</p>
         <ErrorAlert error={act.error} />
       </form>
+    </Modal>
+  );
+}
+
+function EmployeeRotationsModal({ employee, homeBranch, onClose }: { employee: Employee; homeBranch: Branch; onClose: () => void }) {
+  const { branches } = useStaffBranch();
+  const rotations = useLoad(() => api<EmployeeBranchRotation[]>(`/employees/${employee.id}/rotations`), [employee.id]);
+  const act = useAction();
+
+  const rotMap = new Map((rotations.data ?? []).map((r) => [r.weekday, r.branch.id]));
+
+  async function setDay(weekday: number, branchIdStr: string) {
+    if (!branchIdStr) {
+      if (!rotMap.has(weekday)) return;
+      const r = await act.run(() => api(`/employees/${employee.id}/rotations/${weekday}`, { method: 'DELETE' }), `Đã gỡ luân chuyển ${WEEKDAY_LABEL[weekday]}`);
+      if (r) rotations.reload();
+      return;
+    }
+    const branchId = Number(branchIdStr);
+    const r = await act.run(
+      () => api(`/employees/${employee.id}/rotations/${weekday}`, { method: 'PUT', body: { branchId } }),
+      `Đã xếp ${WEEKDAY_LABEL[weekday]} tại chi nhánh mới`,
+    );
+    if (r) rotations.reload();
+  }
+
+  return (
+    <Modal
+      title={`Lịch luân chuyển · ${employee.fullName}`}
+      eyebrow={`Chi nhánh gốc: ${homeBranch.name} · chọn chi nhánh khác cho từng thứ trong tuần`}
+      onClose={onClose}
+      footer={<button type="button" className="btn btn-outline" onClick={onClose}>Đóng</button>}
+    >
+      <div className="stack">
+        <ErrorAlert error={rotations.error ?? act.error} />
+        <OkAlert message={act.message} />
+        {rotations.loading && !rotations.data && <Loading />}
+        {[1, 2, 3, 4, 5, 6, 0].map((wd) => (
+          <div key={wd} className="row" style={{ gap: 12, alignItems: 'center' }}>
+            <strong style={{ minWidth: 96 }}>{WEEKDAY_LABEL[wd]}</strong>
+            <select
+              className="input grow"
+              disabled={act.busy}
+              value={rotMap.get(wd) ?? ''}
+              onChange={(e) => void setDay(wd, e.target.value)}
+            >
+              <option value="">Mặc định ({homeBranch.name})</option>
+              {branches.filter((b) => b.status === 'ACTIVE').map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+          </div>
+        ))}
+      </div>
     </Modal>
   );
 }

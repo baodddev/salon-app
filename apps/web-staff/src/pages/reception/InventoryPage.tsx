@@ -112,7 +112,7 @@ function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolea
           <table className="table">
             <thead>
               <tr>
-                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th><th>Tiêu thụ 30 ngày</th><th>Gợi ý nhập</th>
+                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Giá vốn BQ</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th><th>Tiêu thụ 30 ngày</th><th>Gợi ý nhập</th>
               </tr>
             </thead>
             <tbody>
@@ -122,6 +122,7 @@ function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolea
                   <td>{p.name}</td>
                   <td className="small">{p.kind === 'RETAIL' ? 'Bán lẻ' : 'Nguyên liệu'}</td>
                   <td className="num">{p.kind === 'RETAIL' ? vnd(p.price) : '—'}</td>
+                  <td className="num muted small">{p.avgUnitCost ? vnd(p.avgUnitCost) : '—'}</td>
                   <td className="num">{p.stock} {p.unit}</td>
                   <td className="num">{p.minStock}</td>
                   <td>{!p.active ? <span className="badge neutral">Ngừng dùng</span> : p.stock <= p.minStock ? <span className="badge warn">Sắp hết</span> : <span className="badge ok">Đủ hàng</span>}</td>

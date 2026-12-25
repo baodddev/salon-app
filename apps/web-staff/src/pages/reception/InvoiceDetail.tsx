@@ -6,7 +6,7 @@ import { dateTime, INVOICE_STATUS, time, vnd } from '@salon/shared/format';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS } from '../../lib/labels';
 import { customerName, useAction, useLoad } from '../../lib/util';
 import { useProducts } from '../../lib/data';
-import type { Invoice, InvoiceItem, Payment, ServicePackage } from '../../lib/types';
+import type { Employee, Invoice, InvoiceItem, Payment, ServicePackage } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
@@ -49,8 +49,17 @@ export function InvoiceDetail() {
   const [form, dispatch] = useReducer(invoiceDetailReducer, INITIAL_INVOICE_DETAIL_STATE);
   const { productId, qty, method, amount, reference, seen, cancelOpen, adjKind, adjDesc, adjAmount, packageId, voucherCode } = form;
   const packages = useLoad(() => api<ServicePackage[]>('/packages'), []);
+  const employees = useLoad(() => api<Employee[]>('/employees'), []);
+  const [tipInput, setTipInput] = useState('');
+  const [tipRecipientId, setTipRecipientId] = useState('');
 
   const invoice = inv.data;
+  useEffect(() => {
+    if (invoice) {
+      setTipInput(invoice.tipAmount ? String(invoice.tipAmount) : '');
+      setTipRecipientId(invoice.tipRecipientId ? String(invoice.tipRecipientId) : '');
+    }
+  }, [invoice?.id, invoice?.tipAmount, invoice?.tipRecipientId]);
   const paidAmount = (invoice?.payments ?? []).filter((p) => p.status === 'SUCCEEDED').reduce((t, p) => t + p.amount, 0);
   const remaining = Math.max(0, (invoice?.total ?? 0) - paidAmount);
   useEffect(() => dispatch({ type: 'SET', patch: { amount: String(remaining) } }), [remaining]);
@@ -148,6 +157,17 @@ export function InvoiceDetail() {
     update(await act.run(() => api<{ invoice: Invoice }>(`/payments/${p.id}/resolve`, { body: { success } }), success ? 'Đã xác nhận tiền về' : 'Đã đánh dấu giao dịch thất bại'));
   }
 
+  async function saveTip(e: FormEvent) {
+    e.preventDefault();
+    const amt = tipInput.trim() ? Number(tipInput) : 0;
+    if (!Number.isInteger(amt) || amt < 0) return act.setError('Tiền tip phải là số nguyên không âm');
+    const r = await act.run(
+      () => api<Invoice>(`/invoices/${invoice!.id}/tip`, { body: { amount: amt, recipientId: tipRecipientId ? Number(tipRecipientId) : null } }),
+      `Đã ghi nhận tip ${vnd(amt)}`,
+    );
+    update(r);
+  }
+
   return (
     <div className="page stack print-invoice">
       <div className="print-only">
@@ -235,6 +255,12 @@ export function InvoiceDetail() {
               <span>Tổng thanh toán</span>
               <span className="num">{vnd(invoice.total)}</span>
             </div>
+            {(invoice.tipAmount ?? 0) > 0 && (
+              <div className="line small">
+                <span>Tiền tip (tách riêng doanh thu)</span>
+                <span className="num">{vnd(invoice.tipAmount!)}</span>
+              </div>
+            )}
             {paidAmount > 0 && (
               <div className="line small">
                 <span>Đã thu</span>
@@ -283,6 +309,33 @@ export function InvoiceDetail() {
                   <input className="input" type="number" min={1} step={1000} value={adjAmount} onChange={(e) => dispatch({ type: 'SET', patch: { adjAmount: e.target.value } })} />
                 </label>
                 <button type="submit" className="btn btn-outline" disabled={act.busy}>{adjKind === 'DISCOUNT' ? 'Giảm giá' : 'Phụ thu'}</button>
+              </div>
+              {act.error && act.error.includes('yêu cầu duyệt') && (
+                <div className="alert warn small">
+                  Đã tạo yêu cầu phê duyệt. Quản lý/chủ có thể xử lý tại <Link to="/duyet-giam-gia">Duyệt giảm giá</Link>.
+                </div>
+              )}
+            </form>
+          )}
+
+          {invoice.status !== 'CANCELLED' && (
+            <form className="stack" onSubmit={saveTip} aria-label="Tiền tip cho thợ">
+              <h3 className="step-title">Tiền tip (không tính vào doanh thu)</h3>
+              <div className="row add-product">
+                <label className="field grow">
+                  <span>Thợ nhận tip</span>
+                  <select className="input" value={tipRecipientId} onChange={(e) => setTipRecipientId(e.target.value)}>
+                    <option value="">— Không chỉ định —</option>
+                    {(employees.data ?? []).filter((e) => e.status === 'ACTIVE' && (e.position === 'STYLIST' || e.position === 'ASSISTANT')).map((e) => (
+                      <option key={e.id} value={e.id}>{e.fullName}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Tiền tip (₫)</span>
+                  <input className="input" type="number" min={0} step={5000} value={tipInput} onChange={(e) => setTipInput(e.target.value)} placeholder="VD: 50000" />
+                </label>
+                <button type="submit" className="btn btn-outline" disabled={act.busy}>Lưu tip</button>
               </div>
             </form>
           )}

@@ -2,6 +2,7 @@ import { FormEvent, useState } from 'react';
 import { api } from '@salon/shared/api';
 import { date, vnd } from '@salon/shared/format';
 import { useAction, useLoad } from '../../lib/util';
+import { useStaffBranch } from '../../layout/StaffLayout';
 import type { Promotion } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
@@ -18,12 +19,13 @@ export function PromotionsPage() {
       {list.data && (
         <div className="card flush table-wrap">
           <table className="table">
-            <thead><tr><th>Tên</th><th>Mức giảm</th><th>Điều kiện</th><th>Thời gian</th><th>Trạng thái</th><th><span className="sr-only">Sửa</span></th></tr></thead>
+            <thead><tr><th>Tên</th><th>Mức giảm</th><th>Chi nhánh</th><th>Điều kiện</th><th>Thời gian</th><th>Trạng thái</th><th><span className="sr-only">Sửa</span></th></tr></thead>
             <tbody>
               {list.data.map((p) => (
                 <tr key={p.id}>
                   <td>{p.name}</td>
                   <td className="num">{p.type === 'PERCENT' ? `${p.value}%` : vnd(p.value)}</td>
+                  <td className="small">{p.branch ? p.branch.name : <span className="muted">Toàn hệ thống</span>}</td>
                   <td className="small">{[p.memberOnly && 'Thành viên', p.firstVisitOnly && 'Lần đầu', p.serviceCategory && `Nhóm ${p.serviceCategory}`].filter(Boolean).join(' · ') || 'Mọi khách'}</td>
                   <td className="small">{p.startDate ? date(p.startDate) : '…'} – {p.endDate ? date(p.endDate) : '…'}</td>
                   <td>{p.active ? <span className="badge ok">Đang chạy</span> : <span className="badge neutral">Tắt</span>}</td>
@@ -40,6 +42,7 @@ export function PromotionsPage() {
 }
 
 function PromoForm({ p, onClose, onDone }: { p: Promotion | null; onClose: () => void; onDone: () => void }) {
+  const { branches } = useStaffBranch();
   const [f, setF] = useState({
     name: p?.name ?? '',
     type: p?.type ?? 'PERCENT',
@@ -47,6 +50,7 @@ function PromoForm({ p, onClose, onDone }: { p: Promotion | null; onClose: () =>
     memberOnly: p?.memberOnly ?? true,
     firstVisitOnly: p?.firstVisitOnly ?? false,
     serviceCategory: p?.serviceCategory ?? '',
+    branchId: p?.branch?.id ? String(p.branch.id) : '',
     startDate: p?.startDate ?? '',
     endDate: p?.endDate ?? '',
     active: p?.active ?? true,
@@ -55,7 +59,13 @@ function PromoForm({ p, onClose, onDone }: { p: Promotion | null; onClose: () =>
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!f.name.trim()) return act.setError('Nhập tên khuyến mãi');
-    const body = { ...f, serviceCategory: f.serviceCategory || null, startDate: f.startDate || null, endDate: f.endDate || null };
+    const body = {
+      ...f,
+      serviceCategory: f.serviceCategory || null,
+      branchId: f.branchId ? Number(f.branchId) : null,
+      startDate: f.startDate || null,
+      endDate: f.endDate || null,
+    };
     const r = await act.run(() => (p ? api(`/promotions/${p.id}`, { method: 'PATCH', body }) : api('/promotions', { body })));
     if (r) onDone();
   }
@@ -73,6 +83,12 @@ function PromoForm({ p, onClose, onDone }: { p: Promotion | null; onClose: () =>
           <Field label="Từ ngày"><DatePicker value={f.startDate} max={f.endDate || undefined} rangeStart={f.startDate} rangeEnd={f.endDate} onChange={(v) => setF({ ...f, startDate: v })} /></Field>
           <Field label="Đến ngày"><DatePicker value={f.endDate} min={f.startDate || undefined} rangeStart={f.startDate} rangeEnd={f.endDate} onChange={(v) => setF({ ...f, endDate: v })} /></Field>
           <Field label="Chỉ nhóm dịch vụ (để trống = tất cả)"><input className="input" value={f.serviceCategory} onChange={(e) => setF({ ...f, serviceCategory: e.target.value })} /></Field>
+          <Field label="Chi nhánh áp dụng">
+            <select className="input" value={f.branchId} onChange={(e) => setF({ ...f, branchId: e.target.value })}>
+              <option value="">Toàn hệ thống</option>
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </Field>
         </div>
         <div className="row">
           <label className="check"><input type="checkbox" checked={f.memberOnly} onChange={(e) => setF({ ...f, memberOnly: e.target.checked })} /><span>Chỉ thành viên</span></label>
