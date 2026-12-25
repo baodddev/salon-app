@@ -82,8 +82,8 @@ const APPT_STATUS_LABEL: Record<ChatLanguage, Record<string, string>> = {
 @Injectable()
 export class CustomerAssistantService {
   private readonly logger = new Logger('CustomerAssistant');
-  private readonly limiter = new CustomerAssistantLimiter();
-  private readonly tokens = new CustomerActionTokenService();
+  private readonly limiter: CustomerAssistantLimiter;
+  private readonly tokens: CustomerActionTokenService;
 
   constructor(
     private readonly appointments: AppointmentsService,
@@ -94,7 +94,12 @@ export class CustomerAssistantService {
     private readonly rules: BusinessRulesConfig,
     @Optional() private readonly history?: CustomerChatHistoryService,
     @Optional() private readonly deskEvents?: DeskEvents,
-  ) {}
+    @Optional() limiter?: CustomerAssistantLimiter,
+    @Optional() tokens?: CustomerActionTokenService,
+  ) {
+    this.limiter = limiter ?? new CustomerAssistantLimiter();
+    this.tokens = tokens ?? new CustomerActionTokenService();
+  }
 
   now(): Date {
     return new Date();

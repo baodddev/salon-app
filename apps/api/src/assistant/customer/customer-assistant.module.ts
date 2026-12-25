@@ -7,7 +7,9 @@ import { CustomersModule } from '../../customers/customers.module';
 import { LoyaltyModule } from '../../loyalty/loyalty.module';
 import { CustomerStrictAuthGuard } from './customer-assistant.auth.guard';
 import { CustomerAssistantController } from './customer-assistant.controller';
+import { CustomerAssistantLimiter } from './customer-assistant.guard';
 import { CustomerAssistantService } from './customer-assistant.service';
+import { CustomerActionTokenService } from './customer-assistant.token';
 import { CustomerChatConversation, CustomerChatMessage } from './customer-chat.entities';
 import { CustomerChatHistoryService } from './customer-chat-history.service';
 
@@ -26,6 +28,12 @@ import { CustomerChatHistoryService } from './customer-chat-history.service';
     CustomersModule,
   ],
   controllers: [CustomerAssistantController],
-  providers: [CustomerAssistantService, CustomerChatHistoryService, CustomerStrictAuthGuard],
+  providers: [
+    CustomerAssistantLimiter,
+    CustomerActionTokenService,
+    CustomerAssistantService,
+    CustomerChatHistoryService,
+    CustomerStrictAuthGuard,
+  ],
 })
 export class CustomerAssistantModule {}

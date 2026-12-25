@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Between, DataSource, EntityManager, In, LessThan, MoreThan, Not } from 'typeorm';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
@@ -6,8 +6,7 @@ import { Branch } from '../branches/branch.entity';
 import { DeskEvents } from '../realtime/realtime.module';
 import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
-import { ReminderMailer } from './mailer';
-import { ConfigService } from '@nestjs/config';
+import { ReminderJobService } from './reminder.service';
 import { SalonService } from '../catalog/service.entity';
 import { Employee, WorkShift } from '../employees/employee.entities';
 import { Customer } from '../customers/customer.entity';
@@ -51,12 +50,7 @@ export interface WalkInInput {
 }
 
 @Injectable()
-export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
-  private readonly logger = new Logger('NhacLich');
-  private readonly mailer: ReminderMailer;
-  private reminderTimer?: NodeJS.Timeout;
-  private tickInFlight = false;
-
+export class AppointmentsService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly rules: BusinessRulesConfig,
@@ -64,111 +58,22 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     private readonly audit: AuditService,
     private readonly branches: BranchesService,
     private readonly deskEvents: DeskEvents,
-    config: ConfigService,
-  ) {
-    this.mailer = ReminderMailer.fromEnv((key) => config.get(key));
-  }
+    private readonly reminders: ReminderJobService,
+  ) {}
 
   /** Có thể thay bằng đồng hồ giả trong test. */
   now(): Date {
     return new Date();
   }
 
-  // ---------------------------------------------------------------- Nhắc lịch (FR-25)
+  // ---------------------------------------------------------------- Nhắc lịch (FR-25, ủy quyền cho ReminderJobService)
 
-  onModuleInit() {
-    const tick = () => {
-      if (this.tickInFlight) return;
-      this.tickInFlight = true;
-      Promise.allSettled([this.sendReminders(), this.expireUnpaidDeposits()])
-        .then((rs) => rs.forEach((r) => r.status === 'rejected' && this.logger.error(r.reason)))
-        .finally(() => { this.tickInFlight = false; });
-    };
-    this.reminderTimer = setInterval(tick, 5 * 60_000);
-    this.reminderTimer.unref();
-    tick();
+  sendReminders(now = this.now()) {
+    return this.reminders.sendReminders(now);
   }
 
-  onModuleDestroy() {
-    clearInterval(this.reminderTimer);
-  }
-
-  /**
-   * Gửi nhắc cho lịch sắp tới trong REMINDER_HOURS giờ, mỗi lịch một lần.
-   * UPDATE ... RETURNING đánh dấu nguyên tử nên chạy nhiều instance cũng không gửi trùng.
-   * Kênh gửi: email SMTP cho khách có email (SMTP_HOST, xem .env.example) và/hoặc webhook
-   * REMINDER_WEBHOOK_URL (cổng SMS/Zalo/email hoặc n8n/Zapier) nhận POST JSON
-   * { phone, fullName, appointmentCode, startAt, message }. Gửi lỗi thì nhả lại `remindedAt` để lần quét sau gửi lại.
-   * Không cấu hình kênh nào thì chỉ ghi log + nhật ký + popup web khách.
-   */
-  async sendReminders(now = this.now()) {
-    // UPDATE qua ds.query trả về [rows, rowCount]
-    const [rows]: [{ id: number; code: string; startAt: Date; fullName: string; phone: string; email: string | null }[]] = await this.ds.query(
-      `UPDATE appointments a SET "remindedAt" = $1
-         FROM customers c
-        WHERE c.id = a."customerId" AND a."remindedAt" IS NULL
-          AND a.status IN ('BOOKED', 'CONFIRMED') AND a."startAt" > $1 AND a."startAt" <= $2
-       RETURNING a.id, a.code, a."startAt", c."fullName", c.phone, c.email`,
-      [now, addMinutes(now, this.rules.reminderHours * 60)],
-    );
-    for (const r of rows) {
-      const at = new Date(r.startAt);
-      const text = `Salon nhắc lịch ${r.code} lúc ${vnTimeString(at)} ngày ${vnDateString(at).split('-').reverse().join('/')}. Đổi/hủy vui lòng báo trước ${this.rules.cancelLockHours} giờ.`;
-      const channels: { name: string; send: () => Promise<void> }[] = [];
-      if (this.mailer.enabled && r.email) {
-        const email = r.email;
-        channels.push({
-          name: `email ${email}`,
-          send: () => this.mailer.send(email, `${this.rules.salonName}: nhắc lịch hẹn ${r.code}`, `${r.fullName} ơi, ${text}`),
-        });
-      }
-      if (this.rules.reminderWebhookUrl) {
-        channels.push({
-          name: 'webhook',
-          send: async () => {
-            const res = await fetch(this.rules.reminderWebhookUrl!, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', ...(this.rules.reminderWebhookToken ? { Authorization: `Bearer ${this.rules.reminderWebhookToken}` } : {}) },
-              body: JSON.stringify({ phone: r.phone, fullName: r.fullName, appointmentCode: r.code, startAt: at.toISOString(), message: text }),
-              signal: AbortSignal.timeout(10_000),
-            });
-            if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          },
-        });
-      }
-      // Gửi lần lượt từng kênh: kênh nào lỗi thì ghi log, chỉ nhả `remindedAt` khi không kênh nào gửi được
-      // (tránh gửi trùng email khi webhook hỏng và ngược lại).
-      const delivered: string[] = [];
-      for (const c of channels) {
-        try {
-          await c.send();
-          delivered.push(c.name);
-        } catch (e) {
-          this.logger.warn(`Gửi nhắc ${r.code} qua ${c.name} lỗi (${(e as Error).message})`);
-        }
-      }
-      if (!channels.length) {
-        this.logger.log(`[nhắc lịch - chưa cấu hình SMTP/webhook] ${r.phone} (${r.fullName}): ${text}`);
-      } else if (!delivered.length) {
-        await this.ds.query('UPDATE appointments SET "remindedAt" = NULL WHERE id = $1', [r.id]);
-        continue;
-      }
-      const via = delivered.length ? ` qua ${delivered.join(', ')}` : ' (chưa cấu hình kênh gửi)';
-      await this.audit.log(null, 'APPOINTMENT_REMINDER', 'Appointment', r.id, `Đã gửi nhắc lịch ${r.code} tới ${r.phone}${via}: ${text}`);
-    }
-    return rows.length;
-  }
-
-  /** Lịch cần cọc mà quá DEPOSIT_HOLD_HOURS chưa thu cọc thì tự hủy để nhả chỗ (không tính no-show). */
-  async expireUnpaidDeposits(now = this.now()) {
-    const [rows]: [{ id: number; code: string }[]] = await this.ds.query(
-      `UPDATE appointments SET status = 'CANCELLED', "statusReason" = $2, "updatedAt" = now()
-        WHERE "depositStatus" = 'REQUIRED' AND status IN ('BOOKED', 'CONFIRMED') AND "createdAt" < $1
-       RETURNING id, code`,
-      [addMinutes(now, -this.rules.depositHoldHours * 60), `Quá ${this.rules.depositHoldHours} giờ chưa đặt cọc, hệ thống tự hủy`],
-    );
-    for (const r of rows) await this.audit.log(null, 'APPOINTMENT_CANCEL', 'Appointment', r.id, `Tự hủy lịch ${r.code}: quá hạn đặt cọc`);
-    return rows.length;
+  expireUnpaidDeposits(now = this.now()) {
+    return this.reminders.expireUnpaidDeposits(now);
   }
 
   // ---------------------------------------------------------------- Khả dụng

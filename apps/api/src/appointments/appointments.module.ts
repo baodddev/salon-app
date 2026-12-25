@@ -226,10 +226,27 @@ export class WalkInQueueController {
   }
 }
 
+import { ConfigService } from '@nestjs/config';
+import { BusinessRulesConfig } from '../common/business-rules.config';
+import { ReminderMailer } from './mailer';
+import { EmailNotificationChannel, NOTIFICATION_CHANNELS, WebhookNotificationChannel } from './notification-channel';
+import { ReminderJobService } from './reminder.service';
+
 @Module({
   imports: [TypeOrmModule.forFeature([Appointment, AppointmentItem, WalkInQueueEntry, ClosedDay])],
   controllers: [AppointmentsController, WalkInController, WalkInQueueController],
-  providers: [AppointmentsService],
-  exports: [AppointmentsService],
+  providers: [
+    {
+      provide: NOTIFICATION_CHANNELS,
+      inject: [ConfigService, BusinessRulesConfig],
+      useFactory: (config: ConfigService, rules: BusinessRulesConfig) => [
+        new EmailNotificationChannel(ReminderMailer.fromEnv((key) => config.get(key))),
+        new WebhookNotificationChannel(rules.reminderWebhookUrl, rules.reminderWebhookToken),
+      ],
+    },
+    ReminderJobService,
+    AppointmentsService,
+  ],
+  exports: [AppointmentsService, ReminderJobService],
 })
 export class AppointmentsModule {}

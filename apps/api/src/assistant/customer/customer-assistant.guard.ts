@@ -150,6 +150,8 @@ export function scrubOutput(text: string): string {
   return out;
 }
 
+import { Injectable } from '@nestjs/common';
+
 export interface RateLimitState {
   count: number;
   resetAt: number;
@@ -160,6 +162,7 @@ export interface StrikeState {
   lockedUntil: number;
 }
 
+@Injectable()
 export class CustomerAssistantLimiter {
   private readonly reqWindow: BoundedTtlCache<RateLimitState>;
   private readonly llmWindow: BoundedTtlCache<RateLimitState>;

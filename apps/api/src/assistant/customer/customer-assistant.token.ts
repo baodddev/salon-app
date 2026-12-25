@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'crypto';
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import { BoundedTtlCache } from './customer-assistant.guard';
 import { CustomerActionType } from './customer-assistant.types';
 
@@ -42,6 +42,7 @@ export function isValidGuestSessionId(raw: string | undefined | null): raw is st
  * - Guest: ràng buộc `sid = SHA-256(X-Chat-Session)` (không bao giờ cho phép `null === null`).
  * - Replay protection bằng bounded LRU (TTL = 5 phút, fail-closed nếu đầy).
  */
+@Injectable()
 export class CustomerActionTokenService {
   private readonly secret: Buffer;
   private readonly usedJti: BoundedTtlCache<true>;
