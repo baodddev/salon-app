@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { api, apiStream, ApiError } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
+import { useStickyScroll } from '@salon/shared/useStickyScroll';
 import { useLanguage } from '../lib/language';
 import { useSalonData, resolveSalonHotline } from '../lib/salon-data';
 import { SafeMarkdown } from './customer-markdown';
@@ -100,7 +101,7 @@ export default function CustomerChatWidget() {
   const [statusLabel, setStatusLabel] = useState<string | null>(null);
   const [quickActions, setQuickActions] = useState<{ label: string; prompt: string }[]>([]);
   const [draft, setDraft] = useState<Record<string, unknown> | null>(null);
-  const [showScrollPill, setShowScrollPill] = useState(false);
+  const { listRef, stuckRef: stickyRef, showScrollPill, scrollToBottom, maybeFollow, handleScroll } = useStickyScroll(48);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     {
       id: 'welcome',
@@ -113,9 +114,7 @@ export default function CustomerChatWidget() {
   ]);
 
   const abortRef = useRef<AbortController | null>(null);
-  const listRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const stickyRef = useRef(true);
   const prevAccountRef = useRef<number | null>(user?.accountId ?? null);
   const loadedHistoryForRef = useRef<number | null>(null);
 
@@ -225,30 +224,9 @@ export default function CustomerChatWidget() {
     };
   }, [open, hidden, user?.role, user?.accountId]);
 
-  const scrollToBottom = useCallback((smooth = false) => {
-    const el = listRef.current;
-    if (!el) return;
-    el.scrollTo({ top: el.scrollHeight, behavior: smooth ? 'smooth' : 'auto' });
-    stickyRef.current = true;
-    setShowScrollPill(false);
-  }, []);
-
   useEffect(() => {
-    if (open && stickyRef.current) {
-      scrollToBottom(false);
-    } else if (open && !stickyRef.current) {
-      setShowScrollPill(true);
-    }
-  }, [messages, statusLabel, open, scrollToBottom]);
-
-  const handleScroll = () => {
-    const el = listRef.current;
-    if (!el) return;
-    const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
-    const isBottom = distance < 48;
-    stickyRef.current = isBottom;
-    if (isBottom) setShowScrollPill(false);
-  };
+    if (open) maybeFollow();
+  }, [messages, statusLabel, open, maybeFollow]);
 
   const stopStreaming = () => {
     abortRef.current?.abort();

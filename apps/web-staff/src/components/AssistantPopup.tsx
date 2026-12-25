@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
+import { useStickyScroll } from '@salon/shared/useStickyScroll';
 import { ROLE_LABEL } from '../lib/labels';
 import './assistant.css';
 
@@ -212,7 +213,7 @@ export function AssistantPopup({ branchId, branchName }: { branchId?: number | n
   const [listening, setListening] = useState(false);
 
   const inputRef = useRef<HTMLInputElement>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
+  const { listRef: bodyRef, maybeFollow, handleScroll } = useStickyScroll(48);
   const recognitionRef = useRef<InstanceType<NonNullable<ReturnType<typeof getSpeechCtor>>> | null>(null);
   const speechSupported = useMemo(() => Boolean(getSpeechCtor()), []);
 
@@ -245,9 +246,8 @@ export function AssistantPopup({ branchId, branchName }: { branchId?: number | n
   }, [open]);
 
   useEffect(() => {
-    if (!bodyRef.current) return;
-    bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
-  }, [messages, busy, open]);
+    if (open) maybeFollow();
+  }, [messages, busy, open, maybeFollow]);
 
   const quickActions = meta?.quickActions ?? [];
   const navShortcuts = meta?.navShortcuts ?? [];
@@ -446,7 +446,7 @@ export function AssistantPopup({ branchId, branchName }: { branchId?: number | n
             </div>
           </header>
 
-          <div className="ai-body" ref={bodyRef}>
+          <div className="ai-body" ref={bodyRef} onScroll={handleScroll}>
             {messages.length === 0 ? (
               <div className="ai-empty">
                 <p className="ai-empty-lead">

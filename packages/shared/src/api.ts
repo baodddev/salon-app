@@ -108,3 +108,36 @@ export async function apiStream(
   }
   return res;
 }
+
+/** Tải lên multipart/form-data (ảnh, file) qua cùng đường ống Authorization và xử lý 401. */
+export async function apiUpload<T = any>(
+  path: string,
+  formData: FormData,
+  options: { method?: string; signal?: AbortSignal } = {},
+): Promise<T> {
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(`/api${path}`, {
+    method: options.method ?? 'POST',
+    headers,
+    body: formData,
+    signal: options.signal,
+  });
+  const text = await res.text();
+  let data: any = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    const msg = Array.isArray(data?.message) ? data.message.join('. ') : data?.message ?? `Lỗi ${res.status}`;
+    if (res.status === 401 && token) {
+      setToken(null);
+      notifyAuthCleared();
+    }
+    throw new ApiError(res.status, msg, data?.rule);
+  }
+  return data as T;
+}
