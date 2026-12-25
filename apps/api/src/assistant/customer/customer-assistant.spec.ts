@@ -10,6 +10,7 @@ import {
   isValidVnDate,
   matchCustomerServices,
   parseCustomerMessage,
+  scoreServicesForConsultation,
 } from './customer-assistant.engine';
 import {
   BoundedTtlCache,
@@ -356,5 +357,14 @@ describe('CustomerAssistant red-team & unit suite', () => {
     expect(parseCustomerMessage('Cho tôi gặp nhân viên', today, SERVICES, BRANCHES, []).intent).toBe('HUMAN_HANDOFF');
     expect(parseCustomerMessage('Điểm loyalty của mình', today, SERVICES, BRANCHES, []).intent).toBe('MY_LOYALTY');
     expect(parseCustomerMessage('Chính sách đặt cọc', today, SERVICES, BRANCHES, []).intent).toBe('POLICY_INFO');
+    expect(parseCustomerMessage('Chính sách hủy và đổi lịch', today, SERVICES, BRANCHES, []).intent).toBe('POLICY_INFO');
+    expect(parseCustomerMessage('Cancellation and reschedule policy', today, SERVICES, BRANCHES, []).intent).toBe('POLICY_INFO');
+
+    const womenAndMen: PublicServiceView[] = [
+      { id: 10, name: 'Chăm sóc & phục hồi nam', category: 'HAIR SPA', audience: 'SHORT', basePrice: 200_000, priceFrom: false, durationMinutes: 90, description: null },
+      { id: 11, name: 'Chăm sóc & phục hồi', category: 'HAIR SPA', audience: 'LONG', basePrice: 300_000, priceFrom: true, durationMinutes: 90, description: null },
+    ];
+    const recs = scoreServicesForConsultation(womenAndMen, ['damaged'], 600_000, 'LONG');
+    expect(recs[0].id).toBe(11);
   });
 });

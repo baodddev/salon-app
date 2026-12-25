@@ -18,6 +18,7 @@ export interface CustomerParsedEntities {
   phone: string | null;
   budget: number | null;
   hairGoal: string[];
+  audienceHint: 'LONG' | 'SHORT' | null;
   wantsHandoff: boolean;
 }
 
@@ -347,11 +348,21 @@ export function mergeBookingDraft(
   return next;
 }
 
+export function extractAudienceHint(raw: string): 'LONG' | 'SHORT' | null {
+  const norm = normalizeCustomerVi(raw);
+  const asksFemale = /\b(nu|toc dai|chi em|con gai|women|woman|female|ladies|long hair)\b/.test(norm);
+  const asksMale = /\b(nam|toc ngan|anh em|con trai|men|man|male|gentlemen|fade|short hair)\b/.test(norm);
+  if (asksFemale && !asksMale) return 'LONG';
+  if (asksMale && !asksFemale) return 'SHORT';
+  return null;
+}
+
 /** Rule-based consultation scoring khi không bật LLM hoặc LLM lỗi. */
 export function scoreServicesForConsultation(
   services: PublicServiceView[],
   goals: string[],
   budget: number | null,
+  audienceHint: 'LONG' | 'SHORT' | null = null,
 ): PublicServiceView[] {
   const active = [...services];
   const scored = active.map((s) => {
@@ -364,6 +375,10 @@ export function scoreServicesForConsultation(
     if (goals.includes('color') && /\b(nhuom|tay|highlight|balayage)\b/.test(hay)) score += 5;
     if (goals.includes('cut') && /\b(cat|tia)\b/.test(hay)) score += 4;
     if (goals.includes('relax') && /\b(goi|hap|massage|duong)\b/.test(hay)) score += 5;
+    if (audienceHint) {
+      if (s.audience === audienceHint) score += 4;
+      else if (s.audience !== 'ALL') score -= 10;
+    }
     if (budget != null) {
       if (s.basePrice <= budget) score += 3;
       else score -= 4;
@@ -399,6 +414,7 @@ export function parseCustomerMessage(
     phone: extractCustomerPhone(cleaned),
     budget: extractBudget(cleaned),
     hairGoal: extractHairGoals(cleaned),
+    audienceHint: extractAudienceHint(cleaned),
     wantsHandoff,
   };
 
@@ -436,6 +452,11 @@ export function parseCustomerMessage(
     }
   }
 
+  // Ưu tiên POLICY_INFO trước CANCEL/RESCHEDULE để "Chính sách hủy và đổi lịch" không bị bắt nhầm thành đổi lịch.
+  if (/\b(chinh sach|den tre|an han|quy dinh|policy|late arrival|cancellation rule|reschedule rule)\b/.test(norm)) {
+    return { intent: 'POLICY_INFO', confidence: 0.94, entities };
+  }
+
   if (/\b(huy lich|cancel appointment|cancel booking)\b/.test(norm)) {
     return { intent: 'CANCEL_APPOINTMENT', confidence: 0.95, entities };
   }
@@ -458,10 +479,6 @@ export function parseCustomerMessage(
 
   if (/\b(gio trong|con trong|slot trong|khung gio|availability|available slots?|free slots?)\b/.test(norm)) {
     return { intent: 'CHECK_AVAILABILITY', confidence: 0.93, entities };
-  }
-
-  if (/\b(chinh sach|dat coc|tien coc|den tre|an han|quy dinh|policy|deposit|late arrival|cancellation rule)\b/.test(norm)) {
-    return { intent: 'POLICY_INFO', confidence: 0.92, entities };
   }
 
   if (/\b(chi nhanh|dia chi|gio mo cua|dong cua|ngay nghi|o dau|hotline|so dien thoai salon|address|opening hours?|branches?|location)\b/.test(norm)) {

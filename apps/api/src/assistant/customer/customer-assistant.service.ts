@@ -497,7 +497,12 @@ export class CustomerAssistantService {
 
     // --- TƯ VẤN DỊCH VỤ ---
     if (intent === 'CONSULT') {
-      const recommended = scoreServicesForConsultation(ctx.services, entities.hairGoal, entities.budget);
+      const recommended = scoreServicesForConsultation(
+        ctx.services,
+        entities.hairGoal,
+        entities.budget,
+        entities.audienceHint,
+      );
       let llmText: string | null = null;
       if (isLlmConfigured() && !this.limiter.isLlmLocked(rlKey)) {
         const llmQuota = this.limiter.consumeLlm(rlKey);
