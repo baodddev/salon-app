@@ -32,6 +32,14 @@ services:
       VIETQR_BANK_BIN: ${VIETQR_BANK_BIN:-}
       VIETQR_ACCOUNT_NO: ${VIETQR_ACCOUNT_NO:-}
       VIETQR_ACCOUNT_NAME: ${VIETQR_ACCOUNT_NAME:-}
+      OPENKODO_API_KEY: ${OPENKODO_API_KEY:-}
+      OPENKODO_BASE_URL: ${OPENKODO_BASE_URL:-https://api.openkodo.ai/v1}
+      OPENKODO_MODEL: ${OPENKODO_MODEL:-deepseek-v4.1-flash-1214}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
     ports:
       - "3000:3000"
     healthcheck:
