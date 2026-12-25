@@ -1,5 +1,6 @@
 import { AssignmentRole, CommissionMode } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
+import { Money } from '../common/value-objects';
 import { applyPersonalRateOverlay, CommissionStrategyRegistry } from './commission.strategies';
 
 export interface CommissionServiceConfig {
@@ -48,7 +49,7 @@ export class CommissionCalculator {
     if (leads.length === 0) {
       throw new BusinessRuleError('BR-19', `Dịch vụ "${cfg.serviceName}" chưa có thợ chính`);
     }
-    const pool = Math.round(cfg.price * cfg.rate);
+    const pool = Money.nonNegative(cfg.price, 'Giá').percent(cfg.rate).toNumber();
     const strategy = registry.resolve(cfg.mode);
     const baseResults = strategy.compute({ cfg, people, leads, assistants, pool });
     return applyPersonalRateOverlay(baseResults, cfg, people);

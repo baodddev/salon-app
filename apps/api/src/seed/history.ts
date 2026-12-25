@@ -10,7 +10,8 @@ import { ClosedDay } from '../appointments/appointment.entities';
 import { SessionsService } from '../sessions/sessions.module';
 import { BillingService } from '../billing/billing.service';
 import { InventoryService } from '../inventory/inventory.module';
-import { Promotion } from '../billing/billing.entities';
+import { entityRef } from '../common/value-objects';
+import { Invoice, Promotion } from '../billing/billing.entities';
 import { UserAccount } from '../auth/user-account.entity';
 import { SalonService } from '../catalog/service.entity';
 import { Customer } from '../customers/customer.entity';
@@ -501,8 +502,8 @@ export async function runHistory() {
     if (status === ComplaintStatus.RESOLVED || status === ComplaintStatus.CLOSED) history.push({ status: ComplaintStatus.RESOLVED, note: resolution, actorName: owner.name });
     if (status === ComplaintStatus.CLOSED) history.push({ status: ComplaintStatus.CLOSED, note: 'Khách hài lòng', actorName: reception.name });
     await m.save(m.create(Complaint, {
-      code: await codes.next('PH', undefined, 3), subject, content, customer: { id: inv.customerId } as Customer, invoice: { id: inv.id } as any,
-      receivedBy: { id: receptionEmp.id } as Employee, assignee: { id: staff.find((e) => e.position === EmployeePosition.OWNER)!.id } as Employee,
+      code: await codes.next('PH', undefined, 3), subject, content, customer: entityRef<Customer>(inv.customerId), invoice: entityRef<Invoice>(inv.id),
+      receivedBy: entityRef<Employee>(receptionEmp.id), assignee: entityRef<Employee>(staff.find((e) => e.position === EmployeePosition.OWNER)!.id),
       status, resolution: status === ComplaintStatus.IN_PROGRESS ? null : resolution,
       history: history.map((h) => m.create(ComplaintHistory, h)),
     }));

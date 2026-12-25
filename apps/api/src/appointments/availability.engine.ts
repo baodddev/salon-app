@@ -1,4 +1,5 @@
-import { addMinutes, minutesOf, overlaps, vnDateTime, vnTimeString } from '../common/time';
+import { addMinutes, minutesOf, vnDateTime, vnTimeString } from '../common/time';
+import { TimeRange } from '../common/value-objects';
 
 export interface EngineService {
   id: number;
@@ -119,7 +120,8 @@ export class AvailabilityEngine {
         lastReason = fail('BR-02', `${lead.name} không trong ca làm việc`);
         continue;
       }
-      if (lead.busy.some((b) => overlaps(start, end, b.start, b.end))) {
+      const requested = TimeRange.of(start, end);
+      if (lead.busy.some((b) => requested.overlaps(TimeRange.of(b.start, b.end)))) {
         lastReason = fail('BR-01', `${lead.name} đã có lịch`);
         continue;
       }
@@ -140,7 +142,8 @@ export class AvailabilityEngine {
     const dayStart = vnDateTime(this.input.date, '00:00').getTime();
     const s0 = Math.floor((start.getTime() - dayStart) / 60000);
     const e0 = Math.ceil((end.getTime() - dayStart) / 60000);
-    return this.inShift(a, s0, e0) && !a.busy.some((b) => overlaps(start, end, b.start, b.end));
+    const requested = TimeRange.of(start, end);
+    return this.inShift(a, s0, e0) && !a.busy.some((b) => requested.overlaps(TimeRange.of(b.start, b.end)));
   }
 
   /** Từng stylist đủ chuyên môn có nhận được khung giờ này không (dùng khi khách muốn đổi thợ). */
@@ -168,7 +171,8 @@ export class AvailabilityEngine {
       if (kind) {
         const eq = this.input.equipment?.[kind];
         if (!eq || eq.units === 0) return `${eq?.name ?? kind} đang hỏng hoặc bảo trì, chưa nhận "${sv.name}"`;
-        const inWindow = eq.busy.filter((b) => overlaps(cursor, end, b.start, b.end));
+        const slotRange = TimeRange.of(cursor, end);
+        const inWindow = eq.busy.filter((b) => slotRange.overlaps(TimeRange.of(b.start, b.end)));
         // Số lịch dùng đồng thời lớn nhất chỉ đổi ở đầu khung hoặc đầu một khoảng bận.
         const peak = Math.max(
           ...[cursor, ...inWindow.map((b) => b.start)]
@@ -210,12 +214,13 @@ export class AvailabilityEngine {
         aEnd = addMinutes(cursor, sv.assistantMinutes > 0 ? Math.min(sv.assistantMinutes, sv.durationMinutes) : sv.durationMinutes);
         const s0 = minutesOf(vnTimeString(aStart));
         const e0 = s0 + Math.round((aEnd.getTime() - aStart.getTime()) / 60000);
+        const assistRange = TimeRange.of(aStart, aEnd);
         const found = this.input.assistants.find(
           (a) =>
             a.active &&
             this.inShift(a, s0, e0) &&
-            !a.busy.some((b) => overlaps(aStart!, aEnd!, b.start, b.end)) &&
-            !taken.some((t) => t.id === a.id && overlaps(aStart!, aEnd!, t.start, t.end)),
+            !a.busy.some((b) => assistRange.overlaps(TimeRange.of(b.start, b.end))) &&
+            !taken.some((t) => t.id === a.id && assistRange.overlaps(TimeRange.of(t.start, t.end))),
         );
         if (!found) return null;
         assistantId = found.id;

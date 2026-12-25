@@ -1,6 +1,7 @@
 import { Check, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { BusinessRuleError } from '../common/business.error';
+import { Money } from '../common/value-objects';
 import { AssignmentRole, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, PromotionType } from '../common/enums';
 import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
@@ -71,12 +72,12 @@ export class Invoice extends BaseEntity {
   @OneToMany(() => Payment, (p) => p.invoice, { eager: true })
   payments: Payment[];
 
-  /** Tính lại tổng từ các dòng. */
+  /** Tính lại tổng từ các dòng bằng Value Object Money. */
   recalculate(): void {
-    const items = this.items ?? [];
-    this.subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    this.discountTotal = items.reduce((s, i) => s + i.discount, 0);
-    this.total = Math.max(0, this.subtotal - this.discountTotal);
+    const { subtotal, discountTotal, total } = Invoice.computeTotals(this.items ?? []);
+    this.subtotal = subtotal;
+    this.discountTotal = discountTotal;
+    this.total = total;
   }
 
   /** Xem trước tổng tiền nếu bỏ một dòng mà không làm biến đổi danh sách hiện tại. */
@@ -87,13 +88,24 @@ export class Invoice extends BaseEntity {
     total: number;
   } {
     const remainingItems = (this.items ?? []).filter((i) => i.id !== itemId);
-    const subtotal = remainingItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    const discountTotal = remainingItems.reduce((s, i) => s + i.discount, 0);
     return {
       remainingItems,
-      subtotal,
-      discountTotal,
-      total: Math.max(0, subtotal - discountTotal),
+      ...Invoice.computeTotals(remainingItems),
+    };
+  }
+
+  private static computeTotals(items: InvoiceItem[]): {
+    subtotal: number;
+    discountTotal: number;
+    total: number;
+  } {
+    const subtotal = items.reduce((acc, i) => acc.add(Money.of(i.unitPrice * i.quantity)), Money.zero());
+    const discountTotal = items.reduce((acc, i) => acc.add(Money.of(i.discount)), Money.zero());
+    const total = subtotal.subtract(discountTotal).clampNonNegative();
+    return {
+      subtotal: subtotal.toNumber(),
+      discountTotal: discountTotal.toNumber(),
+      total: total.toNumber(),
     };
   }
 
