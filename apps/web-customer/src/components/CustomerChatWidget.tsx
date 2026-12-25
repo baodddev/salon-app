@@ -149,7 +149,7 @@ export default function CustomerChatWidget() {
       setDraft(null);
       setMessages([
         {
-          id: uid(),
+          id: 'welcome',
           role: 'assistant',
           text:
             language === 'en'
@@ -163,6 +163,22 @@ export default function CustomerChatWidget() {
       ]);
     }
   }, [user?.accountId, user?.name, language]);
+
+  // Cập nhật câu chào mặc định khi đổi ngôn ngữ VI <-> EN (nếu khách chưa chat gì)
+  useEffect(() => {
+    setMessages((prev) => {
+      if (prev.length !== 1 || prev[0].id !== 'welcome') return prev;
+      const nextText = user?.accountId
+        ? language === 'en'
+          ? `Welcome back${user?.name ? `, ${user.name}` : ''}! How can I help with your appointments today?`
+          : `Chào mừng ${user?.name ?? 'bạn'} quay lại! Mình có thể hỗ trợ xem lịch, đổi/hủy lịch hoặc đặt lịch mới ạ.`
+        : language === 'en'
+          ? 'Hi! I am **Atelier Assistant**. Ask me about services, prices, branches, open slots, or book an appointment right here.'
+          : 'Chào bạn! Mình là **Trợ lý Atelier**. Bạn có thể hỏi bảng giá, tư vấn dịch vụ, xem giờ trống hoặc đặt lịch ngay tại đây.';
+      if (prev[0].text === nextText) return prev;
+      return [{ ...prev[0], text: nextText }];
+    });
+  }, [language, user?.accountId, user?.name]);
 
   // Lấy meta quick actions
   useEffect(() => {
