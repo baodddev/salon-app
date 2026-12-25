@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpException, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpException, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthUser, CurrentUser, Public } from '../../common/auth.decorators';
@@ -33,6 +33,20 @@ export class CustomerAssistantController {
   meta(@Query('language') language: string | undefined, @CurrentUser() user: AuthUser | null) {
     const lang: ChatLanguage = language === 'en' ? 'en' : 'vi';
     return this.svc.meta(lang, user);
+  }
+
+  @RateLimit(30, 60)
+  @Get('history')
+  getHistory(@CurrentUser() user: AuthUser | null, @Query('limit') limit?: string) {
+    const parsed = limit ? Number(limit) : 30;
+    const safeLimit = Number.isFinite(parsed) ? Math.min(Math.max(Math.round(parsed), 1), 60) : 30;
+    return this.svc.getHistory(user, safeLimit);
+  }
+
+  @RateLimit(20, 60)
+  @Delete('history')
+  clearHistory(@CurrentUser() user: AuthUser | null) {
+    return this.svc.clearHistory(user);
   }
 
   /**

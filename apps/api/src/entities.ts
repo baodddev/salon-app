@@ -1,5 +1,6 @@
 import { Review } from './reviews/reviews.module';
 import { PortfolioPhoto } from './portfolio/portfolio.module';
+import { CustomerChatConversation, CustomerChatMessage } from './assistant/customer/customer-chat.entities';
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
 import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
@@ -29,6 +30,7 @@ export const ENTITIES = [
   Review,
   PortfolioPhoto,
   ServicePackage, CustomerPackage, Voucher,
+  CustomerChatConversation, CustomerChatMessage,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {

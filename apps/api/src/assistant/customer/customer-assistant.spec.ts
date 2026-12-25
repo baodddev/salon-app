@@ -367,4 +367,69 @@ describe('CustomerAssistant red-team & unit suite', () => {
     const recs = scoreServicesForConsultation(womenAndMen, ['damaged'], 600_000, 'LONG');
     expect(recs[0].id).toBe(11);
   });
+
+  it('13. persists chat history only for logged-in CUSTOMER and blocks guest access', async () => {
+    const rules = {
+      cancelLockHours: 2,
+      graceMinutes: 15,
+      depositRate: 0.2,
+      depositMinAmount: 100_000,
+      depositHoldHours: 24,
+      checkInEarlyMinutes: 60,
+    } as BusinessRulesConfig;
+    const appointments = { availability: jest.fn(), listForCustomer: jest.fn(async () => []) } as any;
+    const catalog = {
+      salonInfo: () => ({
+        name: 'Atelier',
+        openTime: '08:00',
+        closeTime: '20:00',
+        hotline: '02838221111',
+        address: '12 Nguyễn Huệ',
+        cancelLockHours: 2,
+        graceMinutes: 15,
+        depositRate: 0.2,
+        depositMinAmount: 100_000,
+        depositHoldHours: 24,
+        checkInEarlyMinutes: 60,
+      }),
+      list: async () => SERVICES,
+      publicStylists: async () => [],
+      listClosedDays: async () => [],
+    } as any;
+    const branches = { list: async () => BRANCHES } as any;
+    const loyalty = { ofCustomer: jest.fn() } as any;
+    const customers = { get: jest.fn() } as any;
+    const history = {
+      getHistory: jest.fn(async () => ({ conversationId: 1, messages: [] })),
+      recordTurn: jest.fn(async () => undefined),
+      recordAssistantMessage: jest.fn(async () => undefined),
+      clearHistory: jest.fn(async () => ({ cleared: 1 })),
+    } as any;
+
+    const svc = new CustomerAssistantService(appointments, catalog, branches, loyalty, customers, rules, history);
+
+    await expect(svc.getHistory(null)).rejects.toThrow(ForbiddenException);
+    await expect(svc.clearHistory(null)).rejects.toThrow(ForbiddenException);
+
+    // Guest turn MUST NOT be stored
+    await svc.query({ message: 'Xin chào', language: 'vi' }, null, { ip: '10.0.0.9', guestSessionId: VALID_GUEST_SID });
+    expect(history.recordTurn).not.toHaveBeenCalled();
+
+    // Customer turn IS stored
+    const custUser = {
+      accountId: 99,
+      role: Role.CUSTOMER,
+      employeeId: null,
+      customerId: 50,
+      branchId: null,
+      name: 'Lan Phương',
+    };
+    await svc.query({ message: 'Xin chào', language: 'vi' }, custUser, { ip: '10.0.0.9', guestSessionId: null });
+    expect(history.recordTurn).toHaveBeenCalledTimes(1);
+    expect(history.recordTurn).toHaveBeenCalledWith(
+      expect.objectContaining({ customerId: 50, accountId: 99, userMessage: 'Xin chào' }),
+    );
+    expect(await svc.getHistory(custUser)).toEqual({ conversationId: 1, messages: [] });
+    expect(await svc.clearHistory(custUser)).toEqual({ cleared: 1 });
+  });
 });

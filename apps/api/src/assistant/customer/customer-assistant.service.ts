@@ -5,6 +5,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { AppointmentsService } from '../../appointments/appointments.service';
 import { BranchesService } from '../../branches/branches.module';
@@ -36,6 +37,7 @@ import {
 } from './customer-assistant.llm';
 import { buildPublicContext, PublicSalonContext } from './customer-assistant.rag';
 import { CustomerActionTokenService, isValidGuestSessionId } from './customer-assistant.token';
+import { CustomerChatHistoryService } from './customer-chat-history.service';
 import {
   BookingDraft,
   ChatLanguage,
@@ -90,6 +92,7 @@ export class CustomerAssistantService {
     private readonly loyalty: LoyaltyService,
     private readonly customers: CustomersService,
     private readonly rules: BusinessRulesConfig,
+    @Optional() private readonly history?: CustomerChatHistoryService,
   ) {}
 
   now(): Date {
@@ -252,12 +255,33 @@ export class CustomerAssistantService {
     const finish = (
       res: Omit<CustomerAssistantResponse, 'elapsedMs' | 'mode'>,
       overrideMode?: 'fast' | 'llm' | 'guard',
-    ): CustomerAssistantResponse => ({
-      ...res,
-      reply: scrubOutput(res.reply),
-      mode: overrideMode ?? mode,
-      elapsedMs: Date.now() - started,
-    });
+    ): CustomerAssistantResponse => {
+      const reply = scrubOutput(res.reply);
+      const finalMode = overrideMode ?? mode;
+      if (
+        this.history &&
+        user?.role === Role.CUSTOMER &&
+        user.customerId != null &&
+        !callbacks.signal?.aborted &&
+        parsed.intent !== 'RESET_DRAFT'
+      ) {
+        void this.history.recordTurn({
+          customerId: user.customerId,
+          accountId: user.accountId,
+          language: lang,
+          userMessage: sanitizedMessage,
+          assistantReply: reply,
+          mode: finalMode,
+          links: res.links,
+        });
+      }
+      return {
+        ...res,
+        reply,
+        mode: finalMode,
+        elapsedMs: Date.now() - started,
+      };
+    };
 
     // Chuyển nhân viên / reset / chào hỏi
     if (parsed.intent === 'RESET_DRAFT') {
@@ -1131,7 +1155,7 @@ export class CustomerAssistantService {
           },
           user,
         );
-        return {
+        const response: CustomerAssistantResponse = {
           reply:
             lang === 'en'
               ? `Booking confirmed! Code: ${created.code} (${vnDateString(created.startAt)} ${vnTimeString(created.startAt)}).`
@@ -1145,6 +1169,17 @@ export class CustomerAssistantService {
               : { label: lang === 'en' ? 'Booking page' : 'Trang đặt lịch', to: '/dat-lich' },
           ],
         };
+        if (this.history && user?.role === Role.CUSTOMER && user.customerId != null) {
+          await this.history.recordAssistantMessage({
+            customerId: user.customerId,
+            accountId: user.accountId,
+            language: lang,
+            reply: response.reply,
+            mode: 'fast',
+            links: response.links,
+          });
+        }
+        return response;
       } catch (err) {
         const body = err instanceof BusinessRuleError ? (err.getResponse() as { rule?: string }) : null;
         if (body?.rule === 'BR-OPEN') {
@@ -1164,7 +1199,7 @@ export class CustomerAssistantService {
       const id = Number(data.appointmentId);
       if (!Number.isInteger(id) || id <= 0) throw new BadRequestException('Mã lịch không hợp lệ');
       const cancelled = await this.appointments.cancel(id, 'Khách hủy qua Trợ lý Atelier', user);
-      return {
+      const response: CustomerAssistantResponse = {
         reply:
           lang === 'en'
             ? `Appointment ${cancelled.code} has been cancelled.`
@@ -1174,6 +1209,17 @@ export class CustomerAssistantService {
         draft: null,
         links: [{ label: lang === 'en' ? 'My appointments' : 'Lịch hẹn của tôi', to: '/tai-khoan#lich-hen' }],
       };
+      if (this.history) {
+        await this.history.recordAssistantMessage({
+          customerId: user.customerId,
+          accountId: user.accountId,
+          language: lang,
+          reply: response.reply,
+          mode: 'fast',
+          links: response.links,
+        });
+      }
+      return response;
     }
 
     if (payload.typ === 'RESCHEDULE_APPOINTMENT') {
@@ -1190,7 +1236,7 @@ export class CustomerAssistantService {
         },
         user,
       );
-      return {
+      const response: CustomerAssistantResponse = {
         reply:
           lang === 'en'
             ? `Appointment ${updated.code} has been rescheduled to ${vnDateString(updated.startAt)} at ${vnTimeString(updated.startAt)}.`
@@ -1200,9 +1246,32 @@ export class CustomerAssistantService {
         draft: null,
         links: [{ label: lang === 'en' ? 'My appointments' : 'Lịch hẹn của tôi', to: '/tai-khoan#lich-hen' }],
       };
+      if (this.history) {
+        await this.history.recordAssistantMessage({
+          customerId: user.customerId,
+          accountId: user.accountId,
+          language: lang,
+          reply: response.reply,
+          mode: 'fast',
+          links: response.links,
+        });
+      }
+      return response;
     }
 
     throw new BadRequestException('Loại thao tác không được hỗ trợ');
+  }
+
+  async getHistory(user: AuthUser | null, limit = 30) {
+    this.assertCustomerAccount(user);
+    if (!this.history) return { conversationId: null, messages: [] };
+    return this.history.getHistory(user.customerId, limit);
+  }
+
+  async clearHistory(user: AuthUser | null) {
+    this.assertCustomerAccount(user);
+    if (!this.history) return { cleared: 0 };
+    return this.history.clearHistory(user.customerId);
   }
 
   /** Format 1 event SSE an toàn. */
