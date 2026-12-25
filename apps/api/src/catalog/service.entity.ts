@@ -1,9 +1,10 @@
-import { Column, Entity } from 'typeorm';
+import { Check, Column, Entity } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { CommissionMode, ServiceStatus } from '../common/enums';
 
 /** Dịch vụ của salon (mục 2.3). Giá ở đây là giá HIỆN TẠI; hóa đơn lưu giá riêng (BR-07). */
 @Entity('services')
+@Check('CHK_services_valid', `"basePrice" >= 0 AND "durationMinutes" > 0 AND "assistantMinutes" >= 0 AND "commissionRate" >= 0 AND "commissionRate" <= 1 AND "leadShare" >= 0 AND "leadShare" <= 1 AND "assistantFixedFee" >= 0`)
 export class SalonService extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;

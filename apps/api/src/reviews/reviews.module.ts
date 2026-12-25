@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Injectable, Module, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { TypeOrmModule, InjectDataSource } from '@nestjs/typeorm';
 import { Column, Entity, Index, ManyToOne, DataSource } from 'typeorm';
 import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
@@ -30,9 +30,16 @@ function billedAssignments(invoice: Invoice) {
 export class ReviewsService {
   constructor(@InjectDataSource() private readonly ds: DataSource) {}
   async eligible(customerId: number) {
+    if (!customerId) return [];
     const invoices = await this.ds.getRepository(Invoice).find({ where: { customer: { id: customerId }, status: InvoiceStatus.PAID }, order: { id: 'DESC' } });
     const reviews = await this.ds.getRepository(Review).find({ where: { invoice: { customer: { id: customerId } } }, relations: { invoice: true } });
-    return invoices.map(inv => ({ invoiceId: inv.id, reviewed: reviews.some(r => r.invoice.id === inv.id), stylists: [...new Map(billedAssignments(inv).map(a => [a.employee.id, { id: a.employee.id, name: a.employee.fullName }] as const)).values()] }));
+    return invoices
+      .map(inv => ({
+        invoiceId: inv.id,
+        reviewed: reviews.some(r => r.invoice.id === inv.id),
+        stylists: [...new Map(billedAssignments(inv).map(a => [a.employee.id, { id: a.employee.id, name: a.employee.fullName }] as const)).values()],
+      }))
+      .filter(x => x.stylists.length > 0);
   }
   async create(customerId: number, dto: CreateReviewDto) {
     return this.ds.transaction(async m => {
@@ -48,7 +55,9 @@ export class ReviewsService {
     });
   }
   async publicFor(stylistId: number) {
-    const reviews = await this.ds.getRepository(Review).find({ where: { stylist: { id: stylistId }, hidden: false, invoice: { status: InvoiceStatus.PAID } }, order: { id: 'DESC' } });
+    const emp = await this.ds.getRepository(Employee).findOneBy({ id: stylistId });
+    if (!emp || !emp.publicProfile || emp.status === 'INACTIVE') return { average: null, count: 0, reviews: [] };
+    const reviews = await this.ds.getRepository(Review).find({ where: { stylist: { id: stylistId }, hidden: false, invoice: { status: InvoiceStatus.PAID } }, order: { id: 'DESC' }, take: 100 });
     return { average: reviews.length ? reviews.reduce((n, r) => n + r.rating, 0) / reviews.length : null, count: reviews.length, reviews: reviews.map(r => ({ id: r.id, rating: r.rating, comment: r.comment, createdAt: r.createdAt })) };
   }
   async all() {
@@ -57,7 +66,7 @@ export class ReviewsService {
   }
   async hide(id: number) {
     const result = await this.ds.getRepository(Review).update(id, { hidden: true });
-    if (!result.affected) throw new BadRequestException('Không tìm thấy đánh giá');
+    if (!result.affected) throw new NotFoundException('Không tìm thấy đánh giá');
     return { ok: true };
   }
 }

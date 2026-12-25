@@ -37,27 +37,36 @@ export class PromotionEngine {
   static best(customer: PromoCustomer | null, promos: PromoDefinition[], lines: PromoLine[], date: string): PromoResult {
     let best: PromoResult = { promotion: null, discounts: new Map(), total: 0 };
     for (const p of promos) {
+      if (!Number.isFinite(p.value) || p.value <= 0) continue;
       if (!p.isValidOn(date)) continue;
       if (p.memberOnly && !customer?.isMember) continue;
       if (p.firstVisitOnly && (!customer || customer.firstVisitPromoUsed)) continue;
-      const eligible = lines.filter((l) => !p.serviceCategory || l.category === p.serviceCategory);
+      const eligible = lines.filter((l) => l.amount > 0 && (!p.serviceCategory || l.category === p.serviceCategory));
       if (eligible.length === 0) continue;
       const discounts = new Map<number, number>();
       if (p.type === PromotionType.PERCENT) {
-        for (const l of eligible) discounts.set(l.key, Math.round((l.amount * Math.min(100, p.value)) / 100));
+        const pct = Math.min(100, p.value);
+        for (const l of eligible) discounts.set(l.key, Math.min(l.amount, Math.round((l.amount * pct) / 100)));
       } else {
-        // Giảm số tiền cố định, phân bổ theo tỷ lệ giá các dòng
+        // Giảm số tiền cố định, phân bổ theo tỷ lệ giá các dòng và kẹp 0 <= d <= line.amount (không bao giờ chia 0 hay âm).
         const base = eligible.reduce((s, l) => s + l.amount, 0);
-        const cap = Math.min(p.value, base);
-        let used = 0;
-        eligible.forEach((l, i) => {
-          const d = i === eligible.length - 1 ? cap - used : Math.floor((cap * l.amount) / base);
-          used += d;
-          discounts.set(l.key, d);
-        });
+        if (base <= 0) continue;
+        const cap = Math.min(Math.round(p.value), base);
+        const alloc = eligible.map((l) => ({ key: l.key, max: l.amount, d: Math.min(l.amount, Math.floor((cap * l.amount) / base)) }));
+        let rem = cap - alloc.reduce((s, x) => s + x.d, 0);
+        // Phần lẻ phân bổ +1 ₫ từ cuối về đầu cho các dòng còn dư dung lượng giảm (d < max).
+        for (let i = alloc.length - 1; i >= 0 && rem > 0; i--) {
+          const room = alloc[i].max - alloc[i].d;
+          if (room > 0) {
+            const add = Math.min(room, rem);
+            alloc[i].d += add;
+            rem -= add;
+          }
+        }
+        for (const x of alloc) discounts.set(x.key, x.d);
       }
       const total = [...discounts.values()].reduce((s, x) => s + x, 0);
-      if (total > best.total) best = { promotion: p, discounts, total };
+      if (Number.isFinite(total) && total > best.total) best = { promotion: p, discounts, total };
     }
     return best;
   }

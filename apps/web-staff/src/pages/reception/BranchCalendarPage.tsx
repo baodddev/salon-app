@@ -6,6 +6,7 @@ import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, StatusBadge } fro
 import { BranchStatus, branchLabel, useStaffBranch, type Branch } from '../../layout/StaffLayout';
 import type { Appointment, AppointmentItem, Employee, Shift } from '../../lib/types';
 import { addDays, customerName, hhmm, useAction, useLoad, vnMinutes } from '../../lib/util';
+import { DatePicker } from '../../components/DatePicker';
 
 type AtBranch<T> = T & { branch: Branch | null };
 type Booking = AtBranch<Appointment>;
@@ -33,7 +34,7 @@ export function BranchCalendarPage() {
       <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
         <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, -1))}>Ngày trước</button>
         <Field label="Ngày xem lịch">
-          <input className="input" type="date" value={day} onChange={(e) => { if (e.target.value) setDay(e.target.value); }} />
+          <DatePicker className="date-input" value={day} onChange={(v) => { if (v) setDay(v); }} />
         </Field>
         <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, 1))}>Ngày sau</button>
         <button type="button" className="btn btn-outline" onClick={() => setDay(todayVN())}>Hôm nay</button>

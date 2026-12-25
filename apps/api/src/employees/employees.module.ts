@@ -1,9 +1,12 @@
-import { Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateIf } from 'class-validator';
 import { Between, DataSource, EntityManager, In, MoreThan, Repository } from 'typeorm';
 import { Employee, LeaveRequest, WorkShift } from './employee.entities';
+import { AttendanceRecord } from '../payroll/attendance.entities';
+import { IsNull } from 'typeorm';
+import { forgetAccount } from '../common/auth.guard';
 import { AppointmentItem } from '../appointments/appointment.entities';
 import { ServiceAssignment } from '../sessions/session.entities';
 import { SalonService } from '../catalog/service.entity';
@@ -15,7 +18,7 @@ import { BLOCKING_STATUSES, EmployeePosition, EmployeeStatus, LeaveRequestStatus
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
-import { minutesOf, vnDateString, vnTimeString } from '../common/time';
+import { isValidVnDate, minutesOf, VN_DATE_RE, vnDateString, vnTimeString } from '../common/time';
 import { AppointmentsModule } from '../appointments/appointments.module';
 import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
@@ -43,17 +46,17 @@ export class EmployeeDto {
 }
 
 export class UpdateEmployeeDto {
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
-  @IsOptional() @IsEnum(EmployeePosition, { message: '$property phải là giá trị hợp lệ' }) position?: EmployeePosition;
+  @ValidateIf((_, v) => v !== undefined) @IsEnum(EmployeePosition, { message: '$property phải là giá trị hợp lệ' }) position?: EmployeePosition;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) level?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) bio?: string;
-  @IsOptional() @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
-  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsEnum(EmployeeStatus, { message: '$property phải là giá trị hợp lệ' }) status?: EmployeeStatus;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) publicProfile?: boolean;
   @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) skillIds?: number[];
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number | null;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) baseSalary?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) baseSalary?: number;
   @IsOptional() @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) password?: string;
 }
 
@@ -64,7 +67,7 @@ export class UpdateMyProfileDto {
 
 export class ShiftDto {
   @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(VN_DATE_RE, { message: '$property phải có định dạng YYYY-MM-DD' }) date: string;
   @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) startTime: string;
   @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) endTime: string;
   @IsOptional() @IsEnum(ShiftStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ShiftStatus;
@@ -73,8 +76,8 @@ export class ShiftDto {
 
 export class BulkShiftDto {
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) employeeIds: number[];
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) from: string;
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) to: string;
+  @Matches(VN_DATE_RE, { message: '$property phải có định dạng YYYY-MM-DD' }) from: string;
+  @Matches(VN_DATE_RE, { message: '$property phải có định dạng YYYY-MM-DD' }) to: string;
   /** 0 = CN ... 6 = T7 */
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) @Min(0, { each: true, message: 'Mỗi phần tử của $property phải lớn hơn hoặc bằng $constraint1' }) @Max(6, { each: true, message: 'Mỗi phần tử của $property phải nhỏ hơn hoặc bằng $constraint1' }) weekdays: number[];
   @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) startTime: string;
@@ -93,7 +96,7 @@ export class LeaveDecisionDto {
 }
 
 export class LeaveDto {
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(VN_DATE_RE, { message: '$property phải có định dạng YYYY-MM-DD' }) date: string;
   @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) from: string;
   @Matches(TIME, { message: '$property phải có định dạng HH:mm' }) to: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reason?: string;
@@ -101,6 +104,7 @@ export class LeaveDto {
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
   [EmployeePosition.OWNER]: Role.OWNER,
+  [EmployeePosition.DEV]: Role.DEV,
   [EmployeePosition.BRANCH_MANAGER]: Role.BRANCH_MANAGER,
   [EmployeePosition.RECEPTIONIST]: Role.RECEPTIONIST,
   [EmployeePosition.STYLIST]: Role.STYLIST,
@@ -189,24 +193,35 @@ export class EmployeesService {
           // Đổi phân công trong phiên không cập nhật AppointmentItem, nên phải kiểm tra cả phân công thực tế.
           m.count(ServiceAssignment, { where: { employee: { id }, item: { session: { status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE]) } } } }),
         ]);
+        const openPunch = await m.count(AttendanceRecord, { where: { employeeId: id, checkedOutAt: IsNull() } });
+        if (openPunch) {
+          throw new BusinessRuleError('BRANCH', 'Nhân viên đang có ca chấm công chưa chấm ra ở chi nhánh cũ');
+        }
         if (booked || serving) {
           throw new BusinessRuleError('BRANCH', 'Nhân viên còn lịch hoặc phiên phục vụ ở chi nhánh cũ — dời, hoàn tất hoặc hủy trước khi chuyển chi nhánh');
         }
         e.branch = await this.branches.get(branchId, m);
       }
-      // Ca làm việc đi theo chi nhánh của nhân viên: khung giờ trống đọc ca theo chi nhánh (SL-07).
-      if (branchId && branchId !== before.branchId) await m.query('UPDATE work_shifts SET "branchId" = $1 WHERE "employeeId" = $2', [branchId, id]);
+      // Chỉ chuyển chi nhánh cho các ca từ hôm nay trở đi, giữ nguyên lịch sử ca cũ.
+      if (branchId && branchId !== before.branchId) {
+        await m.query('UPDATE work_shifts SET "branchId" = $1 WHERE "employeeId" = $2 AND date >= $3', [branchId, id, vnDateString(this.appointments.now())]);
+      }
       if (skillIds) e.skills = skillIds.length ? await m.findBy(SalonService, { id: In(skillIds) }) : [];
       const saved = await m.save(e);
       const acc = await m.findOne(UserAccount, { where: { employee: { id } } });
       if (acc) {
         acc.role = POSITION_ROLE[saved.position];
-        acc.active = saved.status !== EmployeeStatus.INACTIVE;
+        if (saved.status === EmployeeStatus.INACTIVE) {
+          acc.active = false;
+          acc.tokenVersion = (acc.tokenVersion ?? 0) + 1;
+        }
         if (password) {
           acc.passwordHash = await AuthService.hash(password);
           acc.mustChangePassword = true;
+          acc.tokenVersion = (acc.tokenVersion ?? 0) + 1;
         }
         await m.save(acc);
+        forgetAccount(acc.id);
       } else if (password) {
         await m.save(m.create(UserAccount, { username: saved.code, passwordHash: await AuthService.hash(password), role: POSITION_ROLE[saved.position], employee: saved, mustChangePassword: true }));
       }
@@ -306,11 +321,26 @@ export class EmployeesService {
   /** Cập nhật ca (đổi giờ, báo nghỉ đột xuất). Mọi thay đổi làm lịch khách nằm ngoài ca đều được xếp lại. */
   async updateShift(id: number, dto: UpdateShiftDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM work_shifts WHERE id = $1 FOR UPDATE', [id]);
       const s = await m.findOne(WorkShift, { where: { id } });
       if (!s) throw new NotFoundException('Không tìm thấy ca');
       const before = { startTime: s.startTime, endTime: s.endTime, status: s.status };
       Object.assign(s, dto);
       this.validateShift(s.startTime, s.endTime);
+      // Nếu đổi giờ làm khiến khoảng nghỉ giữa ca nằm ngoài ca mới thì kẹp lại hoặc xóa.
+      if (s.leaveStart && s.leaveEnd) {
+        const ls = Math.max(minutesOf(s.startTime), minutesOf(s.leaveStart));
+        const le = Math.min(minutesOf(s.endTime), minutesOf(s.leaveEnd));
+        if (le <= ls) {
+          s.leaveStart = null;
+          s.leaveEnd = null;
+          s.leaveReason = null;
+        } else {
+          const hhmm = (min: number) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+          s.leaveStart = hhmm(ls);
+          s.leaveEnd = hhmm(le);
+        }
+      }
       const saved = await m.save(s);
       await this.audit.log(user, dto.status === ShiftStatus.ABSENT && before.status === ShiftStatus.SCHEDULED ? 'SHIFT_ABSENT' : 'SHIFT_UPDATE', 'WorkShift', id, `Ca ${s.employee.fullName} ngày ${s.date}: ${before.startTime}–${before.endTime} (${before.status}) → ${s.startTime}–${s.endTime} (${s.status})`, before, dto, m);
       const rearranged = await this.reconcileDay(m, s.employee, s.date);
@@ -320,17 +350,20 @@ export class EmployeesService {
 
   /** Thợ gửi yêu cầu nghỉ giữa ca (hoặc cả ca); chỉ áp dụng và xếp lại lịch khách sau khi chủ salon duyệt. */
   async requestLeave(employeeId: number, dto: LeaveDto, user: AuthUser) {
-    const m = this.ds.manager;
-    const s = await m.findOne(WorkShift, { where: { employee: { id: employeeId }, date: dto.date } });
-    if (!s || s.status !== ShiftStatus.SCHEDULED) throw new BusinessRuleError('LEAVE', 'Bạn không có ca làm việc ngày này');
-    if (dto.date < vnDateString(new Date())) throw new BusinessRuleError('LEAVE', 'Không xin nghỉ cho ngày đã qua');
-    if (minutesOf(dto.to) <= minutesOf(dto.from)) throw new BusinessRuleError('LEAVE', 'Giờ kết thúc nghỉ phải sau giờ bắt đầu');
-    if (await m.existsBy(LeaveRequest, { employee: { id: employeeId }, date: dto.date, status: LeaveRequestStatus.PENDING })) {
-      throw new BusinessRuleError('LEAVE', 'Bạn đã có yêu cầu nghỉ ngày này đang chờ duyệt');
-    }
-    const req = await m.save(m.create(LeaveRequest, { employee: s.employee, date: dto.date, fromTime: dto.from, toTime: dto.to, reason: dto.reason?.trim() || null }));
-    await this.audit.log(user, 'LEAVE_REQUEST', 'LeaveRequest', req.id, `${s.employee.fullName} xin nghỉ ${dto.date} ${dto.from}–${dto.to}${req.reason ? ': ' + req.reason : ''}`);
-    return req;
+    if (!isValidVnDate(dto.date)) throw new BadRequestException('Ngày xin nghỉ không hợp lệ');
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM work_shifts WHERE "employeeId" = $1 AND date = $2 FOR UPDATE', [employeeId, dto.date]);
+      const s = await m.findOne(WorkShift, { where: { employee: { id: employeeId }, date: dto.date } });
+      if (!s || s.status !== ShiftStatus.SCHEDULED) throw new BusinessRuleError('LEAVE', 'Bạn không có ca làm việc ngày này');
+      if (dto.date < vnDateString(new Date())) throw new BusinessRuleError('LEAVE', 'Không xin nghỉ cho ngày đã qua');
+      if (minutesOf(dto.to) <= minutesOf(dto.from)) throw new BusinessRuleError('LEAVE', 'Giờ kết thúc nghỉ phải sau giờ bắt đầu');
+      if (await m.existsBy(LeaveRequest, { employee: { id: employeeId }, date: dto.date, status: LeaveRequestStatus.PENDING })) {
+        throw new BusinessRuleError('LEAVE', 'Bạn đã có yêu cầu nghỉ ngày này đang chờ duyệt');
+      }
+      const req = await m.save(m.create(LeaveRequest, { employee: s.employee, date: dto.date, fromTime: dto.from, toTime: dto.to, reason: dto.reason?.trim() || null }));
+      await this.audit.log(user, 'LEAVE_REQUEST', 'LeaveRequest', req.id, `${s.employee.fullName} xin nghỉ ${dto.date} ${dto.from}–${dto.to}${req.reason ? ': ' + req.reason : ''}`, null, null, m);
+      return req;
+    });
   }
 
   listLeaveRequests(status?: LeaveRequestStatus, employeeId?: number) {
@@ -342,6 +375,7 @@ export class EmployeesService {
   }
 
   private async pendingRequest(m: EntityManager, id: number) {
+    await m.query('SELECT id FROM leave_requests WHERE id = $1 FOR UPDATE', [id]);
     const r = await m.findOne(LeaveRequest, { where: { id } });
     if (!r) throw new NotFoundException('Không tìm thấy yêu cầu nghỉ');
     if (r.status !== LeaveRequestStatus.PENDING) throw new BusinessRuleError('LEAVE', 'Yêu cầu này đã được xử lý');
@@ -362,8 +396,12 @@ export class EmployeesService {
   async approveLeave(id: number, dto: LeaveDecisionDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const r = await this.pendingRequest(m, id);
+      await m.query('SELECT id FROM work_shifts WHERE "employeeId" = $1 AND date = $2 FOR UPDATE', [r.employee.id, r.date]);
       const s = await m.findOne(WorkShift, { where: { employee: { id: r.employee.id }, date: r.date } });
       if (!s || s.status !== ShiftStatus.SCHEDULED) throw new BusinessRuleError('LEAVE', 'Nhân viên không còn ca làm việc ngày này');
+      if (await m.existsBy(AttendanceRecord, { workShiftId: s.id })) {
+        throw new BusinessRuleError('LEAVE', 'Nhân viên đã chấm công ca này — không thể duyệt nghỉ');
+      }
       if (s.leaveStart) throw new BusinessRuleError('LEAVE', `Ca này đã có giờ nghỉ ${s.leaveStart}–${s.leaveEnd}`);
       const now = this.appointments.now();
       if (r.date < vnDateString(now)) throw new BusinessRuleError('LEAVE', 'Ngày xin nghỉ đã qua');
@@ -429,12 +467,14 @@ export class EmployeesController {
   }
 
   @Roles(...STAFF_ROLES) @Get('shifts')
-  shifts(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('employeeId') employeeId?: string, @Query('branchId') branchId?: string) {
-    return this.svc.listShifts(from, to, employeeId ? Number(employeeId) : undefined, branchScope(u, branchId));
+  shifts(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string, @Query('employeeId', new ParseIntPipe({ optional: true })) employeeId?: number, @Query('branchId') branchId?: string) {
+    if (!isValidVnDate(from) || !isValidVnDate(to)) throw new BadRequestException('Khoảng ngày không hợp lệ (YYYY-MM-DD)');
+    return this.svc.listShifts(from, to, employeeId, branchScope(u, branchId));
   }
 
   @Roles(...STAFF_ROLES) @Get('shifts/mine')
   myShifts(@CurrentUser() u: AuthUser, @Query('from') from: string, @Query('to') to: string) {
+    if (!isValidVnDate(from) || !isValidVnDate(to)) throw new BadRequestException('Khoảng ngày không hợp lệ (YYYY-MM-DD)');
     return this.svc.listShifts(from, to, u.employeeId ?? -1);
   }
 

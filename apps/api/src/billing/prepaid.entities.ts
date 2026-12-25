@@ -1,10 +1,11 @@
-import { Column, Entity, ManyToOne } from 'typeorm';
+import { Check, Column, Entity, ManyToOne } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { Customer } from '../customers/customer.entity';
 import { SalonService } from '../catalog/service.entity';
 
 /** Gói dịch vụ bán trả trước, vd "Combo 10 lần gội". */
 @Entity('service_packages')
+@Check('CHK_service_packages_valid', `sessions > 0 AND price >= 0 AND "validDays" > 0`)
 export class ServicePackage extends BaseEntity {
   @Column({ length: 120 })
   name: string;
@@ -29,6 +30,7 @@ export class ServicePackage extends BaseEntity {
 
 /** Gói khách đã mua (sinh khi hóa đơn bán gói thanh toán đủ). Mỗi lần dùng trừ `remaining`. */
 @Entity('customer_packages')
+@Check('CHK_customer_packages_bounds', `total > 0 AND remaining >= 0 AND remaining <= total`)
 export class CustomerPackage extends BaseEntity {
   @ManyToOne(() => Customer, { eager: true })
   customer: Customer;
@@ -59,6 +61,7 @@ export class CustomerPackage extends BaseEntity {
 
 /** Voucher quà tặng: mã, mệnh giá, hạn dùng; dùng một lần khi thanh toán. */
 @Entity('vouchers')
+@Check('CHK_vouchers_pos', `value > 0`)
 export class Voucher extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;

@@ -1,4 +1,4 @@
-import { Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, ManyToOne, Unique } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { InventoryTxType, ProductKind } from '../common/enums';
 import { Employee } from '../employees/employee.entities';
@@ -11,6 +11,7 @@ import { Branch } from '../branches/branch.entity';
  */
 @Entity('products')
 @Unique(['branch', 'sku'])
+@Check('CHK_products_nonneg', `price >= 0 AND "minStock" >= 0`)
 export class Product extends BaseEntity {
   /** Chi nhánh giữ tồn kho của dòng này. */
   @ManyToOne(() => Branch, { eager: true })
@@ -58,6 +59,8 @@ export class Supplier extends BaseEntity {
 /** Biến động kho. quantity có dấu: + nhập, - xuất. */
 @Entity('inventory_transactions')
 @Index('IDX_inventory_product_created', ['product', 'createdAt'])
+@Index('IDX_inventory_tx_idempotency', ['idempotencyKey'], { where: `"idempotencyKey" IS NOT NULL` })
+@Check('CHK_inv_tx_valid', `quantity <> 0 AND "unitCost" >= 0`)
 export class InventoryTransaction extends BaseEntity {
   @ManyToOne(() => Product, { eager: true })
   product: Product;
@@ -83,6 +86,10 @@ export class InventoryTransaction extends BaseEntity {
   @Column({ type: 'varchar', length: 40, nullable: true })
   reference: string | null;
 
+  /** Khóa chống tạo trùng khi retry phiếu nhập/chuyển kho. */
+  @Column({ type: 'varchar', length: 80, nullable: true })
+  idempotencyKey: string | null;
+
   @ManyToOne(() => Employee, { nullable: true, eager: true })
   recordedBy: Employee | null;
 }
@@ -90,6 +97,7 @@ export class InventoryTransaction extends BaseEntity {
 /** Định mức nguyên vật liệu cho một lượt dịch vụ (FR-18): tự trừ kho khi phiên thanh toán xong. */
 @Entity('service_materials')
 @Unique(['service', 'product'])
+@Check('CHK_service_materials_qty', `quantity > 0`)
 export class ServiceMaterial extends BaseEntity {
   @ManyToOne(() => SalonService, { onDelete: 'CASCADE', eager: true })
   service: SalonService;

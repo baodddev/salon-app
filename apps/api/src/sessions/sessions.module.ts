@@ -2,7 +2,7 @@ import { Body, Controller, ForbiddenException, Get, Injectable, Module, NotFound
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsEnum, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { DataSource, EntityManager, In } from 'typeorm';
 import { freeChairs } from './chairs';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from './session.entities';
@@ -15,7 +15,8 @@ import { BranchesService } from '../branches/branches.module';
 import { AppointmentsService } from '../appointments/appointments.service';
 import { Customer } from '../customers/customer.entity';
 import { AuthUser, BranchOf, CurrentUser, Roles } from '../common/auth.decorators';
-import { branchScope } from '../common/branch-scope';
+import { assertBranch, branchScope } from '../common/branch-scope';
+import { AppointmentItem } from '../appointments/appointment.entities';
 import { AppointmentStatus, AssignmentRole, DESK_ROLES, EmployeePosition, Role, SessionItemStatus, SessionStatus } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -26,7 +27,7 @@ export class AssignmentDto {
   @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
   @IsEnum(AssignmentRole, { message: '$property phải là giá trị hợp lệ' }) role: AssignmentRole;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) shareOverride?: number | null;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) fixedFeeOverride?: number | null;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) fixedFeeOverride?: number | null;
 }
 
 export class SetAssignmentsDto {
@@ -36,7 +37,7 @@ export class SetAssignmentsDto {
 export class AddItemDto {
   @IsInt({ message: '$property phải là số nguyên' }) serviceId: number;
   /** Giá đã báo và khách đồng ý; mặc định = giá hiện tại. */
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) agreedPrice?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) agreedPrice?: number;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) leadId?: number;
   @IsOptional() @IsArray({ message: '$property phải là danh sách' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) assistantIds?: number[];
   /** Ghi nhận khách xác nhận dịch vụ phát sinh (BR-12). */
@@ -55,12 +56,12 @@ export class SessionCustomerDto {
 }
 
 export class ChairDto {
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) chair?: string | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(20) chair?: string | null;
 }
 
 export class ConfirmItemDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) confirmationNote: string;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) agreedPrice?: number;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(500) confirmationNote: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) agreedPrice?: number;
 }
 
 @Injectable()
@@ -93,12 +94,20 @@ export class SessionsService {
     return freeChairs(this.ds.manager, branch.id);
   }
 
-  /** Đổi / gỡ ghế của phiên đang phục vụ. */
+  /** Đổi / gỡ ghế của phiên đang phục vụ (khóa phiên + ghế chống trùng). */
   async setChair(id: number, chair: string | null, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
-      if (chair && chair !== s.chair && !(await freeChairs(m, s.branch?.id ?? null)).includes(chair)) {
-        throw new BusinessRuleError('BR-14', `Ghế ${chair} không trống hoặc đang hỏng/bảo trì`);
+      if (!s.isEditable()) throw new BusinessRuleError('LIFECYCLE', 'Chỉ đổi ghế cho phiên đang mở hoặc đang phục vụ');
+      if (chair && chair !== s.chair) {
+        const [eq]: { id: number }[] = await m.query(
+          `SELECT id FROM equipment WHERE kind = 'GHE' AND code = $1 AND status = 'IN_USE' AND ($2::int IS NULL OR "branchId" = $2) FOR UPDATE`,
+          [chair, s.branch?.id ?? null],
+        );
+        if (!eq || !(await freeChairs(m, s.branch?.id ?? null)).includes(chair)) {
+          throw new BusinessRuleError('BR-14', `Ghế ${chair} không trống hoặc đang hỏng/bảo trì`);
+        }
       }
       const before = s.chair;
       s.chair = chair;
@@ -146,6 +155,7 @@ export class SessionsService {
 
   async start(id: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       this.assertParticipant(s, user);
       if (s.status !== SessionStatus.OPEN) throw new BusinessRuleError('LIFECYCLE', 'Phiên đã bắt đầu hoặc đã kết thúc');
@@ -164,6 +174,7 @@ export class SessionsService {
    */
   async addItem(id: number, dto: AddItemDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       this.assertParticipant(s, user);
       if (!s.isEditable()) throw new BusinessRuleError('FR-09', 'Phiên đã chốt, không thêm dịch vụ được');
@@ -191,7 +202,8 @@ export class SessionsService {
       const item = m.create(ServiceSessionItem, {
         session: s,
         service,
-        agreedPrice: dto.agreedPrice ?? service.basePrice,
+        // Chỉ quầy/chủ mới tự chốt giá khác giá niêm yết; thợ đề xuất dùng giá dịch vụ.
+        agreedPrice: isDesk ? (dto.agreedPrice ?? service.basePrice) : service.basePrice,
         ...service.commissionSnapshot(),
         status: isDesk ? SessionItemStatus.CONFIRMED : SessionItemStatus.PROPOSED,
         confirmationNote: dto.confirmationNote ?? null,
@@ -205,8 +217,9 @@ export class SessionsService {
         { ...item.commissionConfig(), price: item.agreedPrice },
         item.assignments.map((a) => ({ employeeId: a.employee.id, role: a.role, personalRate: a.employee.commissionRate })),
       );
-      if (s.appointment) item.appointmentItemId = (await this.appts.extendForService(m, s.appointment.id, service, leadId, assistants[0]?.id ?? null)).id;
+      if (s.appointment) item.appointmentItemId = (await this.appts.extendForService(m, s.appointment.id, service, leadId, assistantIds)).id;
       await m.save(item);
+      await this.audit.log(user, 'SESSION_ITEM_ADD', 'ServiceSession', id, `Thêm "${service.name}" (${item.status}, ${item.agreedPrice} ₫) vào ${s.code}`, null, null, m);
       return this.get(id, m);
     });
   }
@@ -215,7 +228,9 @@ export class SessionsService {
     return this.ds.transaction(async (m) => {
       const item = await m.findOne(ServiceSessionItem, { where: { id: itemId }, relations: { session: true } });
       if (!item) throw new NotFoundException('Không tìm thấy dịch vụ trong phiên');
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [item.session.id]);
       const s = await this.get(item.session.id, m);
+      assertBranch(user, s.branch?.id);
       if (!s.isEditable()) throw new BusinessRuleError('BR-12', 'Phiên đã chốt, không xác nhận dịch vụ được');
       if (item.status !== SessionItemStatus.PROPOSED) throw new BusinessRuleError('BR-12', 'Chỉ xác nhận được dịch vụ đang chờ khách đồng ý');
       const oldPrice = item.agreedPrice;
@@ -232,7 +247,9 @@ export class SessionsService {
     return this.ds.transaction(async (m) => {
       const item = await m.findOne(ServiceSessionItem, { where: { id: itemId }, relations: { session: true } });
       if (!item) throw new NotFoundException('Không tìm thấy dịch vụ trong phiên');
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [item.session.id]);
       const s = await this.get(item.session.id, m);
+      assertBranch(user, s.branch?.id);
       if (!s.isEditable()) throw new BusinessRuleError('FR-09', 'Phiên đã chốt');
       if (item.status === SessionItemStatus.REMOVED) throw new BusinessRuleError('FR-09', 'Dịch vụ đã được bỏ trước đó');
       item.status = SessionItemStatus.REMOVED;
@@ -243,13 +260,21 @@ export class SessionsService {
     });
   }
 
-  /** Cập nhật phân công thợ chính / thợ phụ cho một dịch vụ (FR-10, BR-04, BR-19). */
+  /** Cập nhật phân công thợ chính / thợ phụ cho một dịch vụ (FR-10, BR-04, BR-19), đồng bộ AppointmentItem. */
   async setAssignments(itemId: number, dto: SetAssignmentsDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
       const item = await m.findOne(ServiceSessionItem, { where: { id: itemId }, relations: { session: true } });
       if (!item) throw new NotFoundException('Không tìm thấy dịch vụ trong phiên');
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [item.session.id]);
       const session = await m.findOneByOrFail(ServiceSession, { id: item.session.id });
+      assertBranch(user, session.branch?.id);
       if (!session.isEditable()) throw new BusinessRuleError('FR-10', 'Phiên đã chốt, không đổi phân công được');
+      if (item.status === SessionItemStatus.REMOVED) throw new BusinessRuleError('FR-10', 'Dịch vụ đã bị bỏ khỏi phiên');
+      const seen = new Set<number>();
+      for (const a of dto.assignments) {
+        if (seen.has(a.employeeId)) throw new BusinessRuleError('BR-19', 'Một nhân viên không được phân công lặp trên cùng một dịch vụ');
+        seen.add(a.employeeId);
+      }
       const emps = await m.find(Employee, { where: { id: In(dto.assignments.map((a) => a.employeeId)) }, relations: { skills: true } });
       for (const a of dto.assignments) {
         const e = emps.find((x) => x.id === a.employeeId);
@@ -257,6 +282,9 @@ export class SessionsService {
         if (!e.isWorking()) throw new BusinessRuleError('BR-04', `${e.fullName} không còn làm việc`);
         if (a.role === AssignmentRole.LEAD_STYLIST && (e.position !== EmployeePosition.STYLIST || !e.canPerform(item.service.id))) {
           throw new BusinessRuleError('BR-04', `${e.fullName} không thể làm thợ chính cho "${item.service.name}"`);
+        }
+        if (a.role === AssignmentRole.ASSISTANT && e.position !== EmployeePosition.ASSISTANT) {
+          throw new BusinessRuleError('BR-17', `${e.fullName} không phải thợ phụ`);
         }
         this.assertSameBranch(session, e);
       }
@@ -269,6 +297,14 @@ export class SessionsService {
       for (const a of dto.assignments) {
         await m.save(m.create(ServiceAssignment, { item: { id: itemId } as ServiceSessionItem, employee: emps.find((x) => x.id === a.employeeId)!, role: a.role, shareOverride: a.shareOverride ?? null, fixedFeeOverride: a.fixedFeeOverride ?? null }));
       }
+      const lead = dto.assignments.find((a) => a.role === AssignmentRole.LEAD_STYLIST);
+      const asst = dto.assignments.find((a) => a.role === AssignmentRole.ASSISTANT);
+      if (item.appointmentItemId && lead) {
+        await m.update(AppointmentItem, item.appointmentItemId, {
+          leadStylist: { id: lead.employeeId } as Employee,
+          assistant: asst ? ({ id: asst.employeeId } as Employee) : null,
+        });
+      }
       await this.audit.log(user, 'ASSIGNMENT_UPDATE', 'ServiceSessionItem', itemId, `Đổi phân công "${item.service.name}" trong ${session.code}`, null, dto.assignments, m);
       return m.findOneByOrFail(ServiceSession, { id: session.id });
     });
@@ -277,6 +313,7 @@ export class SessionsService {
   /** Hủy phiên tiếp nhận nhầm (chưa có hóa đơn); lịch hẹn liên quan chuyển Đã hủy, cọc (nếu có) hoàn lại khách. */
   async cancel(id: number, reason: string, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       if (!s.isEditable()) throw new BusinessRuleError('LIFECYCLE', 'Chỉ hủy được phiên chưa hoàn tất');
       const [inv]: { code: string }[] = await m.query(`SELECT code FROM invoices WHERE "sessionId" = $1 AND status <> 'CANCELLED' LIMIT 1`, [id]);
@@ -301,10 +338,14 @@ export class SessionsService {
    */
   async reopen(id: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       if (s.status !== SessionStatus.AWAITING_PAYMENT) throw new BusinessRuleError('LIFECYCLE', 'Chỉ mở lại được phiên đang chờ thanh toán');
       const [inv]: { code: string }[] = await m.query(`SELECT code FROM invoices WHERE "sessionId" = $1 AND status <> 'CANCELLED' LIMIT 1`, [id]);
       if (inv) throw new BusinessRuleError('LIFECYCLE', `Hóa đơn ${inv.code} còn hiệu lực — hủy hóa đơn trước khi mở lại phiên`);
+      if (s.chair && !(await freeChairs(m, s.branch?.id ?? null)).includes(s.chair)) {
+        s.chair = null;
+      }
       for (const i of s.items.filter((x) => x.status === SessionItemStatus.DONE)) {
         i.status = SessionItemStatus.CONFIRMED;
         i.assignments.forEach((a) => (a.performedAt = null));
@@ -320,6 +361,7 @@ export class SessionsService {
   /** Gắn hồ sơ khách thật cho phiên walk-in vãng lai (chưa lập hóa đơn) để tích điểm, khuyến mãi, lịch sử (mục 22). */
   async setCustomer(id: number, dto: SessionCustomerDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [id]);
       const s = await this.get(id, m);
       if (s.status === SessionStatus.COMPLETED || s.status === SessionStatus.CANCELLED) throw new BusinessRuleError('LIFECYCLE', 'Phiên đã kết thúc');
       if (s.customer && !s.customer.isAnonymous) throw new BusinessRuleError('LIFECYCLE', 'Phiên đã gắn khách');
@@ -328,7 +370,7 @@ export class SessionsService {
       let customer: Customer | null;
       if (dto.customerId) {
         customer = await m.findOneBy(Customer, { id: dto.customerId });
-        if (!customer || customer.isAnonymous) throw new NotFoundException('Không tìm thấy khách');
+        if (!customer || customer.isAnonymous || customer.anonymizedAt) throw new NotFoundException('Không tìm thấy khách');
       } else {
         if (!dto.phone || !dto.fullName) throw new BusinessRuleError('INPUT', 'Cần chọn khách hoặc nhập họ tên và số điện thoại');
         if (dto.phone === ANON_PHONE) throw new BusinessRuleError('INPUT', 'Số điện thoại không hợp lệ');

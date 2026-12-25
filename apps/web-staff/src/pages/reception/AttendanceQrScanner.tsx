@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { IScannerControls } from '@zxing/browser';
-import { ErrorAlert, Field } from '../../components/ui';
+import { ErrorAlert } from '../../components/ui';
 
 export function AttendanceQrScanner({ checkout, onScan, onClose }: {
   checkout: boolean;
@@ -70,17 +70,29 @@ export function AttendanceQrScanner({ checkout, onScan, onClose }: {
     }
   }
 
+  const fileInput = useRef<HTMLInputElement>(null);
+
   return <section className="card stack" aria-label={checkout ? 'Quét QR ra ca' : 'Quét QR vào ca'}>
-    {camera && <video ref={video} muted playsInline style={{ maxWidth: '100%' }} />}
+    {camera && <video ref={video} muted playsInline style={{ maxWidth: '100%', borderRadius: 12 }} />}
     <ErrorAlert error={error} />
-    <div className="row">
-      <button type="button" className="btn btn-outline" disabled={camera || reading} onClick={() => { setError(null); setCamera(true); }}>Mở camera</button>
-      <button type="button" className="btn btn-ghost" disabled={reading} onClick={onClose}>Đóng máy quét</button>
+    <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <button type="button" className="btn btn-gold" disabled={camera || reading} onClick={() => { setError(null); setCamera(true); }}>Mở camera</button>
+      <button type="button" className="btn btn-outline" disabled={reading} onClick={() => fileInput.current?.click()}>
+        {reading ? 'Đang đọc ảnh…' : 'Chọn ảnh mã QR'}
+      </button>
+      {camera && <button type="button" className="btn btn-ghost" disabled={reading} onClick={onClose}>Đóng camera</button>}
     </div>
-    <Field label="Ảnh mã QR"><input className="input" type="file" accept="image/*" disabled={reading} onChange={(e) => {
-      const file = e.currentTarget.files?.[0];
-      e.currentTarget.value = '';
-      void readImage(file);
-    }} /></Field>
+    <input
+      ref={fileInput}
+      type="file"
+      accept="image/*"
+      hidden
+      disabled={reading}
+      onChange={(e) => {
+        const file = e.currentTarget.files?.[0];
+        e.currentTarget.value = '';
+        void readImage(file);
+      }}
+    />
   </section>;
 }

@@ -1,40 +1,40 @@
-import { Body, Controller, ForbiddenException, Get, Module, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Module, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayNotEmpty, IsArray, IsBoolean, IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayNotEmpty, IsArray, IsBoolean, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
 import { AppointmentsService } from './appointments.service';
 import { AuthUser, BranchOf, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
-import { vnDateString } from '../common/time';
+import { isValidVnDate, VN_DATE_RE, vnDateString } from '../common/time';
 import { PHONE_MSG, PHONE_RE } from '../common/validation';
 import { RateLimit } from '../common/rate-limit';
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class ContactDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(120) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
 }
 
 export class BookingDto {
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(VN_DATE_RE, { message: '$property phải đúng định dạng YYYY-MM-DD' }) date: string;
   @Matches(TIME, { message: '$property không đúng định dạng' }) time: string;
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) serviceIds: number[];
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
   /** Chi nhánh muốn đặt; bỏ trống = chi nhánh mặc định. */
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number | null;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(1000) note?: string;
   @IsOptional() @ValidateNested({ message: '$property chứa dữ liệu lồng không hợp lệ' }) @Type(() => ContactDto) customer?: ContactDto;
 }
 
 export class RescheduleDto {
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(VN_DATE_RE, { message: '$property phải đúng định dạng YYYY-MM-DD' }) date: string;
   @Matches(TIME, { message: '$property không đúng định dạng' }) time: string;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reason?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(500) reason?: string;
 }
 
 export class CheckInDto {
@@ -55,11 +55,12 @@ export class OverrunDto {
 }
 
 export class QueueDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(120) name: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
   @IsArray({ message: '$property phải là danh sách' }) @ArrayNotEmpty({ message: '$property không được là danh sách rỗng' }) @IsInt({ each: true, message: 'Mỗi phần tử của $property phải là số nguyên' }) serviceIds: number[];
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) note?: string;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number | null;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(500) note?: string;
 }
 
 export class WalkInDto {
@@ -67,7 +68,7 @@ export class WalkInDto {
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) stylistId?: number | null;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number | null;
   @IsOptional() @ValidateNested({ message: '$property chứa dữ liệu không hợp lệ' }) @Type(() => ContactDto) customer?: ContactDto;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) walkInName?: string;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(120) walkInName?: string;
 }
 
 const STAFF_DESK = [Role.OWNER, Role.RECEPTIONIST];
@@ -81,21 +82,33 @@ export class AppointmentsController {
   /** GET /appointments/availability?date=2026-10-22&serviceIds=1,3&branchId=1&stylistId=2 */
   @Public() @Get('availability')
   availability(
+    @CurrentUser() user: AuthUser | null,
     @Query('date') date: string,
     @Query('serviceIds') serviceIds: string,
     @Query('branchId') branchId?: string,
     @Query('stylistId') stylistId?: string,
     @Query('excludeAppointmentId') exclude?: string,
   ) {
+    if (!isValidVnDate(date)) throw new BadRequestException('Ngày không hợp lệ (YYYY-MM-DD)');
+    const ids = (serviceIds ?? '').split(',').filter(Boolean).map(Number);
+    if (ids.some((n) => !Number.isInteger(n) || n <= 0)) throw new BadRequestException('serviceIds không hợp lệ');
+    const parseOpt = (v: string | undefined, label: string) => {
+      if (!v) return null;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n <= 0) throw new BadRequestException(`${label} không hợp lệ`);
+      return n;
+    };
+    const isStaff = !!user && user.role !== Role.CUSTOMER;
     return this.svc.availability(
-      { date, serviceIds: (serviceIds ?? '').split(',').filter(Boolean).map(Number), stylistId: stylistId ? Number(stylistId) : null, branchId: branchId ? Number(branchId) : null },
-      exclude ? Number(exclude) : undefined,
+      { date, serviceIds: ids, stylistId: parseOpt(stylistId, 'stylistId'), branchId: parseOpt(branchId, 'branchId') },
+      isStaff ? parseOpt(exclude, 'excludeAppointmentId') ?? undefined : undefined,
     );
   }
 
   /** Đặt lịch: khách vãng lai (không đăng nhập), thành viên hoặc lễ tân. */
   @Public() @RateLimit(30, 600) @Post()
   create(@Body() dto: BookingDto, @CurrentUser() user: AuthUser | null) {
+    if (!isValidVnDate(dto.date)) throw new BadRequestException('Ngày không hợp lệ (YYYY-MM-DD)');
     return this.svc.create({ ...dto, branchId: branchScope(user, dto.branchId) }, user);
   }
 
@@ -106,12 +119,15 @@ export class AppointmentsController {
 
   @Roles(Role.STYLIST, Role.ASSISTANT) @Get('my-day')
   myDay(@CurrentUser() u: AuthUser, @Query('date') date?: string) {
-    return this.svc.listForEmployee(u.employeeId!, date ?? vnDateString(new Date()));
+    const d = date ?? vnDateString(new Date());
+    if (!isValidVnDate(d)) throw new BadRequestException('Ngày không hợp lệ (YYYY-MM-DD)');
+    return this.svc.listForEmployee(u.employeeId!, d);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT) @Get()
   list(@CurrentUser() u: AuthUser, @Query('date') date?: string, @Query('branchId') branchId?: string) {
     const d = date ?? vnDateString(new Date());
+    if (!isValidVnDate(d)) throw new BadRequestException('Ngày không hợp lệ (YYYY-MM-DD)');
     // Thợ chỉ thấy lịch của chính mình (SRS §22).
     return u.role === Role.STYLIST || u.role === Role.ASSISTANT
       ? this.svc.listForEmployee(u.employeeId!, d)
@@ -185,17 +201,18 @@ export class WalkInController {
 
 @ApiTags('appointments')
 @Controller('walk-in-queue')
+@BranchOf('walk_in_queue')
 export class WalkInQueueController {
   constructor(private readonly svc: AppointmentsService) {}
 
   @Roles(...STAFF_DESK) @Get()
-  list() {
-    return this.svc.queueList();
+  list(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.queueList(branchScope(u, branchId));
   }
 
   @Roles(...STAFF_DESK) @Post()
   add(@Body() dto: QueueDto, @CurrentUser() u: AuthUser) {
-    return this.svc.queueAdd(dto, u);
+    return this.svc.queueAdd({ ...dto, branchId: branchScope(u, dto.branchId) }, u);
   }
 
   @Roles(...STAFF_DESK) @Post(':id/call')

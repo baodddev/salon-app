@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, OnModuleInit, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Injectable, OnModuleInit, Post, Put, Query } from '@nestjs/common';
 import { IsBoolean, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import { JwtService } from '@nestjs/jwt';
 import { DataSource, IsNull } from 'typeorm';
@@ -147,6 +147,9 @@ export class AttendanceService implements OnModuleInit {
     const qr = dto.qrToken ? await this.verifyQr(dto.qrToken, checkout, date) : null;
     const pin = qr ? null : await this.verifyPin(dto.employeeCode!, dto.pin!, now);
     const employeeId = qr?.employeeId ?? pin!.employeeId;
+    if (employeeId === user.employeeId && user.role !== Role.OWNER) {
+      throw new ForbiddenException('Không thể tự chấm công cho chính mình tại quầy');
+    }
     const effectiveDate = await this.effectiveDate();
     return this.ds.transaction(async (m) => {
       await m.query('SELECT id FROM employees WHERE id = $1 FOR UPDATE', [employeeId]);
@@ -168,6 +171,7 @@ export class AttendanceService implements OnModuleInit {
       }
       const open = await m.findOneBy(AttendanceRecord, { employeeId, checkedOutAt: IsNull() });
       if (!checkout && open && open.workDate !== date) throw new BadRequestException(`Chưa chấm ra ca ngày ${open.workDate}`);
+      if (checkout && open && open.workDate !== date) throw new BadRequestException(`Ca ngày ${open.workDate} đã qua nửa đêm — cần chủ salon xác nhận điều chỉnh công`);
       if (!open && current.branch?.id !== branch.id) throw new ForbiddenException('Nhân viên không thuộc chi nhánh của quầy');
       if (open && open.branchId !== branch.id) throw new ForbiddenException('Ca đã mở ở chi nhánh khác');
 
@@ -179,11 +183,13 @@ export class AttendanceService implements OnModuleInit {
       const existing = open ?? await m.findOneBy(AttendanceRecord, { workShiftId: shift.id });
       const planned = existing ?? null;
       if (checkout && !planned) throw new BadRequestException('Nhân viên chưa chấm vào ca');
+      if (!checkout && planned?.checkedOutAt) throw new ConflictException('Ca này đã chấm ra, không thể chấm vào lại');
       if (!checkout && !planned) {
         const fresh = await m.findOneByOrFail(WorkShift, { id: shift.id });
         const ranges = fresh.workRanges();
+        const elapsedMin = Math.floor((now.getTime() - vnDateTime(date, '00:00').getTime()) / 60000);
         if (fresh.branch?.id !== branch.id || fresh.status !== ShiftStatus.SCHEDULED || !ranges.length
-          || vnDateTime(date, fresh.endTime) <= now) {
+          || elapsedMin >= ranges.at(-1)!.end) {
           throw new BadRequestException('Ca không còn nhận chấm vào');
         }
         const saved = await m.save(m.create(AttendanceRecord, { workShiftId: shift.id, employeeId: current.id,

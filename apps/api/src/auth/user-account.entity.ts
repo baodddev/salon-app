@@ -1,4 +1,4 @@
-import { Column, Entity, JoinColumn, OneToOne } from 'typeorm';
+import { Column, Entity, Index, JoinColumn, OneToOne } from 'typeorm';
 import { BaseEntity } from '../common/base.entity';
 import { Role } from '../common/enums';
 import { Customer } from '../customers/customer.entity';
@@ -25,6 +25,10 @@ export class UserAccount extends BaseEntity {
   @Column({ default: false })
   mustChangePassword: boolean;
 
+  /** Tăng khi đổi/cấp lại mật khẩu hoặc khóa tài khoản để vô hiệu mọi JWT đã cấp. */
+  @Column({ default: 0 })
+  tokenVersion: number;
+
   @Column({ type: 'timestamptz', nullable: true })
   lastLoginAt: Date | null;
 
@@ -43,6 +47,7 @@ export class UserAccount extends BaseEntity {
 
 /** Yêu cầu cấp lại mật khẩu của khách (không có SMS/OTP — lễ tân gọi xác minh rồi cấp mật khẩu tạm). */
 @Entity('password_reset_requests')
+@Index('UQ_password_reset_pending_phone', ['phone'], { unique: true, where: `"status" = 'PENDING'` })
 export class PasswordResetRequest extends BaseEntity {
   @Column({ length: 20 })
   phone: string;

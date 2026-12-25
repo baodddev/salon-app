@@ -24,6 +24,8 @@ import { ReportsModule } from './reports/reports.module';
 import { OperationsModule } from './operations/operations.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { RealtimeModule } from './realtime/realtime.module';
+import { AssistantModule } from './assistant/assistant.module';
+import { TabletModule } from './tablet/tablet.module';
 
 @Module({
   imports: [
@@ -55,6 +57,8 @@ import { RealtimeModule } from './realtime/realtime.module';
     OperationsModule,
     PayrollModule,
     RealtimeModule,
+    AssistantModule,
+    TabletModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: RateLimitGuard },

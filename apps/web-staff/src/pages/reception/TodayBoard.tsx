@@ -9,6 +9,7 @@ import { ErrorAlert, Loading, OkAlert, PageHead } from '../../components/ui';
 import { AppointmentDrawer } from './AppointmentDrawer';
 import { BookingModal, WalkInModal } from './BookingModals';
 import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
+import { DatePicker } from '../../components/DatePicker';
 
 const OPEN = 8 * 60;
 const CLOSE = 20 * 60;
@@ -196,7 +197,7 @@ function BranchTodayBoard({ branchId }: { branchId: number }) {
   }
 
   const gridStyle: CSSProperties = {
-    gridTemplateColumns: `56px repeat(${Math.max(columns.length, 1)}, minmax(150px, 1fr))`,
+    gridTemplateColumns: `56px repeat(${Math.max(columns.length, 1)}, minmax(188px, 1fr))`,
     gridTemplateRows: `${HEAD_H}px repeat(${ROWS}, ${ROW_H}px)`,
     minWidth: 56 + Math.max(columns.length, 1) * 150,
   };
@@ -232,7 +233,7 @@ function BranchTodayBoard({ branchId }: { branchId: number }) {
           <label className="sr-only" htmlFor="board-date">
             Chọn ngày
           </label>
-          <input id="board-date" className="input date-input" type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
+          <DatePicker id="board-date" className="date-input" ariaLabel="Chọn ngày" value={day} onChange={(v) => v && setDay(v)} />
           <button type="button" className="btn btn-outline btn-sm" onClick={() => setDay(addDays(day, 1))} aria-label="Ngày sau">
             Sau ›
           </button>

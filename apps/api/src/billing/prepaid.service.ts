@@ -7,7 +7,7 @@ import { AuthUser } from '../common/auth.decorators';
 import { BusinessRuleError } from '../common/business.error';
 import { InvoiceItemType } from '../common/enums';
 import { AuditService } from '../common/shared.services';
-import { vnDateString } from '../common/time';
+import { isValidVnDate, vnDateString } from '../common/time';
 import { Invoice, InvoiceItem } from './billing.entities';
 import { CustomerPackage, ServicePackage, Voucher } from './prepaid.entities';
 import { PrepaidRules } from './prepaid.rules';
@@ -52,6 +52,7 @@ export class PrepaidService {
   }
 
   async issueVoucher(dto: { value: number; expiresOn: string; note?: string }, user: AuthUser) {
+    if (!isValidVnDate(dto.expiresOn)) throw new BusinessRuleError('VOUCHER', 'Ngày hết hạn không hợp lệ');
     if (dto.expiresOn < vnDateString(new Date())) throw new BusinessRuleError('VOUCHER', 'Hạn dùng voucher phải từ hôm nay trở đi');
     // Mã ngẫu nhiên khó đoán (không đánh số tuần tự); bỏ ký tự dễ nhầm 0/O/1/I.
     const code = 'VC-' + [...randomBytes(8)].map((b) => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
@@ -85,9 +86,9 @@ export class PrepaidService {
   /** Thêm dòng bán gói; khách nhận gói khi hóa đơn thanh toán đủ (grantOnPaid). */
   async sellPackage(m: EntityManager, inv: Invoice, packageId: number): Promise<ServicePackage> {
     if (!inv.isEditable()) throw new BusinessRuleError('BR-10', 'Hóa đơn đã chốt hoặc đã hủy');
-    if (!inv.customer) throw new BusinessRuleError('PACKAGE', 'Hóa đơn không gắn khách hàng nên không bán gói được');
+    if (!inv.customer || inv.customer.isAnonymous) throw new BusinessRuleError('PACKAGE', 'Hóa đơn cần gắn khách hàng thành viên để bán gói');
     const p = await m.findOneBy(ServicePackage, { id: packageId });
-    if (!p || !p.active) throw new BusinessRuleError('PACKAGE', 'Gói dịch vụ không tồn tại hoặc đã ngừng bán');
+    if (!p || !p.active || !p.service.isBookable()) throw new BusinessRuleError('PACKAGE', 'Gói dịch vụ không tồn tại hoặc đã ngừng bán');
     inv.items = [...inv.items, m.create(InvoiceItem, { type: InvoiceItemType.PACKAGE, refId: p.id, description: `Gói ${p.name} (${p.sessions} lần)`, unitPrice: p.price, quantity: 1, discount: 0 })];
     inv.recalculate();
     await m.save(inv);
@@ -105,9 +106,11 @@ export class PrepaidService {
     }
   }
 
-  /** Hủy hóa đơn đã thanh toán: vô hiệu gói đã bán, nhưng không cho hủy nếu khách đã dùng. */
+  /** Hủy hóa đơn đã thanh toán: khóa gói trước khi kiểm tra, vô hiệu gói đã bán nếu chưa dùng lần nào. */
   async voidOnCancel(m: EntityManager, inv: Invoice): Promise<void> {
-    for (const cp of await m.findBy(CustomerPackage, { saleInvoiceId: inv.id, active: true })) {
+    await m.query('SELECT id FROM customer_packages WHERE "saleInvoiceId" = $1 AND active = true ORDER BY id ASC FOR UPDATE', [inv.id]);
+    const pkgs = await m.find(CustomerPackage, { where: { saleInvoiceId: inv.id, active: true }, order: { id: 'ASC' } });
+    for (const cp of pkgs) {
       if (cp.remaining < cp.total) {
         throw new BusinessRuleError('PACKAGE', `Gói "${cp.name}" khách đã dùng ${cp.total - cp.remaining}/${cp.total} lần — không hủy được hóa đơn bán gói`);
       }
@@ -116,14 +119,18 @@ export class PrepaidService {
   }
 
   /**
-   * Khi lập hóa đơn từ phiên: mỗi dịch vụ khách có gói còn dùng được (hạn gần nhất trước) thì giảm đúng giá dịch vụ
-   * và trừ một lần. Trả về map "dòng dịch vụ -> gói" để lập hóa đơn loại các dòng này khỏi khuyến mãi.
+   * Khi lập hóa đơn từ phiên: khóa các gói đang hoạt động của khách (theo thứ tự id tăng dần chống deadlock),
+   * chọn gói hạn gần nhất cho từng dịch vụ. Trả về map "dòng dịch vụ -> gói" để loại khỏi khuyến mãi.
    */
-  async planUse(m: EntityManager, customerId: number | null, serviceIds: number[]): Promise<Map<number, CustomerPackage>> {
+  async planUse(m: EntityManager, customerId: number | null, serviceIds: number[], isAnonymous = false): Promise<Map<number, CustomerPackage>> {
     const plan = new Map<number, CustomerPackage>();
-    if (!customerId) return plan;
+    if (!customerId || isAnonymous) return plan;
     const today = vnDateString(new Date());
-    const mine = await m.find(CustomerPackage, { where: { customer: { id: customerId }, active: true } });
+    await m.query('SELECT id FROM customer_packages WHERE "customerId" = $1 AND active = true ORDER BY id ASC FOR UPDATE', [customerId]);
+    const mine = await m.find(CustomerPackage, {
+      where: { customer: { id: customerId }, active: true },
+      order: { id: 'ASC' },
+    });
     const left = new Map(mine.map((p) => [p.id, p.remaining]));
     serviceIds.forEach((sid, idx) => {
       const pick = PrepaidRules.pickPackage(mine.filter((p) => p.service.id === sid).map((p) => ({ p, active: p.active, remaining: left.get(p.id)!, expiresOn: p.expiresOn })), today);
@@ -134,22 +141,29 @@ export class PrepaidService {
     return plan;
   }
 
-  /** Trừ một lần của gói và ghi dòng giảm giá cho dòng dịch vụ `line` (đã có id). Bỏ qua nếu gói vừa hết lần do giao dịch khác. */
-  async consume(m: EntityManager, inv: Invoice, line: InvoiceItem, pkg: CustomerPackage): Promise<void> {
+  /** Trừ một lần của gói (kiểm tra cả active & expiresOn & remaining dưới khóa FOR UPDATE). Trả về true nếu đã trừ. */
+  async consume(m: EntityManager, inv: Invoice, line: InvoiceItem, pkg: CustomerPackage): Promise<boolean> {
     const amount = line.unitPrice * line.quantity - line.discount;
-    if (amount <= 0) return;
-    const [row]: { remaining: number }[] = await m.query('SELECT remaining FROM customer_packages WHERE id = $1 FOR UPDATE', [pkg.id]);
-    if (!row || row.remaining <= 0) return;
+    if (amount <= 0) return false;
+    const [row]: { remaining: number; active: boolean; expiresOn: string }[] = await m.query(
+      'SELECT remaining, active, "expiresOn" FROM customer_packages WHERE id = $1 FOR UPDATE',
+      [pkg.id],
+    );
+    const today = vnDateString(new Date());
+    if (!row || !row.active || row.remaining <= 0 || String(row.expiresOn).slice(0, 10) < today) return false;
     await m.update(CustomerPackage, pkg.id, { remaining: row.remaining - 1 });
     asLine(inv.addAdjustment(`Dùng gói "${pkg.name}" (còn ${row.remaining - 1} lần): ${line.description}`, -amount), InvoiceItemType.PACKAGE_USE, pkg.id);
+    return true;
   }
 
   // ---------------------------------------------------------------- Trả lại khi bỏ dòng / hủy hóa đơn
 
-  /** Trả voucher hoặc một lần dùng gói tương ứng với dòng; dòng loại khác không làm gì. */
+  /** Trả voucher hoặc một lần dùng gói tương ứng với dòng (giữ remaining <= total); dòng loại khác không làm gì. */
   async release(m: EntityManager, item: InvoiceItem): Promise<void> {
     if (item.type === InvoiceItemType.VOUCHER) await m.update(Voucher, item.refId, { invoiceId: null, usedAt: null });
-    if (item.type === InvoiceItemType.PACKAGE_USE) await m.query('UPDATE customer_packages SET remaining = remaining + 1 WHERE id = $1', [item.refId]);
+    if (item.type === InvoiceItemType.PACKAGE_USE) {
+      await m.query('UPDATE customer_packages SET remaining = remaining + 1 WHERE id = $1 AND remaining < total', [item.refId]);
+    }
   }
 
   async releaseAll(m: EntityManager, inv: Invoice): Promise<void> {

@@ -5,6 +5,7 @@ import { useAction, useLoad } from '../../lib/util';
 import type { Promotion } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 export function PromotionsPage() {
   const list = useLoad(() => api<Promotion[]>('/promotions'));
@@ -69,8 +70,8 @@ function PromoForm({ p, onClose, onDone }: { p: Promotion | null; onClose: () =>
             </select>
           </Field>
           <Field label={f.type === 'PERCENT' ? 'Mức giảm (%)' : 'Mức giảm (₫)'}><input className="input" type="number" min={0} value={f.value} onChange={(e) => setF({ ...f, value: Number(e.target.value) })} /></Field>
-          <Field label="Từ ngày"><input className="input" type="date" value={f.startDate} onChange={(e) => setF({ ...f, startDate: e.target.value })} /></Field>
-          <Field label="Đến ngày"><input className="input" type="date" value={f.endDate} onChange={(e) => setF({ ...f, endDate: e.target.value })} /></Field>
+          <Field label="Từ ngày"><DatePicker value={f.startDate} max={f.endDate || undefined} rangeStart={f.startDate} rangeEnd={f.endDate} onChange={(v) => setF({ ...f, startDate: v })} /></Field>
+          <Field label="Đến ngày"><DatePicker value={f.endDate} min={f.startDate || undefined} rangeStart={f.startDate} rangeEnd={f.endDate} onChange={(v) => setF({ ...f, endDate: v })} /></Field>
           <Field label="Chỉ nhóm dịch vụ (để trống = tất cả)"><input className="input" value={f.serviceCategory} onChange={(e) => setF({ ...f, serviceCategory: e.target.value })} /></Field>
         </div>
         <div className="row">

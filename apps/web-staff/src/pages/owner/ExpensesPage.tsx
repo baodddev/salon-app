@@ -6,6 +6,7 @@ import { monthNow, useAction, useLoad } from '../../lib/util';
 import type { Expense } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { Empty, ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 function monthRange(m: string) {
   const [y, mm] = m.split('-').map(Number);
@@ -78,7 +79,7 @@ function ExpenseForm({ x, onClose, onDone }: { x: Expense | null; onClose: () =>
     <Modal title={x ? 'Sửa khoản chi' : 'Ghi khoản chi'} eyebrow={x ? 'Thay đổi được ghi nhật ký' : undefined} onClose={onClose} footer={<><button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button><button type="submit" form="ex-form" className="btn btn-gold" disabled={act.busy}>Lưu</button></>}>
       <form id="ex-form" className="stack" onSubmit={submit}>
         <div className="form-grid">
-          <Field label="Ngày"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Ngày"><DatePicker value={f.date} onChange={(v) => setF({ ...f, date: v })} /></Field>
           <Field label="Nhóm">
             <select className="input" value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
               {cats.map((c) => <option key={c} value={c}>{c}</option>)}

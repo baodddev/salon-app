@@ -1,5 +1,5 @@
 /** Kiểu dữ liệu trả về từ API (rút gọn theo docs/API.md và mã nguồn backend). */
-export type Position = 'OWNER' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
+export type Position = 'OWNER' | 'DEV' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
 
 export interface Service {
   id: number;
@@ -307,7 +307,10 @@ export interface Summary {
   invoices: number;
   discounts: number;
   expenses: number;
+  forfeitedDeposits: number;
   commissions: number;
+  purchases: number;
+  salaries: number;
   profitEstimate: number;
   appointments: { total: number; walkIn: number; booked: number; completed: number; cancelled: number; noShow: number; pending: number };
   byDay: { date: string; revenue: number; invoices: number }[];

@@ -1,8 +1,9 @@
-import { Column, Entity, Index } from 'typeorm';
+import { Check, Column, Entity, Index } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 
 /** Khách hàng (mục 2.1). Chỉ lưu thông tin phục vụ nghiệp vụ. */
 @Entity('customers')
+@Check('CHK_customers_nonneg', `"noShowCount" >= 0 AND "visitCount" >= 0 AND "loyaltyPoints" >= 0 AND "loyaltyDebt" >= 0 AND "totalSpend" >= 0`)
 export class Customer extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
@@ -34,6 +35,10 @@ export class Customer extends BaseEntity {
   /** Điểm tích lũy (SL-16) — dùng chung mọi chi nhánh. */
   @Column({ default: 0 })
   loyaltyPoints: number;
+
+  /** Điểm nợ khi hủy hóa đơn cũ đã tiêu điểm ở hóa đơn khác; điểm mới cộng/hoàn sẽ bù nợ trước. */
+  @Column({ default: 0 })
+  loyaltyDebt: number;
 
   /** Tổng chi tiêu đã thanh toán (VND), cơ sở tính hạng Bạc / Vàng / Kim cương. */
   @Column(moneyColumn)

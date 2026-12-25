@@ -1,0 +1,666 @@
+/* Màn hình Tablet hướng ra khách (/man-hinh-quay) — không có thanh điều hướng. */
+
+.kiosk-root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  position: relative;
+}
+
+.kiosk-corner {
+  position: fixed;
+  top: 24px;
+  left: 28px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  user-select: none;
+  cursor: default;
+}
+
+.kiosk-corner-clock {
+  position: fixed;
+  top: 28px;
+  right: 32px;
+  z-index: 20;
+  font: 600 18px/1 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  user-select: none;
+}
+
+.kiosk-mark {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  border: 1px solid rgba(197, 168, 128, 0.45);
+  color: var(--accent-ink);
+  font: 700 19px/1 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-brand-name {
+  font: 700 15px/1.2 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--text);
+}
+
+.kiosk-brand-sub {
+  font: 500 12.5px/1.2 Inter, system-ui, sans-serif;
+  color: var(--muted);
+}
+
+.kiosk-main.pure {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 76px 28px 24px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+/* --- HOME --- */
+.kiosk-home-pure {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 24px;
+  align-items: center;
+}
+
+.kiosk-home-pure.with-queue {
+  grid-template-columns: 1.25fr 0.75fr;
+}
+
+.kiosk-hero.pure {
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  padding: 34px 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+}
+
+.kiosk-hero-title {
+  margin: 0;
+  font: 700 clamp(28px, 3.4vw, 44px)/1.18 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--text);
+}
+
+.kiosk-big-clock {
+  font: 700 clamp(68px, 9vw, 112px)/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--gold);
+  margin-top: 8px;
+}
+
+.kiosk-big-sec {
+  font-size: 0.44em;
+  color: var(--muted);
+  margin-left: 6px;
+}
+
+.kiosk-hero-date {
+  font: 500 18px/1.3 Inter, system-ui, sans-serif;
+  color: var(--text-2);
+  text-transform: capitalize;
+}
+
+.kiosk-stat-row.pure {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  width: 100%;
+  max-width: 720px;
+  margin-top: 26px;
+}
+
+.kiosk-stat {
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kiosk-stat-val {
+  font: 700 38px/1.1 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk-stat-val.ok { color: var(--ok-ink); }
+.kiosk-stat-val.gold { color: var(--gold); }
+
+.kiosk-stat-label {
+  font: 500 13.5px/1.3 Inter, system-ui, sans-serif;
+  color: var(--muted);
+}
+
+.kiosk-queue-card.pure {
+  border-radius: 20px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  overflow: hidden;
+  align-self: stretch;
+}
+
+.kiosk-queue-head {
+  display: flex;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+  font: 600 14px/1.2 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-queue-row {
+  display: grid;
+  grid-template-columns: 42px 1fr auto;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line-faint);
+  font-size: 16px;
+}
+
+.kiosk-queue-row:last-child { border-bottom: 0; }
+.kiosk-queue-num { font-weight: 700; color: var(--gold); }
+.kiosk-queue-name { font-weight: 600; }
+.kiosk-queue-meta { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 14px; }
+
+/* --- PAYMENT --- */
+.kiosk-pay-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.kiosk-pay-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  gap: 24px;
+}
+
+.kiosk-bill-card,
+.kiosk-qr-card,
+.kiosk-empty-card,
+.kiosk-message-card {
+  border-radius: 24px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  padding: 36px;
+}
+
+.kiosk-empty-card,
+.kiosk-message-card {
+  text-align: center;
+  padding: 80px 36px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.kiosk-empty-title {
+  font: 700 28px/1.25 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-message-title {
+  margin: 0;
+  font: 700 clamp(34px, 5vw, 60px)/1.15 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--gold);
+}
+
+.kiosk-message-body {
+  margin: 0;
+  font: 500 clamp(18px, 2.2vw, 26px)/1.4 Inter, system-ui, sans-serif;
+  color: var(--text-2);
+  max-width: 720px;
+}
+
+.kiosk-bill-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+
+.kiosk-bill-customer {
+  margin: 4px 0 0;
+  font: 700 30px/1.2 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-bill-items {
+  margin: 14px 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.kiosk-bill-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line-faint);
+}
+
+.kiosk-bill-desc { font: 500 17px/1.35 Inter, system-ui, sans-serif; }
+.kiosk-bill-qty { font-size: 13.5px; color: var(--muted); margin-top: 2px; }
+.kiosk-bill-price { font: 600 17px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.kiosk-bill-totals {
+  margin-top: 12px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kiosk-total-line {
+  display: flex;
+  justify-content: space-between;
+  font: 500 16px/1.3 Inter, system-ui, sans-serif;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk-total-line.ok { color: var(--ok-ink); }
+.kiosk-total-line.discount { color: var(--warn-ink); }
+
+.kiosk-grand-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  margin-top: 8px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line-strong);
+  font: 700 18px/1.2 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-grand-num {
+  font: 700 clamp(32px, 3.6vw, 46px)/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk-qr-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.kiosk-qr-box {
+  padding: 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  color: #141312;
+  font-size: 13px;
+}
+
+.kiosk-qr-box img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+.kiosk-qr-amt {
+  font: 700 34px/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk-qr-info {
+  width: 100%;
+  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 15px;
+}
+
+.kiosk-qr-info > div { display: flex; justify-content: space-between; gap: 12px; }
+.kiosk-qr-info span { color: var(--muted); }
+.kiosk-qr-note { font-size: 13.5px; color: var(--muted); max-width: 340px; margin: 0; line-height: 1.45; }
+
+.kiosk-paid-done,
+.kiosk-punch-success {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 14px;
+  padding: 36px 20px;
+}
+
+.kiosk-paid-check {
+  width: 78px;
+  height: 78px;
+  border-radius: 9999px;
+  background: var(--ok-bg);
+  color: var(--ok-ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 38px;
+  font-weight: 700;
+}
+
+.kiosk-paid-amt {
+  font: 700 36px/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  color: var(--gold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- CHECK-IN QR & PIN --- */
+.kiosk-checkin-wrap { display: flex; flex-direction: column; gap: 18px; }
+.kiosk-checkin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.kiosk-checkin-grid.dynamic { grid-template-columns: 1.15fr 0.85fr; align-items: stretch; }
+.kiosk-qr-scan-card.center { align-items: center; text-align: center; justify-content: center; }
+
+.kiosk-desk-qr {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.kiosk-qr-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.kiosk-countdown {
+  width: 100%;
+  max-width: 310px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kiosk-countdown-track {
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+
+.kiosk-countdown-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 450ms linear, background-color 200ms ease-out;
+}
+
+.kiosk-countdown-fill.ok { background: var(--ok-ink); }
+.kiosk-countdown-fill.warn { background: var(--gold); }
+.kiosk-countdown-fill.bad { background: var(--bad-ink); }
+
+.kiosk-countdown-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font: 500 13px/1.2 Inter, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+.kiosk-qr-scan-card,
+.kiosk-pin-card,
+.kiosk-punch-success {
+  border-radius: 22px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  padding: 30px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.kiosk-qr-scan-card h2,
+.kiosk-pin-card h2 {
+  margin: 0;
+  font: 700 24px/1.25 'Plus Jakarta Sans', system-ui, sans-serif;
+}
+
+.kiosk-scan-btns,
+.kiosk-pin-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.kiosk-big-btn { height: 54px; font-size: 15.5px; font-weight: 700; }
+.kiosk-scanner-frame { border-radius: 14px; overflow: hidden; border: 1px solid var(--line-strong); }
+
+.kiosk-code-input {
+  height: 52px;
+  font-size: 19px;
+  font-weight: 700;
+  text-align: center;
+  letter-spacing: 0.06em;
+}
+
+.kiosk-pin-dots { display: flex; justify-content: center; gap: 14px; padding: 8px 0; }
+.kiosk-pin-dot { width: 16px; height: 16px; border-radius: 9999px; border: 2px solid var(--line-strong); }
+.kiosk-pin-dot.filled { border-color: var(--gold); background: var(--gold); }
+
+.kiosk-keypad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.kiosk-key {
+  height: 58px;
+  border-radius: 12px;
+  border: 1px solid var(--line-strong);
+  background: var(--bg);
+  color: var(--text);
+  font: 700 22px/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  cursor: pointer;
+}
+.kiosk-key:hover { border-color: var(--gold); background: var(--accent-soft); }
+.kiosk-key.fn { font-size: 16px; color: var(--muted); }
+
+.kiosk-punch-time {
+  font: 600 20px/1.3 Inter, system-ui, sans-serif;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  margin: 0;
+}
+
+/* --- MENU --- */
+.kiosk-menu-wrap { display: flex; flex-direction: column; gap: 20px; }
+.kiosk-menu-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.kiosk-menu-head h2 { margin: 4px 0 0; font: 700 30px/1.2 'Plus Jakarta Sans', system-ui, sans-serif; }
+.kiosk-menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (min-width: 1100px) {
+  .kiosk-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .kiosk-menu-cat { padding: 16px 18px; }
+  .kiosk-svc-row { padding: 9px 0; }
+}
+.kiosk-menu-cat { border-radius: 20px; border: 1px solid var(--line-strong); background: var(--card); padding: 22px 24px; }
+.kiosk-cat-title { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font: 700 13.5px/1.2 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: 0.08em; color: var(--gold); }
+.kiosk-svc-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line-faint); }
+.kiosk-svc-row:last-child { border-bottom: 0; }
+.kiosk-svc-name { font: 600 16px/1.3 Inter, system-ui, sans-serif; }
+.kiosk-svc-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.kiosk-svc-price { font: 700 16.5px/1.2 Inter, system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--accent-ink); white-space: nowrap; }
+
+/* --- CONTROL PANEL (/dieu-khien-tablet) --- */
+.tc-mode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.tc-mode-card {
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--card);
+  color: var(--text);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  cursor: pointer;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.tc-mode-card:hover:not(:disabled) { border-color: var(--gold); }
+.tc-mode-card.active { border-color: var(--gold); background: var(--accent-soft); }
+
+.tc-two-col {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.tc-inv-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.tc-quick-msg {
+  width: 100%;
+  text-align: left;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--text);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  cursor: pointer;
+}
+
+.tc-quick-msg:hover:not(:disabled) { border-color: var(--gold); background: var(--accent-soft); }
+
+@media (max-width: 960px) {
+  .kiosk-home-pure.with-queue,
+  .kiosk-pay-grid,
+  .kiosk-checkin-grid,
+  .kiosk-checkin-grid.dynamic,
+  .kiosk-menu-grid,
+  .tc-two-col {
+    grid-template-columns: 1fr;
+  }
+  .kiosk-main.pure { padding: 84px 16px 24px; }
+  .kiosk-hero.pure { padding: 28px 20px; }
+}
+
+@media (max-width: 640px) {
+  .kiosk-corner {
+    top: 14px;
+    left: 14px;
+    gap: 8px;
+  }
+  .kiosk-mark {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+  }
+  .kiosk-brand-name { font-size: 13.5px; }
+  .kiosk-brand-sub { font-size: 11px; }
+  .kiosk-corner-clock {
+    top: 18px;
+    right: 16px;
+    font-size: 14px;
+  }
+  .kiosk-main.pure {
+    padding: 64px 12px 18px;
+    justify-content: flex-start;
+  }
+  .kiosk-hero.pure {
+    padding: 22px 16px;
+    border-radius: 18px;
+  }
+  .kiosk-hero-title { font-size: 24px; }
+  .kiosk-big-clock { font-size: 54px; }
+  .kiosk-hero-date { font-size: 14px; }
+  .kiosk-stat-row.pure {
+    grid-template-columns: 1fr;
+    gap: 10px;
+    margin-top: 14px;
+  }
+  .kiosk-stat {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+  }
+  .kiosk-stat-val { font-size: 26px; }
+  .kiosk-bill-card,
+  .kiosk-qr-card,
+  .kiosk-qr-scan-card,
+  .kiosk-pin-card,
+  .kiosk-empty-card,
+  .kiosk-message-card {
+    padding: 20px 16px;
+    border-radius: 16px;
+  }
+  .kiosk-bill-head { flex-wrap: wrap; }
+  .kiosk-bill-customer { font-size: 22px; }
+  .kiosk-grand-total { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .kiosk-grand-num { font-size: 30px; }
+  .kiosk-qr-amt { font-size: 28px; }
+  .kiosk-qr-box { padding: 10px; }
+  .kiosk-scan-btns,
+  .kiosk-pin-actions {
+    grid-template-columns: 1fr;
+  }
+  .kiosk-big-btn { height: 48px; }
+  .kiosk-key { height: 50px; font-size: 20px; }
+  .kiosk-menu-cat { padding: 16px; }
+  .kiosk-svc-row { align-items: flex-start; }
+  .kiosk-message-card { padding: 48px 20px; }
+  .kiosk-message-title { font-size: 30px; }
+  .kiosk-message-body { font-size: 16px; }
+
+  /* Control panel mobile polish */
+  .tc-mode-grid { grid-template-columns: 1fr; }
+  .tc-inv-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .tc-inv-row .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tc-mode-card,
+  .tc-quick-msg { transition: none; }
+}

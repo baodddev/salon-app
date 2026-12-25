@@ -18,6 +18,7 @@ function summary(c: Customer) {
     customerCode: c.code,
     fullName: c.fullName,
     points: c.loyaltyPoints,
+    debt: c.loyaltyDebt ?? 0,
     totalSpend: c.totalSpend,
     tier: tier.tier,
     tierLabel: tier.label,
@@ -27,7 +28,8 @@ function summary(c: Customer) {
 
 /**
  * Tích điểm và hạng thành viên (SL-16). Điểm lưu trên hồ sơ khách nên dùng chung mọi chi nhánh;
- * điểm được cộng khi hóa đơn thanh toán xong và hoàn lại khi hủy hóa đơn.
+ * sử dụng sổ nợ `loyaltyDebt` để đảm bảo bảo toàn tuyệt đối `loyaltyPoints - loyaltyDebt = Σearn - Σredeem`
+ * ngay cả khi hóa đơn cũ bị hủy sau khi điểm đã được dùng trên hóa đơn khác.
  */
 @Injectable()
 export class LoyaltyService {
@@ -46,44 +48,55 @@ export class LoyaltyService {
 
   /** Cộng điểm và tổng chi tiêu cho hóa đơn vừa thu đủ tiền (gọi trong giao dịch thanh toán). */
   async earnForInvoice(m: EntityManager, inv: Invoice) {
-    if (!inv.customer) return null;
+    if (!inv.customer || inv.customer.isAnonymous) return null;
     const points = LoyaltyEngine.earn(inv.total);
     if (points <= 0 && inv.total <= 0) return null;
     await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
+    if (c.isAnonymous) return null;
     const beforeTier = LoyaltyEngine.tier(c.totalSpend).tier;
-    c.loyaltyPoints += points;
+    const next = LoyaltyEngine.applyLedgerDelta(c.loyaltyPoints, c.loyaltyDebt ?? 0, points);
+    c.loyaltyPoints = next.points;
+    c.loyaltyDebt = next.debt;
     c.totalSpend += inv.total;
     await m.save(c);
+    await m.update(Invoice, inv.id, { pointsEarned: points });
+    inv.pointsEarned = points;
     const after = summary(c);
     await this.audit.log(
       null, 'LOYALTY_EARN', 'Customer', c.id,
-      `Hóa đơn ${inv.code}: +${points} điểm, tổng chi tiêu ${c.totalSpend.toLocaleString('vi-VN')} ₫ (hạng ${after.tierLabel})${beforeTier !== after.tier ? ' — lên hạng mới' : ''}`,
-      { points: c.loyaltyPoints - points, tier: beforeTier }, { points: c.loyaltyPoints, tier: after.tier }, m,
+      `Hóa đơn ${inv.code}: +${points} điểm (khả dụng ${c.loyaltyPoints}${c.loyaltyDebt ? `, nợ ${c.loyaltyDebt}` : ''}), tổng chi tiêu ${c.totalSpend.toLocaleString('vi-VN')} ₫ (hạng ${after.tierLabel})${beforeTier !== after.tier ? ' — lên hạng mới' : ''}`,
+      { points: c.loyaltyPoints, tier: beforeTier }, { points: c.loyaltyPoints, debt: c.loyaltyDebt, tier: after.tier }, m,
     );
     return { earned: points, ...after };
   }
 
-  /** Đảo điểm/tổng chi tiêu của hóa đơn đã thanh toán bị hủy. */
+  /** Đảo điểm/tổng chi tiêu của hóa đơn đã thanh toán bị hủy (ghi nợ phần thiếu, không bao giờ mất dấu thu hồi). */
   async reverseForInvoice(m: EntityManager, inv: Invoice) {
-    if (!inv.customer) return;
+    if (!inv.customer || inv.customer.isAnonymous) return;
     await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
-    const points = LoyaltyEngine.earn(inv.total);
-    c.loyaltyPoints = Math.max(0, c.loyaltyPoints - points);
+    if (c.isAnonymous) return;
+    const points = inv.pointsEarned > 0 ? inv.pointsEarned : LoyaltyEngine.earn(inv.total);
+    const next = LoyaltyEngine.applyLedgerDelta(c.loyaltyPoints, c.loyaltyDebt ?? 0, -points);
+    c.loyaltyPoints = next.points;
+    c.loyaltyDebt = next.debt;
     c.totalSpend = Math.max(0, c.totalSpend - inv.total);
     await m.save(c);
-    await this.audit.log(null, 'LOYALTY_REVERSE', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: -${points} điểm, -${inv.total} ₫ chi tiêu`, null, null, m);
+    await this.audit.log(null, 'LOYALTY_REVERSE', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: -${points} điểm (khả dụng ${c.loyaltyPoints}${c.loyaltyDebt ? `, nợ ${c.loyaltyDebt}` : ''}), -${inv.total} ₫ chi tiêu`, null, null, m);
   }
 
-  /** Hủy hóa đơn: trả lại điểm khách đã đổi để lần sau dùng tiếp. */
+  /** Hủy hóa đơn: trả lại điểm khách đã đổi (ưu tiên trừ nợ điểm trước khi cộng vào số dư khả dụng). */
   async refundRedeemed(m: EntityManager, inv: Invoice) {
-    if (!inv.customer || inv.pointsRedeemed <= 0) return;
+    if (!inv.customer || inv.customer.isAnonymous || inv.pointsRedeemed <= 0) return;
     await this.lockCustomer(m, inv.customer.id);
     const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
-    c.loyaltyPoints += inv.pointsRedeemed;
+    if (c.isAnonymous) return;
+    const next = LoyaltyEngine.applyLedgerDelta(c.loyaltyPoints, c.loyaltyDebt ?? 0, inv.pointsRedeemed);
+    c.loyaltyPoints = next.points;
+    c.loyaltyDebt = next.debt;
     await m.save(c);
-    await this.audit.log(null, 'LOYALTY_REFUND', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: trả lại ${inv.pointsRedeemed} điểm đã dùng`, null, null, m);
+    await this.audit.log(null, 'LOYALTY_REFUND', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: trả lại ${inv.pointsRedeemed} điểm đã dùng (khả dụng ${c.loyaltyPoints}${c.loyaltyDebt ? `, nợ ${c.loyaltyDebt}` : ''})`, null, null, m);
   }
 
 }
@@ -104,7 +117,8 @@ export class LoyaltyController {
     return this.svc.ofCustomer(u.customerId!);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST) @Get('loyalty/customers/:id')
+  /** Chỉ chủ salon và quầy xem điểm & tổng chi tiêu khách (chặn IDOR từ thợ, SRS §22). */
+  @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('loyalty/customers/:id')
   ofCustomer(@Param('id', ParseIntPipe) id: number) {
     return this.svc.ofCustomer(id);
   }

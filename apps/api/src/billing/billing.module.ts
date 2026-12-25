@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Module, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Module, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
-import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, Min, NotEquals } from 'class-validator';
+import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, NotEquals } from 'class-validator';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
 import { BillingService } from './billing.service';
 import { CustomerPackage, ServicePackage, Voucher } from './prepaid.entities';
@@ -10,7 +10,7 @@ import { AuthUser, BranchOf, CurrentUser, Public, Roles } from '../common/auth.d
 import { RateLimit } from '../common/rate-limit';
 import { branchScope } from '../common/branch-scope';
 import { InvoiceStatus, PaymentMethod, PromotionType, Role } from '../common/enums';
-import { vnDateString } from '../common/time';
+import { isValidVnMonth, vnDateString } from '../common/time';
 
 export class AddProductDto {
   @IsInt({ message: '$property phải là số nguyên' }) productId: number;
@@ -19,8 +19,8 @@ export class AddProductDto {
 
 export class PayDto {
   @IsIn([PaymentMethod.CASH, PaymentMethod.TRANSFER], { message: '$property phải là một trong các giá trị cho phép' }) method: PaymentMethod;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) amount: number;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) reference?: string;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) amount: number;
+  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(80) reference?: string;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) confirmed?: boolean;
 }
 
@@ -31,9 +31,9 @@ export class ReasonDto {
 }
 
 export class AdjustmentDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) description: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(200) description: string;
   /** Âm = giảm giá, dương = phụ thu (VND). */
-  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) amount: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) @Min(-1_000_000_000) @Max(1_000_000_000) amount: number;
 }
 
 export class ResolvePaymentDto {
@@ -46,9 +46,9 @@ export class RedeemPointsDto {
 }
 
 export class PromotionDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty() @MaxLength(120) name: string;
   @IsEnum(PromotionType, { message: '$property phải là giá trị hợp lệ' }) type: PromotionType;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) value: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) value: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) memberOnly?: boolean;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) firstVisitOnly?: boolean;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) serviceCategory?: string | null;
@@ -68,11 +68,11 @@ export class ApplyVoucherDto {
 }
 
 export class PackageDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(120) name: string;
   @IsInt({ message: '$property phải là số nguyên' }) serviceId: number;
   @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) sessions: number;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) price: number;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) validDays: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) price: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(3650) validDays: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
 }
 
@@ -89,6 +89,7 @@ const DESK = [Role.OWNER, Role.RECEPTIONIST];
 
 function monthRange(month?: string) {
   const m = month ?? vnDateString(new Date()).slice(0, 7);
+  if (!isValidVnMonth(m)) throw new BadRequestException('Tháng không hợp lệ (YYYY-MM)');
   const [y, mm] = m.split('-').map(Number);
   const last = new Date(Date.UTC(y, mm, 0)).getUTCDate();
   return { from: `${m}-01`, to: `${m}-${String(last).padStart(2, '0')}` };

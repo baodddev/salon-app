@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, Matches } from 'class-validator';
+import { IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { DataSource, EntityManager } from 'typeorm';
 import { Branch, BranchStatus } from './branch.entity';
 import { Employee } from '../employees/employee.entities';
@@ -15,15 +15,22 @@ import { PHONE_MSG, PHONE_RE } from '../common/validation';
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export class BranchDto {
-  @IsString() name: string;
-  @IsString() address: string;
+  @IsString() @IsNotEmpty() @MaxLength(120) name: string;
+  @IsString() @IsNotEmpty() @MaxLength(200) address: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
   @Matches(TIME) openTime: string;
   @Matches(TIME) closeTime: string;
   @IsOptional() @IsEnum(BranchStatus) status?: BranchStatus;
 }
 
-export class UpdateBranchDto extends PartialType(BranchDto) {}
+export class UpdateBranchDto {
+  @ValidateIf((_, v) => v !== undefined) @IsString() @IsNotEmpty() @MaxLength(120) name?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsString() @IsNotEmpty() @MaxLength(200) address?: string;
+  @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string | null;
+  @ValidateIf((_, v) => v !== undefined) @Matches(TIME) openTime?: string;
+  @ValidateIf((_, v) => v !== undefined) @Matches(TIME) closeTime?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsEnum(BranchStatus) status?: BranchStatus;
+}
 
 @Injectable()
 export class BranchesService {
@@ -80,8 +87,13 @@ export class BranchesService {
 
   async update(id: number, dto: UpdateBranchDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
-      const b = await this.get(id, m);
+      const b = await m.findOne(Branch, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!b) throw new NotFoundException('Không tìm thấy chi nhánh');
       const before = { name: b.name, address: b.address, phone: b.phone, openTime: b.openTime, closeTime: b.closeTime, status: b.status };
+      if (dto.status === BranchStatus.INACTIVE && b.status === BranchStatus.ACTIVE) {
+        const activeCount = await m.count(Branch, { where: { status: BranchStatus.ACTIVE } });
+        if (activeCount <= 1) throw new BusinessRuleError('BRANCH', 'Phải còn ít nhất một chi nhánh đang hoạt động');
+      }
       Object.assign(b, dto);
       this.validate(b.openTime, b.closeTime);
       const saved = await m.save(b);

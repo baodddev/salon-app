@@ -1,7 +1,7 @@
 import { BadRequestException, Body, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Post, Query } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsString, Matches, MaxLength, NotEquals } from 'class-validator';
+import { IsInt, IsNotEmpty, IsString, Matches, Max, MaxLength, Min, NotEquals } from 'class-validator';
 import { DataSource } from 'typeorm';
 import { Employee, PayrollAdjustment, WorkShift } from '../employees/employee.entities';
 import { Between } from 'typeorm';
@@ -9,7 +9,7 @@ import { AttendanceController, AttendanceService } from './attendance.module-par
 import { AttendanceRecord } from './attendance.entities';
 import { attendanceDeduction, attendanceForShift } from './attendance-calculation';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { Role } from '../common/enums';
+import { EmployeePosition, Role } from '../common/enums';
 import { AuditService } from '../common/shared.services';
 import { vnDateString, vnDayRange } from '../common/time';
 
@@ -19,7 +19,7 @@ export class AdjustmentDto {
   @IsInt({ message: '$property phải là số nguyên' }) employeeId: number;
   @Matches(MONTH, { message: 'Tháng phải có dạng YYYY-MM' }) month: string;
   /** Âm = trừ (phạt, tạm ứng), dương = cộng (thưởng, phụ cấp). */
-  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) amount: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @NotEquals(0, { message: '$property phải khác $constraint1' }) @Min(-1_000_000_000) @Max(1_000_000_000) amount: number;
   @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(200, { message: '$property không được vượt quá $constraint1 ký tự' }) description: string;
 }
 
@@ -89,19 +89,25 @@ export class PayrollService {
   }
 
   async addAdjustment(dto: AdjustmentDto, user: AuthUser) {
-    const emp = await this.ds.manager.findOneBy(Employee, { id: dto.employeeId });
-    if (!emp) throw new NotFoundException('Không tìm thấy nhân viên');
-    const a = await this.ds.manager.save(this.ds.manager.create(PayrollAdjustment, { employee: emp, month: dto.month, amount: dto.amount, description: dto.description.trim(), createdBy: user.name }));
-    await this.audit.log(user, 'PAYROLL_ADJUST', 'PayrollAdjustment', a.id, `${dto.amount > 0 ? 'Cộng' : 'Trừ'} ${Math.abs(dto.amount)} lương ${dto.month} của ${emp.fullName}: ${a.description}`);
-    return this.detail(emp.id, dto.month);
+    const empId = await this.ds.transaction(async (m) => {
+      const emp = await m.findOneBy(Employee, { id: dto.employeeId });
+      if (!emp || emp.position === EmployeePosition.OWNER) throw new NotFoundException('Không tìm thấy nhân viên');
+      const a = await m.save(m.create(PayrollAdjustment, { employee: emp, month: dto.month, amount: dto.amount, description: dto.description.trim(), createdBy: user.name }));
+      await this.audit.log(user, 'PAYROLL_ADJUST', 'PayrollAdjustment', a.id, `${dto.amount > 0 ? 'Cộng' : 'Trừ'} ${Math.abs(dto.amount)} lương ${dto.month} của ${emp.fullName}: ${a.description}`, null, null, m);
+      return emp.id;
+    });
+    return this.detail(empId, dto.month);
   }
 
   async removeAdjustment(id: number, user: AuthUser) {
-    const a = await this.ds.manager.findOneBy(PayrollAdjustment, { id });
-    if (!a) throw new NotFoundException('Không tìm thấy khoản điều chỉnh');
-    await this.ds.manager.remove(a);
-    await this.audit.log(user, 'PAYROLL_ADJUST_REMOVE', 'PayrollAdjustment', id, `Xóa khoản ${a.amount} lương ${a.month} của ${a.employee.fullName}: ${a.description}`);
-    return this.detail(a.employee.id, a.month);
+    const meta = await this.ds.transaction(async (m) => {
+      const a = await m.findOneBy(PayrollAdjustment, { id });
+      if (!a) throw new NotFoundException('Không tìm thấy khoản điều chỉnh');
+      await m.remove(a);
+      await this.audit.log(user, 'PAYROLL_ADJUST_REMOVE', 'PayrollAdjustment', id, `Xóa khoản ${a.amount} lương ${a.month} của ${a.employee.fullName}: ${a.description}`, null, null, m);
+      return { empId: a.employee.id, month: a.month };
+    });
+    return this.detail(meta.empId, meta.month);
   }
 }
 

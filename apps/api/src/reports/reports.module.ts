@@ -1,11 +1,11 @@
-import { Controller, Get, Injectable, Module, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Injectable, Module, Query } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { DataSource } from 'typeorm';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
-import { addMinutes, vnDateString, vnDayRange } from '../common/time';
+import { addMinutes, isValidVnDate, vnDateString, vnDayRange } from '../common/time';
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -21,6 +21,8 @@ export class ReportsService {
     const today = vnDateString(new Date());
     const f = from ?? today.slice(0, 8) + '01';
     const t = to ?? today;
+    if (!isValidVnDate(f) || !isValidVnDate(t)) throw new BadRequestException('Khoảng ngày không hợp lệ (YYYY-MM-DD)');
+    if (f > t) throw new BadRequestException('Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');
     return { from: f, to: t, start: vnDayRange(f).from, end: vnDayRange(t).to };
   }
 
@@ -43,12 +45,12 @@ export class ReportsService {
                                WHERE i.status='PAID' AND ii.type='PRODUCT' AND i."paidAt" >= $1 AND i."paidAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)
                                GROUP BY 1 ORDER BY revenue DESC`);
     const byEmployee = await q(`SELECT e.id, e.code, e."fullName", e.position,
-                                  COUNT(*) FILTER (WHERE c.role='LEAD_STYLIST') "leadCount",
-                                  COUNT(*) FILTER (WHERE c.role='ASSISTANT') "assistCount",
+                                  COALESCE(SUM(CASE WHEN c.amount > 0 OR c."baseAmount" > 0 THEN 1 WHEN c.amount < 0 OR c."baseAmount" < 0 THEN -1 ELSE 0 END) FILTER (WHERE c.role='LEAD_STYLIST'),0) "leadCount",
+                                  COALESCE(SUM(CASE WHEN c.amount > 0 OR c."baseAmount" > 0 THEN 1 WHEN c.amount < 0 OR c."baseAmount" < 0 THEN -1 ELSE 0 END) FILTER (WHERE c.role='ASSISTANT'),0) "assistCount",
                                   COALESCE(SUM(c."baseAmount") FILTER (WHERE c.role='LEAD_STYLIST'),0) revenue,
                                   COALESCE(SUM(c.amount),0) commission
-                                FROM commission_lines c JOIN employees e ON e.id = c."employeeId"
-                                WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR e."branchId" = $3)
+                                FROM commission_lines c JOIN employees e ON e.id = c."employeeId" JOIN invoices i ON i.id = c."invoiceId"
+                                WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)
                                 GROUP BY e.id ORDER BY revenue DESC`);
     const appts = await q(`SELECT status, source, COUNT(*) c FROM appointments WHERE "startAt" >= $1 AND "startAt" < $2 AND ($3::int IS NULL OR "branchId" = $3) GROUP BY status, source`);
     const busyHours = await q(`SELECT EXTRACT(HOUR FROM "startAt" AT TIME ZONE 'Asia/Ho_Chi_Minh')::int h, COUNT(*) c
@@ -56,8 +58,8 @@ export class ReportsService {
                                GROUP BY 1 ORDER BY 1`);
     const [exp] = await q(`SELECT COALESCE(SUM(amount),0) total FROM expenses WHERE date >= $1 AND date <= $2 AND ($3::int IS NULL OR "branchId" = $3)`, [from, to, b]);
     // Tiền cọc bị giữ lại (khách bùng/hủy muộn) là thu nhập; hoa hồng và tiền nhập hàng là chi phí chưa nằm trong `expenses`.
-    const [forfeit] = await q(`SELECT COALESCE(SUM("depositAmount"),0) total FROM appointments WHERE "depositStatus" = 'FORFEITED' AND "updatedAt" >= $1 AND "updatedAt" < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
-    const [comm] = await q(`SELECT COALESCE(SUM(amount),0) total FROM commission_lines c JOIN employees e ON e.id = c."employeeId" WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR e."branchId" = $3)`);
+    const [forfeit] = await q(`SELECT COALESCE(SUM("depositAmount"),0) total FROM appointments WHERE "depositStatus" = 'FORFEITED' AND COALESCE("forfeitedAt", "updatedAt") >= $1 AND COALESCE("forfeitedAt", "updatedAt") < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
+    const [comm] = await q(`SELECT COALESCE(SUM(c.amount),0) total FROM commission_lines c JOIN invoices i ON i.id = c."invoiceId" WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)`);
     const [purchase] = await q(`SELECT COALESCE(SUM(t.quantity * t."unitCost"),0) total FROM inventory_transactions t JOIN products p ON p.id = t."productId" WHERE t.type = 'RECEIPT' AND t."createdAt" >= $1 AND t."createdAt" < $2 AND ($3::int IS NULL OR p."branchId" = $3)`);
     // ponytail: lương cơ bản tính theo ngày (lương tháng ÷ 30 × số ngày trong kỳ), chưa tính thưởng/phạt; khớp bảng lương khi xem đúng một tháng.
     const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
@@ -65,7 +67,7 @@ export class ReportsService {
     const salaries = Math.round((n(sal.total) / 30) * days);
     const lowStock = await this.ds.query(`SELECT id, sku, name, stock, "minStock", unit FROM products WHERE active AND stock <= "minStock" AND ($1::int IS NULL OR "branchId" = $1) ORDER BY stock`, [b]);
     // shortcut: khiếu nại chưa gắn chi nhánh nên luôn tính toàn hệ thống; lọc khi Complaint có cột branchId.
-    const complaints = await this.ds.query(`SELECT status, COUNT(*) c FROM complaints GROUP BY status`);
+    const complaints = await this.ds.query(`SELECT status, COUNT(*) c FROM complaints WHERE ($1::int IS NULL OR "branchId" = $1) GROUP BY status`, [b]);
     const equipment = await this.ds.query(`SELECT id, code, name, status FROM equipment WHERE status IN ('MAINTENANCE','BROKEN') AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
 
     const count = (pred: (r: any) => boolean) => appts.filter(pred).reduce((s: number, r: any) => s + n(r.c), 0);
@@ -128,8 +130,8 @@ export class ReportsService {
                          COUNT(DISTINCT i."customerId") FILTER (WHERE NOT cu."isAnonymous") customers
                   FROM invoices i LEFT JOIN customers cu ON cu.id = i."customerId"
                   WHERE i.status='PAID' AND i."paidAt" >= $1 AND i."paidAt" < $2 GROUP BY 1) r ON r."branchId" = b.id
-       LEFT JOIN (SELECT e."branchId", SUM(cl.amount) commission
-                  FROM commission_lines cl JOIN employees e ON e.id = cl."employeeId"
+       LEFT JOIN (SELECT i."branchId", SUM(cl.amount) commission
+                  FROM commission_lines cl JOIN invoices i ON i.id = cl."invoiceId"
                   WHERE cl."earnedAt" >= $1 AND cl."earnedAt" < $2 GROUP BY 1) c ON c."branchId" = b.id
        ORDER BY b.id`,
       [start, end],
@@ -157,7 +159,7 @@ export class ReportsService {
          WHERE i.status='PAID' AND NOT cu."isAnonymous" AND i."paidAt" >= $1 AND i."paidAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)
          GROUP BY 1)
        SELECT COUNT(*) customers, COALESCE(SUM(spend),0) revenue,
-              COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM invoices p WHERE p."customerId" = period.id AND p.status='PAID' AND p."paidAt" < $1)) returning
+              COUNT(*) FILTER (WHERE EXISTS (SELECT 1 FROM invoices p WHERE p."customerId" = period.id AND p.status='PAID' AND p."paidAt" < $1)) AS "returning"
        FROM period`,
       [start, end, branchId],
     );
@@ -208,7 +210,12 @@ export class ReportsController {
 
   @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('customers')
   customers(@CurrentUser() u: AuthUser, @Query('from') from?: string, @Query('to') to?: string, @Query('branchId') branchId?: string, @Query('inactiveDays') inactiveDays?: string) {
-    return this.svc.customers(from, to, branchScope(u, branchId), inactiveDays ? Number(inactiveDays) : 60);
+    let days = 60;
+    if (inactiveDays !== undefined && inactiveDays !== '') {
+      days = Number(inactiveDays);
+      if (!Number.isInteger(days) || days < 1) throw new BadRequestException('inactiveDays phải là số nguyên dương');
+    }
+    return this.svc.customers(from, to, branchScope(u, branchId), days);
   }
 
   @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('cancellations')
@@ -222,5 +229,5 @@ export class ReportsController {
   }
 }
 
-@Module({ controllers: [ReportsController], providers: [ReportsService] })
+@Module({ controllers: [ReportsController], providers: [ReportsService], exports: [ReportsService] })
 export class ReportsModule {}
