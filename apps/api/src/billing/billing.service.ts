@@ -3,7 +3,10 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, In, Not, Raw } from 'typeorm';
 import { ServiceMaterial } from '../inventory/inventory.entities';
+import { materialQuantityForHair } from '../inventory/hair-bom';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
+import { DiscountApprovalRequest, DiscountApprovalStatus } from './discount-approval.entity';
+import { requiresDiscountApproval } from './accounting-helpers';
 import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
 import { InvoiceRules } from './invoice.rules';
@@ -17,8 +20,11 @@ import { Customer } from '../customers/customer.entity';
 import { InventoryTransaction, Product } from '../inventory/inventory.entities';
 import {
   AppointmentStatus, DepositStatus, InventoryTxType, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus,
-  ProductKind, PromotionType, SessionItemStatus, SessionStatus,
+  ProductKind, PromotionType, Role, SessionItemStatus, SessionStatus,
 } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
+import { Employee } from '../employees/employee.entities';
+import { entityRef } from '../common/value-objects';
 import { SalonService } from '../catalog/service.entity';
 import { AuthUser } from '../common/auth.decorators';
 import { assertBranch } from '../common/branch-scope';
@@ -83,7 +89,7 @@ export class BillingService {
         branch: session.branch,
         customer: session.customer,
         status: InvoiceStatus.DRAFT,
-        createdBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+        createdBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         items: done.map((i) =>
           m.create(InvoiceItem, { type: InvoiceItemType.SERVICE, refId: i.id, description: i.service.name, unitPrice: i.agreedPrice, quantity: 1, discount: 0 }),
         ),
@@ -136,6 +142,9 @@ export class BillingService {
       promos,
       serviceLines.map((l, idx) => ({ key: idx, category: sessionItems.find((s) => s.id === l.refId)?.service.category ?? '', amount: l.unitPrice * l.quantity })).filter((l) => !skip.has(l.key)),
       vnDateString(new Date()),
+      undefined,
+      undefined,
+      inv.branch?.id ?? null,
     );
     inv.items.forEach((i) => (i.discount = 0));
     serviceLines.forEach((l, idx) => (l.discount = result.discounts.get(idx) ?? 0));
@@ -174,10 +183,7 @@ export class BillingService {
       const item = inv.items.find((i) => i.id === itemId);
       if (!item) throw new NotFoundException('Không có dòng này');
       if (item.type === InvoiceItemType.SERVICE) throw new BusinessRuleError('FR-09', 'Bỏ dịch vụ ở phiên phục vụ, không xóa trực tiếp trên hóa đơn');
-      const remainingItems = inv.items.filter((i) => i.id !== itemId);
-      const nextSub = remainingItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-      const nextDisc = remainingItems.reduce((s, i) => s + i.discount, 0);
-      const nextTotal = Math.max(0, nextSub - nextDisc);
+      const { remainingItems, subtotal: nextSub, total: nextTotal } = inv.previewTotalsWithout(itemId);
       const paid = inv.paidAmount();
       if (nextSub < 0) {
         throw new BusinessRuleError('BR-06', 'Không thể bỏ dòng này vì các khoản giảm giá/đổi điểm/voucher còn lại vượt quá tổng hóa đơn');
@@ -231,7 +237,7 @@ export class BillingService {
       if (money > 0) {
         await m.save(m.create(Payment, {
           invoice: inv, method: PaymentMethod.REFUND, amount: -money, reference: `REFUND-${inv.code}-${now.getTime()}`,
-          status: PaymentStatus.SUCCEEDED, confirmedAt: now, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+          status: PaymentStatus.SUCCEEDED, confirmedAt: now, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         }));
       }
       // Giao dịch còn treo và khoản cọc đã trừ đều mất hiệu lực cùng hóa đơn.
@@ -252,7 +258,7 @@ export class BillingService {
     const lines = await m.find(CommissionLine, { where: { invoice: { id: inv.id } } });
     for (const l of lines.filter((x) => x.amount > 0 || x.baseAmount > 0)) {
       await m.save(m.create(CommissionLine, {
-        employee: { id: l.employee.id } as any, invoice: inv, invoiceItemId: l.invoiceItemId, serviceName: l.serviceName,
+        employee: entityRef<Employee>(l.employee.id), invoice: inv, invoiceItemId: l.invoiceItemId, serviceName: l.serviceName,
         role: l.role, baseAmount: -l.baseAmount, formula: `Đảo do hủy hóa đơn ${inv.code}`, amount: -l.amount, earnedAt: now,
       }));
     }
@@ -262,7 +268,7 @@ export class BillingService {
       const p = await m.findOneByOrFail(Product, { id: t.product.id });
       p.stock -= t.quantity;
       await m.save(p);
-      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
+      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: t.unitCost ?? 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null }));
     }
     if (inv.customer) {
       // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
@@ -289,6 +295,25 @@ export class BillingService {
     return this.ds.transaction(async (m) => {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
+      if (
+        user.role === Role.RECEPTIONIST
+        && dto.amount < 0
+        && requiresDiscountApproval(Math.abs(dto.amount), inv.subtotal, this.rules.discountApprovalThreshold, this.rules.discountApprovalPercent)
+      ) {
+        const req = await m.save(m.create(DiscountApprovalRequest, {
+          invoice: inv,
+          branch: inv.branch,
+          requestedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
+          amount: Math.abs(dto.amount),
+          description: dto.description.trim(),
+          status: DiscountApprovalStatus.PENDING,
+        }));
+        await this.audit.log(user, 'DISCOUNT_REQUEST', 'DiscountApprovalRequest', req.id, `Yêu cầu duyệt giảm ${req.amount} trên ${inv.code}: ${req.description}`, null, null, m);
+        throw new BusinessRuleError(
+          'APPROVAL_REQUIRED',
+          `Mức giảm ${Math.abs(dto.amount).toLocaleString('vi-VN')} ₫ vượt ngưỡng — đã tạo yêu cầu duyệt #${req.id} gửi quản lý/chủ salon`,
+        );
+      }
       const before = inv.total;
       const item = inv.addAdjustment(dto.description, dto.amount);
       await m.save(inv);
@@ -296,6 +321,21 @@ export class BillingService {
       if (dto.amount > 0) await this.reconcileDeposit(inv, inv.session, m);
       // Hóa đơn đang chờ thu mà giảm giá đúng bằng số đã thu thì hoàn tất luôn.
       return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
+    });
+  }
+
+  /** Ghi nhận tiền tip cho thợ trên hóa đơn (tách khỏi doanh thu dịch vụ). */
+  async setTip(invoiceId: number, amount: number, recipientId: number | null | undefined, user: AuthUser) {
+    if (!Number.isInteger(amount) || amount < 0) throw new BusinessRuleError('BR-06', 'Tiền tip phải là số nguyên không âm');
+    return this.ds.transaction(async (m) => {
+      const inv = await this.get(invoiceId, m);
+      assertBranch(user, inv.branch?.id);
+      if (inv.status === InvoiceStatus.CANCELLED) throw new BusinessRuleError('BR-10', 'Không thể ghi nhận tip trên hóa đơn đã hủy');
+      inv.tipAmount = amount;
+      inv.tipRecipientId = recipientId ?? null;
+      await m.update(Invoice, inv.id, { tipAmount: inv.tipAmount, tipRecipientId: inv.tipRecipientId });
+      await this.audit.log(user, 'INVOICE_TIP', 'Invoice', invoiceId, `Ghi nhận tip ${amount} ₫ trên ${inv.code}`, null, { amount, recipientId }, m);
+      return this.get(invoiceId, m);
     });
   }
 
@@ -401,7 +441,7 @@ export class BillingService {
           reference,
           status: confirmed ? PaymentStatus.SUCCEEDED : PaymentStatus.PROCESSING,
           confirmedAt: confirmed ? new Date() : null,
-          recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+          recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         }),
       );
       // Không save(inv): quan hệ payments không cascade, save sẽ gỡ khóa ngoại của giao dịch mới
@@ -471,11 +511,11 @@ export class BillingService {
         );
         for (const r of results) {
           await m.save(m.create(CommissionLine, {
-            employee: { id: r.employeeId } as any, invoice: inv, invoiceItemId: line.id, serviceName: line.description,
+            employee: entityRef<Employee>(r.employeeId), invoice: inv, invoiceItemId: line.id, serviceName: line.description,
             role: r.role, baseAmount: line.lineTotal(), formula: r.formula, amount: r.amount, earnedAt: now,
           }));
         }
-        await this.consumeMaterials(m, item.service.id, item.service.name, inv);
+        await this.consumeMaterials(m, item.service.id, item.service.name, inv, s);
       }
     }
     // Kho: trừ sản phẩm bán lẻ (BR-09)
@@ -485,7 +525,7 @@ export class BillingService {
       if (!this.rules.allowNegativeStock && p.stock < line.quantity) throw new BusinessRuleError('BR-09', `Không đủ tồn kho "${p.name}"`);
       p.stock -= line.quantity;
       await m.save(p);
-      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.SALE, quantity: -line.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code }));
+      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.SALE, quantity: -line.quantity, stockAfter: p.stock, unitCost: p.avgUnitCost ?? 0, reference: inv.code }));
     }
     // Khách hàng
     if (inv.customer && !inv.customer.isAnonymous) {
@@ -506,7 +546,7 @@ export class BillingService {
    * Trừ vật tư theo định mức của dịch vụ đã làm (FR-18). Dịch vụ đã thực hiện nên không chặn thanh toán khi kho thiếu:
    * trừ đến hết tồn và ghi nhật ký phần thiếu để chủ salon kiểm kê.
    */
-  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice) {
+  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice, session?: ServiceSession | null) {
     const mats = await m.find(ServiceMaterial, { where: { service: { id: serviceId } } });
     for (const mat of mats) {
       // Định mức khai báo theo một dòng sản phẩm; chi nhánh khác thì trừ dòng cùng mã SKU của chi nhánh đó (SL-07).
@@ -517,13 +557,19 @@ export class BillingService {
       await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [target.id]);
       const p = await m.findOneByOrFail(Product, { id: target.id });
       const reference = invoice.code;
-      const use = this.rules.allowNegativeStock ? mat.quantity : Math.min(mat.quantity, Math.max(0, p.stock));
+      const requiredQty = materialQuantityForHair(
+        mat.quantity,
+        mat.scalesWithHair ?? false,
+        session?.hairLength,
+        session?.hairThickness,
+      );
+      const use = this.rules.allowNegativeStock ? requiredQty : Math.min(requiredQty, Math.max(0, p.stock));
       if (use > 0) {
         p.stock -= use;
         await m.save(p);
-        await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.USAGE, quantity: -use, stockAfter: p.stock, unitCost: 0, reference, note: `Định mức "${serviceName}"` }));
+        await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.USAGE, quantity: -use, stockAfter: p.stock, unitCost: p.avgUnitCost ?? 0, reference, note: `Định mức "${serviceName}"${mat.scalesWithHair ? ` (${session?.hairLength ?? 'MEDIUM'}/${session?.hairThickness ?? 'NORMAL'})` : ''}` }));
       }
-      if (use < mat.quantity) await this.audit.log(null, 'MATERIAL_SHORT', 'Product', p.id, `Thiếu "${p.name}" cho "${serviceName}" (${reference}): cần ${mat.quantity}, trừ ${use}`, null, null, m);
+      if (use < requiredQty) await this.audit.log(null, 'MATERIAL_SHORT', 'Product', p.id, `Thiếu "${p.name}" cho "${serviceName}" (${reference}): cần ${requiredQty}, trừ ${use}`, null, null, m);
     }
   }
 
@@ -551,11 +597,15 @@ export class BillingService {
     return this.ds.manager.find(Promotion, { order: { id: 'DESC' } });
   }
 
-  async savePromotion(data: Partial<Promotion>, user: AuthUser, id?: number) {
+  async savePromotion(data: Partial<Promotion> & { branchId?: number | null }, user: AuthUser, id?: number) {
     const repo = this.ds.getRepository(Promotion);
     const p = id ? await repo.findOneBy({ id }) : repo.create();
     if (!p) throw new NotFoundException('Không tìm thấy khuyến mãi');
-    Object.assign(p, data);
+    const { branchId, ...rest } = data;
+    Object.assign(p, rest);
+    if (branchId !== undefined) {
+      p.branch = branchId ? entityRef<Branch>(branchId) : null;
+    }
     if (p.startDate === '') p.startDate = null;
     if (p.endDate === '') p.endDate = null;
     if (p.startDate && !isValidVnDate(p.startDate)) throw new BusinessRuleError('PROMO', 'Ngày bắt đầu không hợp lệ (YYYY-MM-DD)');

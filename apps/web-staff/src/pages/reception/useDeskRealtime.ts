@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 
 export interface DeskEvent {
-  kind: 'appointment.created' | 'appointment.checked_in' | 'session.completed';
+  kind: 'appointment.created' | 'appointment.checked_in' | 'session.completed' | 'desk.waitlist';
   eventId: string;
   operationId?: string;
   businessDate: string;

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '@salon/shared/api';
 import { dateTime, time, todayVN, vnd } from '@salon/shared/format';
+import { maskPhone } from '@salon/shared/validation';
 import { useServices } from '../../lib/data';
 import {
   DEFAULT_TABLET_STATE,
@@ -28,13 +29,6 @@ interface QueueEntry {
 
 interface BranchInfo {
   branch?: { id: number; name: string; status: string };
-}
-
-function maskPhone(phone?: string | null): string {
-  if (!phone) return '';
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length < 7) return phone;
-  return `${digits.slice(0, 3)} ••• ${digits.slice(-3)}`;
 }
 
 function formatClock(d: Date) {

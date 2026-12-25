@@ -1,15 +1,19 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '@salon/shared/api';
+import { vnd } from '@salon/shared/format';
 import { Modal } from '../../components/Overlay';
-import { Empty, ErrorAlert, Field, OkAlert, PageHead } from '../../components/ui';
+import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead } from '../../components/ui';
 import { BranchStatus, useStaffBranch, type Branch } from '../../layout/StaffLayout';
-import { useAction } from '../../lib/util';
+import { useServices } from '../../lib/data';
+import type { BranchServiceOverride, Service } from '../../lib/types';
+import { useAction, useLoad } from '../../lib/util';
 
 type Editor = { mode: 'create' } | { mode: 'view' | 'edit' | 'deactivate'; branch: Branch };
 
 export function BranchesPage() {
   const catalog = useStaffBranch();
   const [editor, setEditor] = useState<Editor | null>(null);
+  const [pricingBranch, setPricingBranch] = useState<Branch | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   function saved(branch: Branch) {
@@ -34,7 +38,8 @@ export function BranchesPage() {
                   <td>{branch.code}</td><td>{branch.name}</td><td>{branch.address}</td><td>{branch.phone ?? '—'}</td>
                   <td>{branch.openTime.slice(0, 5)}–{branch.closeTime.slice(0, 5)}</td>
                   <td>{branch.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</td>
-                  <td>
+                  <td style={{ whiteSpace: 'nowrap' }}>
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setPricingBranch(branch)}>Giá dịch vụ</button>{' '}
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditor({ mode: 'view', branch })}>Xem</button>{' '}
                     <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'edit', branch })}>Sửa</button>{' '}
                     {branch.status === 'ACTIVE' && <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'deactivate', branch })}>Ngừng hoạt động</button>}
@@ -46,6 +51,7 @@ export function BranchesPage() {
         </div>
       )}
       {editor && <BranchEditor editor={editor} onClose={() => setEditor(null)} onSaved={saved} />}
+      {pricingBranch && <BranchPricesModal branch={pricingBranch} onClose={() => setPricingBranch(null)} />}
     </div>
   );
 }
@@ -114,6 +120,110 @@ function BranchEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
         )}
         <ErrorAlert error={act.error} />
       </form>
+    </Modal>
+  );
+}
+
+function BranchPricesModal({ branch, onClose }: { branch: Branch; onClose: () => void }) {
+  const services = useServices(true);
+  const overrides = useLoad(() => api<BranchServiceOverride[]>(`/branches/${branch.id}/service-prices`), [branch.id]);
+  const [drafts, setDrafts] = useState<Record<number, string>>({});
+  const act = useAction();
+
+  const ovMap = new Map((overrides.data ?? []).map((o) => [o.service.id, o]));
+
+  async function saveRow(svc: Service, price: number | null, active: boolean) {
+    const r = await act.run(
+      () => api(`/branches/${branch.id}/service-prices/${svc.id}`, { method: 'PUT', body: { price, active } }),
+      `Đã cập nhật "${svc.name}" tại ${branch.name}`,
+    );
+    if (r) {
+      setDrafts((d) => {
+        const next = { ...d };
+        delete next[svc.id];
+        return next;
+      });
+      overrides.reload();
+    }
+  }
+
+  async function resetRow(svc: Service) {
+    const r = await act.run(
+      () => api(`/branches/${branch.id}/service-prices/${svc.id}`, { method: 'DELETE' }),
+      `Đã đưa "${svc.name}" về giá gốc`,
+    );
+    if (r) {
+      setDrafts((d) => {
+        const next = { ...d };
+        delete next[svc.id];
+        return next;
+      });
+      overrides.reload();
+    }
+  }
+
+  return (
+    <Modal title={`Bảng giá dịch vụ · ${branch.name}`} eyebrow="Để trống giá riêng để dùng giá gốc hệ thống" wide onClose={onClose} footer={<button type="button" className="btn btn-outline" onClick={onClose}>Đóng</button>}>
+      <div className="stack">
+        <ErrorAlert error={services.error ?? overrides.error ?? act.error} />
+        <OkAlert message={act.message} />
+        {(services.loading || overrides.loading) && !services.data && <Loading />}
+        {services.data && (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Dịch vụ</th><th className="num">Giá gốc</th><th className="num">Giá riêng (₫)</th><th>Mở bán</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody>
+                {services.data.map((svc) => {
+                  const ov = ovMap.get(svc.id);
+                  const val = drafts[svc.id] ?? (ov?.price != null ? String(ov.price) : '');
+                  const active = ov ? ov.active : true;
+                  return (
+                    <tr key={svc.id}>
+                      <td>{svc.name}</td>
+                      <td className="num muted small">{vnd(svc.basePrice)}</td>
+                      <td className="num">
+                        <input
+                          className="input"
+                          style={{ width: 120, textAlign: 'right' }}
+                          type="number"
+                          min={0}
+                          step={5000}
+                          placeholder={String(svc.basePrice)}
+                          value={val}
+                          onChange={(e) => setDrafts((d) => ({ ...d, [svc.id]: e.target.value }))}
+                        />
+                      </td>
+                      <td>
+                        <label className="check">
+                          <input type="checkbox" checked={active} disabled={act.busy} onChange={(e) => void saveRow(svc, val.trim() === '' ? null : Number(val), e.target.checked)} />
+                          <span className="small">{active ? 'Bán' : 'Tạm ngưng'}</span>
+                        </label>
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>
+                        <button
+                          type="button"
+                          className="btn btn-gold btn-sm"
+                          disabled={act.busy}
+                          onClick={() => void saveRow(svc, val.trim() === '' ? null : Number(val), active)}
+                        >
+                          Lưu
+                        </button>{' '}
+                        {ov && (
+                          <button type="button" className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => void resetRow(svc)}>
+                            Về gốc
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }

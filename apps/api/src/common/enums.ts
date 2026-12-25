@@ -205,3 +205,41 @@ export enum ConsultationResult {
   DECLINED = 'DECLINED',
   FOLLOW_UP = 'FOLLOW_UP',
 }
+
+export enum PasswordResetStatus {
+  PENDING = 'PENDING',
+  DONE = 'DONE',
+  REJECTED = 'REJECTED',
+}
+
+export enum ServiceAudience {
+  LONG = 'LONG',
+  SHORT = 'SHORT',
+  ALL = 'ALL',
+}
+
+export enum EquipmentKind {
+  GHE = 'GHE',
+  GUONG = 'GUONG',
+  GIUONG = 'GIUONG',
+  SAY = 'SAY',
+  HAP = 'HAP',
+  UON = 'UON',
+  XE = 'XE',
+  KHAC = 'KHAC',
+}
+
+/** Độ dài tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairLength {
+  SHORT = 'SHORT',
+  MEDIUM = 'MEDIUM',
+  LONG = 'LONG',
+  EXTRA_LONG = 'EXTRA_LONG',
+}
+
+/** Độ dày tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairThickness {
+  THIN = 'THIN',
+  NORMAL = 'NORMAL',
+  THICK = 'THICK',
+}

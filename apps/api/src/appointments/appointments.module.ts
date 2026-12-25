@@ -199,37 +199,58 @@ export class WalkInController {
   }
 }
 
+import { WalkInQueueService } from './walk-in-queue.service';
+
 @ApiTags('appointments')
 @Controller('walk-in-queue')
 @BranchOf('walk_in_queue')
 export class WalkInQueueController {
-  constructor(private readonly svc: AppointmentsService) {}
+  constructor(private readonly queue: WalkInQueueService) {}
 
   @Roles(...STAFF_DESK) @Get()
   list(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
-    return this.svc.queueList(branchScope(u, branchId));
+    return this.queue.list(branchScope(u, branchId));
   }
 
   @Roles(...STAFF_DESK) @Post()
   add(@Body() dto: QueueDto, @CurrentUser() u: AuthUser) {
-    return this.svc.queueAdd({ ...dto, branchId: branchScope(u, dto.branchId) }, u);
+    return this.queue.add({ ...dto, branchId: branchScope(u, dto.branchId) }, u);
   }
 
   @Roles(...STAFF_DESK) @Post(':id/call')
   call(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
-    return this.svc.queueCall(id, u);
+    return this.queue.call(id, u);
   }
 
   @Roles(...STAFF_DESK) @Post(':id/cancel')
   cancel(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
-    return this.svc.queueCancel(id, u);
+    return this.queue.cancel(id, u);
   }
 }
 
+import { ConfigService } from '@nestjs/config';
+import { BusinessRulesConfig } from '../common/business-rules.config';
+import { ReminderMailer } from './mailer';
+import { EmailNotificationChannel, NOTIFICATION_CHANNELS, WebhookNotificationChannel } from './notification-channel';
+import { ReminderJobService } from './reminder.service';
+import { RetentionModule } from '../operations/retention.module';
+
 @Module({
-  imports: [TypeOrmModule.forFeature([Appointment, AppointmentItem, WalkInQueueEntry, ClosedDay])],
+  imports: [TypeOrmModule.forFeature([Appointment, AppointmentItem, WalkInQueueEntry, ClosedDay]), RetentionModule],
   controllers: [AppointmentsController, WalkInController, WalkInQueueController],
-  providers: [AppointmentsService],
-  exports: [AppointmentsService],
+  providers: [
+    {
+      provide: NOTIFICATION_CHANNELS,
+      inject: [ConfigService, BusinessRulesConfig],
+      useFactory: (config: ConfigService, rules: BusinessRulesConfig) => [
+        new EmailNotificationChannel(ReminderMailer.fromEnv((key) => config.get(key))),
+        new WebhookNotificationChannel(rules.reminderWebhookUrl, rules.reminderWebhookToken),
+      ],
+    },
+    ReminderJobService,
+    AppointmentsService,
+    WalkInQueueService,
+  ],
+  exports: [AppointmentsService, ReminderJobService, WalkInQueueService],
 })
 export class AppointmentsModule {}

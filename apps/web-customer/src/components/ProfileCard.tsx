@@ -1,14 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
-import { date, todayVN } from '@salon/shared/format';
+import { date, todayVN, vnd } from '@salon/shared/format';
+import { maskPhone } from '@salon/shared/validation';
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
 import type { Customer } from '../lib/types';
-
-function maskPhone(p: string) {
-  return p.length >= 7 ? `${p.slice(0, 2)}xx xxx ${p.slice(-3)}` : p;
-}
 
 /** Hồ sơ khách: xem và cập nhật họ tên, ngày sinh (PATCH /customers/me). */
 export default function ProfileCard({ customer, onSaved }: { customer: Customer; onSaved: () => void }) {
@@ -95,6 +92,24 @@ export default function ProfileCard({ customer, onSaved }: { customer: Customer;
             <dt className="muted">{t('text078')}</dt>
             <dd>{customer.visitCount}</dd>
           </div>
+          {typeof customer.loyaltyPoints === 'number' && (
+            <div className="summary-row">
+              <dt className="muted">{language === 'vi' ? 'Điểm tích lũy' : 'Loyalty points'}</dt>
+              <dd>{customer.loyaltyPoints}</dd>
+            </div>
+          )}
+          {typeof customer.annualSpend === 'number' && (
+            <div className="summary-row">
+              <dt className="muted">{language === 'vi' ? 'Chi tiêu năm nay' : 'Annual spend'}</dt>
+              <dd>{vnd(customer.annualSpend)}</dd>
+            </div>
+          )}
+          {customer.pointsExpireAt && (
+            <div className="summary-row">
+              <dt className="muted">{language === 'vi' ? 'Hạn điểm' : 'Points expire'}</dt>
+              <dd>{date(customer.pointsExpireAt)}</dd>
+            </div>
+          )}
         </dl>
       )}
 

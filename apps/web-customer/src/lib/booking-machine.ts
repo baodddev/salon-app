@@ -1,7 +1,8 @@
 import type { Appointment, Availability, Branch, SalonInfo, Service, Slot, Stylist } from './types';
 import type { Language } from './language';
 
-export const PHONE_RE = /^0\d{9,10}$/;
+import { PHONE_RE } from '@salon/shared/validation';
+export { PHONE_RE };
 
 export type BookingField = 'branch' | 'services' | 'stylist' | 'slot' | 'fullName' | 'phone' | 'consent';
 

@@ -1,11 +1,20 @@
 import { Check, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { BusinessRuleError } from '../common/business.error';
+import { Money } from '../common/value-objects';
 import { AssignmentRole, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, PromotionType } from '../common/enums';
 import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { ServiceSession } from '../sessions/session.entities';
+
+/** Vòng đời hóa đơn (mục 4.3.2). */
+export const INVOICE_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
+  [InvoiceStatus.DRAFT]: [InvoiceStatus.PENDING, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.PENDING]: [InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.PAID]: [InvoiceStatus.CANCELLED],
+  [InvoiceStatus.CANCELLED]: [],
+};
 
 /** Hóa đơn. Tổng tiền và giá từng dòng được chốt tại thời điểm lập (BR-07). */
 @Entity('invoices')
@@ -62,6 +71,13 @@ export class Invoice extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;
 
+  /** Tiền tip khách gửi thêm cho thợ (không tính vào doanh thu dịch vụ / thuế). */
+  @Column(moneyColumn)
+  tipAmount: number;
+
+  @Column({ type: 'int', nullable: true })
+  tipRecipientId: number | null;
+
   @ManyToOne(() => Employee, { nullable: true, eager: true })
   createdBy: Employee | null;
 
@@ -71,12 +87,41 @@ export class Invoice extends BaseEntity {
   @OneToMany(() => Payment, (p) => p.invoice, { eager: true })
   payments: Payment[];
 
-  /** Tính lại tổng từ các dòng. */
+  /** Tính lại tổng từ các dòng bằng Value Object Money. */
   recalculate(): void {
-    const items = this.items ?? [];
-    this.subtotal = items.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    this.discountTotal = items.reduce((s, i) => s + i.discount, 0);
-    this.total = Math.max(0, this.subtotal - this.discountTotal);
+    const { subtotal, discountTotal, total } = Invoice.computeTotals(this.items ?? []);
+    this.subtotal = subtotal;
+    this.discountTotal = discountTotal;
+    this.total = total;
+  }
+
+  /** Xem trước tổng tiền nếu bỏ một dòng mà không làm biến đổi danh sách hiện tại. */
+  previewTotalsWithout(itemId: number): {
+    remainingItems: InvoiceItem[];
+    subtotal: number;
+    discountTotal: number;
+    total: number;
+  } {
+    const remainingItems = (this.items ?? []).filter((i) => i.id !== itemId);
+    return {
+      remainingItems,
+      ...Invoice.computeTotals(remainingItems),
+    };
+  }
+
+  private static computeTotals(items: InvoiceItem[]): {
+    subtotal: number;
+    discountTotal: number;
+    total: number;
+  } {
+    const subtotal = items.reduce((acc, i) => acc.add(Money.of(i.unitPrice * i.quantity)), Money.zero());
+    const discountTotal = items.reduce((acc, i) => acc.add(Money.of(i.discount)), Money.zero());
+    const total = subtotal.subtract(discountTotal).clampNonNegative();
+    return {
+      subtotal: subtotal.toNumber(),
+      discountTotal: discountTotal.toNumber(),
+      total: total.toNumber(),
+    };
   }
 
   paidAmount(): number {
@@ -85,6 +130,18 @@ export class Invoice extends BaseEntity {
 
   isEditable(): boolean {
     return this.status === InvoiceStatus.DRAFT || this.status === InvoiceStatus.PENDING;
+  }
+
+  canTransitionTo(next: InvoiceStatus): boolean {
+    return INVOICE_TRANSITIONS[this.status].includes(next);
+  }
+
+  transitionTo(next: InvoiceStatus, reason?: string): void {
+    if (!this.canTransitionTo(next)) {
+      throw new BusinessRuleError('LIFECYCLE', `Không thể chuyển hóa đơn từ ${this.status} sang ${next}`);
+    }
+    this.status = next;
+    if (reason) this.cancelReason = reason;
   }
 
   /**
@@ -189,6 +246,10 @@ export class Promotion extends BaseEntity {
   /** null = mọi nhóm dịch vụ. */
   @Column({ type: 'varchar', length: 40, nullable: true })
   serviceCategory: string | null;
+
+  /** null = áp dụng toàn hệ thống; có giá trị = chỉ áp dụng tại chi nhánh này. */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
 
   @Column({ type: 'date', nullable: true })
   startDate: string | null;

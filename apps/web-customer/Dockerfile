@@ -17,6 +17,16 @@ COPY <<'EOF' /etc/nginx/conf.d/default.conf
 server {
   listen 80;
   root /usr/share/nginx/html;
+  location /api/customer-assistant/stream {
+    proxy_pass http://api:3000;
+    proxy_http_version 1.1;
+    proxy_set_header Connection "";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_buffering off;
+    proxy_cache off;
+    proxy_read_timeout 120s;
+  }
   location /api/ { proxy_pass http://api:3000; proxy_set_header Host $host; proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; }
   location / { try_files $uri /index.html; }
 }

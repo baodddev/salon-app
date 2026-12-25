@@ -23,6 +23,9 @@ export class BusinessRulesConfig {
   readonly salonName: string;
   readonly hotline: string;
   readonly address: string;
+  /** Ngưỡng giảm giá thủ công (VND hoặc tỷ lệ subtotal) bắt buộc quản lý/chủ duyệt trước (maker-checker). */
+  readonly discountApprovalThreshold: number;
+  readonly discountApprovalPercent: number;
 
   constructor(config: ConfigService) {
     const num = (key: string, fallback: number, opts: { min?: number } = {}) => {
@@ -53,5 +56,7 @@ export class BusinessRulesConfig {
     this.hotline = config.get('SALON_HOTLINE', '[SỐ HOTLINE]');
     this.address = config.get('SALON_ADDRESS', '[ĐỊA CHỈ SALON]');
     this.allowNegativeStock = String(config.get('ALLOW_NEGATIVE_STOCK', 'false')) === 'true';
+    this.discountApprovalThreshold = num('DISCOUNT_APPROVAL_THRESHOLD', 200_000, { min: 0 });
+    this.discountApprovalPercent = num('DISCOUNT_APPROVAL_PERCENT', 0.2, { min: 0 });
   }
 }

@@ -57,4 +57,18 @@ export class LoyaltyEngine {
     const net = points - debt + delta;
     return net >= 0 ? { points: net, debt: 0 } : { points: 0, debt: -net };
   }
+
+  /**
+   * Đánh giá chu kỳ năm (tụt hạng theo `annualSpend` & hết hạn điểm quá `pointsExpireAt`).
+   */
+  static evaluateAnnualLoyalty(
+    state: { loyaltyPoints: number; totalSpend: number; annualSpend: number; pointsExpireAt: Date | null },
+    now: Date,
+  ): { expiredPoints: number; nextTier: LoyaltyTierInfo; resetAnnualSpend: boolean } {
+    const expiredPoints = state.pointsExpireAt && state.pointsExpireAt <= now && state.loyaltyPoints > 0
+      ? state.loyaltyPoints
+      : 0;
+    const nextTier = LoyaltyEngine.tier(state.annualSpend);
+    return { expiredPoints, nextTier, resetAnnualSpend: true };
+  }
 }

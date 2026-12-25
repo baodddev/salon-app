@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
-import { api, getToken, setToken } from './api';
+import { api, getToken, onAuthCleared, setToken } from './api';
 
-export type Role = 'OWNER' | 'DEV' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT' | 'CUSTOMER';
+export type Role = 'OWNER' | 'DEV' | 'BRANCH_MANAGER' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT' | 'CUSTOMER';
 export interface User {
   accountId: number;
   role: Role;
@@ -33,14 +33,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const unsubscribe = onAuthCleared(() => setUser(null));
     if (!getToken()) {
       setLoading(false);
-      return;
+      return unsubscribe;
     }
     api<User>('/auth/me')
       .then(setUser)
-      .catch(() => setToken(null))
+      .catch(() => {
+        setToken(null);
+        setUser(null);
+      })
       .finally(() => setLoading(false));
+    return unsubscribe;
   }, []);
 
   const login = useCallback(async (username: string, password: string) => {

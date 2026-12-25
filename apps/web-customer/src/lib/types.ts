@@ -105,6 +105,9 @@ export interface Customer {
   firstVisitPromoUsed: boolean;
   visitCount: number;
   lastVisitAt: string | null;
+  loyaltyPoints?: number;
+  annualSpend?: number;
+  pointsExpireAt?: string | null;
 }
 
 export interface InvoiceSummary {

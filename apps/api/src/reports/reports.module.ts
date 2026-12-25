@@ -6,6 +6,8 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
 import { addMinutes, isValidVnDate, vnDateString, vnDayRange } from '../common/time';
+import { prorateMonthlySalary } from '../billing/accounting-helpers';
+import { detectStaffAnomalies, forecastStockDepletion } from '../assistant/salon-intelligence';
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -32,7 +34,7 @@ export class ReportsService {
     const b = branchId;
     const q = (sql: string, params: unknown[] = [start, end, b]) => this.ds.query(sql, params);
 
-    const [rev] = await q(`SELECT COALESCE(SUM(total),0) revenue, COUNT(*) invoices, COALESCE(SUM("discountTotal"),0) discounts
+    const [rev] = await q(`SELECT COALESCE(SUM(total),0) revenue, COUNT(*) invoices, COALESCE(SUM("discountTotal"),0) discounts, COALESCE(SUM("tipAmount"),0) tips
                            FROM invoices WHERE status='PAID' AND "paidAt" >= $1 AND "paidAt" < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
     const byDay = await q(`SELECT to_char("paidAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') d, SUM(total) revenue, COUNT(*) invoices
                            FROM invoices WHERE status='PAID' AND "paidAt" >= $1 AND "paidAt" < $2 AND ($3::int IS NULL OR "branchId" = $3) GROUP BY 1 ORDER BY 1`);
@@ -61,12 +63,26 @@ export class ReportsService {
     const [forfeit] = await q(`SELECT COALESCE(SUM("depositAmount"),0) total FROM appointments WHERE "depositStatus" = 'FORFEITED' AND COALESCE("forfeitedAt", "updatedAt") >= $1 AND COALESCE("forfeitedAt", "updatedAt") < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
     const [comm] = await q(`SELECT COALESCE(SUM(c.amount),0) total FROM commission_lines c JOIN invoices i ON i.id = c."invoiceId" WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)`);
     const [purchase] = await q(`SELECT COALESCE(SUM(t.quantity * t."unitCost"),0) total FROM inventory_transactions t JOIN products p ON p.id = t."productId" WHERE t.type = 'RECEIPT' AND t."createdAt" >= $1 AND t."createdAt" < $2 AND ($3::int IS NULL OR p."branchId" = $3)`);
-    // ponytail: lương cơ bản tính theo ngày (lương tháng ÷ 30 × số ngày trong kỳ), chưa tính thưởng/phạt; khớp bảng lương khi xem đúng một tháng.
-    const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+    // Giá vốn hàng đã bán/tiêu hao (COGS) thay cho tiền nhập kho; trừ lại hoàn kho khi hủy hóa đơn.
+    const [cogsRow] = await q(
+      `SELECT COALESCE(SUM(CASE
+         WHEN t.type IN ('SALE', 'USAGE') THEN ABS(t.quantity) * t."unitCost"
+         WHEN t.type = 'ADJUSTMENT' AND t.note LIKE 'Hoàn kho%' THEN -ABS(t.quantity) * t."unitCost"
+         ELSE 0 END), 0) total
+       FROM inventory_transactions t JOIN products p ON p.id = t."productId"
+       WHERE t."createdAt" >= $1 AND t."createdAt" < $2 AND ($3::int IS NULL OR p."branchId" = $3)`,
+    );
+    // Lương cơ bản phân bổ theo ĐÚNG số ngày từng tháng lịch (28/29/30/31) trong kỳ.
     const [sal] = await this.ds.query(`SELECT COALESCE(SUM("baseSalary"),0) total FROM employees WHERE status <> 'INACTIVE' AND position <> 'OWNER' AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
-    const salaries = Math.round((n(sal.total) / 30) * days);
+    const salaries = prorateMonthlySalary(n(sal.total), from, to);
+    const [salAdj] = await this.ds.query(
+      `SELECT COALESCE(SUM(a.amount),0) total FROM payroll_adjustments a JOIN employees e ON e.id = a."employeeId"
+       WHERE a.month >= $1 AND a.month <= $2 AND ($3::int IS NULL OR e."branchId" = $3)`,
+      [from.slice(0, 7), to.slice(0, 7), b],
+    );
+    const salaryAdjustments = n(salAdj.total);
+    const cogs = Math.max(0, n(cogsRow.total));
     const lowStock = await this.ds.query(`SELECT id, sku, name, stock, "minStock", unit FROM products WHERE active AND stock <= "minStock" AND ($1::int IS NULL OR "branchId" = $1) ORDER BY stock`, [b]);
-    // shortcut: khiếu nại chưa gắn chi nhánh nên luôn tính toàn hệ thống; lọc khi Complaint có cột branchId.
     const complaints = await this.ds.query(`SELECT status, COUNT(*) c FROM complaints WHERE ($1::int IS NULL OR "branchId" = $1) GROUP BY status`, [b]);
     const equipment = await this.ds.query(`SELECT id, code, name, status FROM equipment WHERE status IN ('MAINTENANCE','BROKEN') AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
 
@@ -76,13 +92,16 @@ export class ReportsService {
       revenue: n(rev.revenue),
       invoices: n(rev.invoices),
       discounts: n(rev.discounts),
+      tips: n(rev.tips),
       expenses: n(exp.total),
       forfeitedDeposits: n(forfeit.total),
       commissions: n(comm.total),
       purchases: n(purchase.total),
+      cogs,
       salaries,
-      /** Doanh thu hóa đơn + cọc bị giữ − chi phí − hoa hồng − tiền nhập hàng − lương cơ bản. */
-      profitEstimate: n(rev.revenue) + n(forfeit.total) - n(exp.total) - n(comm.total) - n(purchase.total) - salaries,
+      salaryAdjustments,
+      /** Lợi nhuận ước tính theo COGS thực tế (không trừ dồn tiền nhập kho) và lương phân bổ theo ngày lịch + thưởng/phạt. */
+      profitEstimate: n(rev.revenue) + n(forfeit.total) - n(exp.total) - n(comm.total) - cogs - salaries - salaryAdjustments,
       appointments: {
         total: count(() => true),
         walkIn: count((r) => r.source === 'WALK_IN'),
@@ -190,6 +209,71 @@ export class ReportsService {
     const s = await this.summary(d, d, branchId);
     return { date: d, revenue: s.revenue, invoices: s.invoices, appointments: s.appointments, nextHour: addMinutes(new Date(), 60) };
   }
+
+  /** Dự báo ngày sắp hết thuốc/vật tư dựa trên tốc độ tiêu hao 30 ngày gần nhất. */
+  async stockForecast(branchId: number | null = null, windowDays = 30) {
+    const rows: any[] = await this.ds.query(
+      `SELECT p.id "productId", p.sku, p.name, p.unit, p.stock, p."minStock",
+              COALESCE((SELECT SUM(ABS(t.quantity)) FROM inventory_transactions t
+                        WHERE t."productId" = p.id AND t.type IN ('SALE', 'USAGE')
+                          AND t."createdAt" >= now() - make_interval(days => $2)), 0) AS "usedLast30Days"
+         FROM products p
+        WHERE p.active AND ($1::int IS NULL OR p."branchId" = $1)`,
+      [branchId, windowDays],
+    );
+    return forecastStockDepletion(
+      rows.map((r) => ({
+        productId: Number(r.productId),
+        sku: r.sku,
+        name: r.name,
+        unit: r.unit,
+        stock: Number(r.stock),
+        minStock: Number(r.minStock),
+        usedLast30Days: Number(r.usedLast30Days),
+      })),
+      windowDays,
+    );
+  }
+
+  /** Cảnh báo bất thường theo thợ (hủy lịch, no-show, khiếu nại, bảo hành sửa lại) trong 30 ngày. */
+  async anomalies(branchId: number | null = null) {
+    const rows: any[] = await this.ds.query(
+      `SELECT e.id "employeeId", e.code, e."fullName",
+              COUNT(DISTINCT a.id) AS "totalAppointments",
+              COUNT(DISTINCT a.id) FILTER (WHERE a.status = 'CANCELLED') AS "cancelledCount",
+              COUNT(DISTINCT a.id) FILTER (WHERE a.status = 'NO_SHOW') AS "noShowCount",
+              (SELECT COUNT(*) FROM complaints c
+                JOIN invoices inv ON inv.id = c."invoiceId"
+                JOIN service_sessions ss ON ss.id = inv."sessionId"
+                JOIN service_session_items ssi ON ssi."sessionId" = ss.id
+                JOIN service_assignments sa ON sa."itemId" = ssi.id
+                WHERE sa."employeeId" = e.id AND c."createdAt" >= now() - interval '30 days') AS "complaintCount",
+              (SELECT COUNT(DISTINCT ss2.id) FROM service_sessions ss2
+                JOIN service_session_items ssi2 ON ssi2."sessionId" = ss2.id
+                JOIN service_assignments sa2 ON sa2."itemId" = ssi2.id
+                WHERE sa2."employeeId" = e.id AND ss2."isWarrantyRework" = true
+                  AND ss2."createdAt" >= now() - interval '30 days') AS "warrantyReworkCount"
+         FROM employees e
+         LEFT JOIN appointment_items ai ON ai."leadStylistId" = e.id
+         LEFT JOIN appointments a ON a.id = ai."appointmentId" AND a."startAt" >= now() - interval '30 days'
+        WHERE e.status = 'ACTIVE' AND e.position = 'STYLIST'
+          AND ($1::int IS NULL OR e."branchId" = $1)
+        GROUP BY e.id`,
+      [branchId],
+    );
+    return detectStaffAnomalies(
+      rows.map((r) => ({
+        employeeId: Number(r.employeeId),
+        code: r.code,
+        fullName: r.fullName,
+        totalAppointments: Number(r.totalAppointments),
+        cancelledCount: Number(r.cancelledCount),
+        noShowCount: Number(r.noShowCount),
+        complaintCount: Number(r.complaintCount),
+        warrantyReworkCount: Number(r.warrantyReworkCount),
+      })),
+    );
+  }
 }
 
 @ApiTags('reports')
@@ -226,6 +310,16 @@ export class ReportsController {
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('today')
   today(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
     return this.svc.today(branchScope(u, branchId));
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('intelligence/stock-forecast')
+  stockForecast(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.stockForecast(branchScope(u, branchId));
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('intelligence/anomalies')
+  anomalies(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.anomalies(branchScope(u, branchId));
   }
 }
 

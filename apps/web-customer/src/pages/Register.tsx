@@ -3,6 +3,7 @@ import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '@salon/shared/auth';
 import { ApiError } from '@salon/shared/api';
 import { todayVN } from '@salon/shared/format';
+import { PHONE_RE } from '@salon/shared/validation';
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
 import { setFlash } from '../lib/flash';
@@ -11,7 +12,6 @@ import AuthShell from '../components/AuthShell';
 import PasswordField from '../components/PasswordField';
 import GoogleSignIn from '../components/GoogleSignIn';
 
-const PHONE_RE = /^0\d{9,10}$/;
 type Field = 'fullName' | 'phone' | 'password' | 'confirm' | 'consent' | 'otp';
 
 export default function Register() {

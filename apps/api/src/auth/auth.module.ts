@@ -16,7 +16,8 @@ import { OtpStore } from './otp';
 import { GoogleVerifier } from './google';
 import { isValidVnDate } from '../common/time';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
-import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
+import { EmployeePosition, EmployeeStatus, PasswordResetStatus, Role } from '../common/enums';
+import { PhoneNumber } from '../common/value-objects';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
 
@@ -76,7 +77,8 @@ export class ResetPasswordDto {
 }
 
 export class HandleResetRequestDto {
-  @IsIn(['DONE', 'REJECTED'], { message: '$property phải là một trong các giá trị cho phép' }) status: 'DONE' | 'REJECTED';
+  @IsIn([PasswordResetStatus.DONE, PasswordResetStatus.REJECTED], { message: '$property phải là một trong các giá trị cho phép' })
+  status: PasswordResetStatus.DONE | PasswordResetStatus.REJECTED;
 }
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
@@ -212,9 +214,10 @@ export class AuthService {
       customer.isMember = true;
       customer.memberSince = customer.memberSince ?? new Date();
       customer = await m.save(customer);
-      const acc = await m.save(
-        m.create(UserAccount, { username: dto.phone, passwordHash: await AuthService.hash(dto.password), role: Role.CUSTOMER, customer, lastLoginAt: new Date(), googleSub: google?.sub ?? null }),
-      );
+      const normalizedPhone = PhoneNumber.parse(dto.phone).toString();
+      const draftAcc = m.create(UserAccount, { username: normalizedPhone, passwordHash: await AuthService.hash(dto.password), role: Role.CUSTOMER, customer, lastLoginAt: new Date(), googleSub: google?.sub ?? null });
+      draftAcc.assertValidLink();
+      const acc = await m.save(draftAcc);
       acc.customer = customer;
       acc.employee = null;
       return this.issue(acc);
@@ -246,7 +249,9 @@ export class AuthService {
       customer.isMember = true;
       customer.memberSince = customer.memberSince ?? new Date();
       await m.save(customer);
-      const acc = await m.save(m.create(UserAccount, { username: customer.phone, passwordHash: await AuthService.hash(password), role: Role.CUSTOMER, customer, mustChangePassword: true }));
+      const draftAcc = m.create(UserAccount, { username: customer.phone, passwordHash: await AuthService.hash(password), role: Role.CUSTOMER, customer, mustChangePassword: true });
+      draftAcc.assertValidLink();
+      const acc = await m.save(draftAcc);
       await this.audit.log(user, 'ACCOUNT_CREATE', 'UserAccount', acc.id, `Liên kết tài khoản "${customer.phone}" cho khách ${customer.code} ${customer.fullName}`, null, null, m);
       return { account: { id: acc.id, username: acc.username, role: acc.role }, temporaryPassword: password };
     });
@@ -303,9 +308,11 @@ export class AuthService {
         throw new ConflictException('Tên đăng nhập đã được dùng');
       }
       const password = dto.password ?? tempPassword();
-      const acc = await m.save(m.create(UserAccount, {
+      const draftAcc = m.create(UserAccount, {
         username, passwordHash: await AuthService.hash(password), role: POSITION_ROLE[e.position], employee: e, mustChangePassword: true,
-      }));
+      });
+      draftAcc.assertValidLink();
+      const acc = await m.save(draftAcc);
       await this.audit.log(user, 'ACCOUNT_CREATE', 'UserAccount', acc.id, `Tạo tài khoản "${username}" cho ${e.code} ${e.fullName}`, null, null, m);
       return { account: { id: acc.id, username, role: acc.role }, temporaryPassword: password };
     });
@@ -350,7 +357,10 @@ export class AuthService {
   // ---------------------------------------------------------------- Yêu cầu cấp lại mật khẩu khách (lễ tân)
 
   async listResetRequests(status?: string) {
-    const list = await this.resets.find({ where: status ? { status } : {}, order: { createdAt: 'DESC' }, take: 100 });
+    const validStatus = status && Object.values(PasswordResetStatus).includes(status as PasswordResetStatus)
+      ? (status as PasswordResetStatus)
+      : undefined;
+    const list = await this.resets.find({ where: validStatus ? { status: validStatus } : {}, order: { createdAt: 'DESC' }, take: 100 });
     const accs = list.length ? await this.accounts.find({ where: { username: In(list.map((r) => r.phone)), role: Role.CUSTOMER } }) : [];
     return list.map((r) => {
       const a = accs.find((x) => x.username === r.phone);
@@ -362,9 +372,9 @@ export class AuthService {
     return this.ds.transaction(async (m) => {
       const r = await m.findOne(PasswordResetRequest, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!r) throw new NotFoundException('Không tìm thấy yêu cầu');
-      if (r.status !== 'PENDING') throw new ConflictException('Yêu cầu đã được xử lý');
+      if (r.status !== PasswordResetStatus.PENDING) throw new ConflictException('Yêu cầu đã được xử lý');
       let result: { username: string; temporaryPassword: string } | null = null;
-      if (dto.status === 'DONE') {
+      if (dto.status === PasswordResetStatus.DONE) {
         const acc = await m.findOne(UserAccount, { where: { username: r.phone, role: Role.CUSTOMER } });
         if (!acc) throw new NotFoundException('Số điện thoại này chưa có tài khoản thành viên');
         result = await this.resetPassword(acc.id, {}, user, m);

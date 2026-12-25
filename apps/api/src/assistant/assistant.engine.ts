@@ -6,6 +6,8 @@
 export type AssistantIntent =
   | 'REVENUE_TODAY'
   | 'LOW_STOCK'
+  | 'STOCK_FORECAST'
+  | 'ANOMALY_ALERTS'
   | 'FREE_CHAIRS'
   | 'PENDING_LEAVES'
   | 'TODAY_APPOINTMENTS'
@@ -278,6 +280,8 @@ export function parseCommand(raw: string, todayVn: string, services: ServiceOpti
   if (!norm) return { intent: 'HELP', confidence: 0, entities };
 
   // Slash commands tường minh -> confidence 1.0
+  if (/^(du-bao-?kho|forecast)/.test(norm)) return { intent: 'STOCK_FORECAST', confidence: 1, entities };
+  if (/^(bat-?thuong|anomal)/.test(norm)) return { intent: 'ANOMALY_ALERTS', confidence: 1, entities };
   if (/^(doanh-?thu|revenue|bao-?cao)/.test(norm)) return { intent: 'REVENUE_TODAY', confidence: 1, entities };
   if (/^(sap-?het|ton-?kho|low-?stock|kho)/.test(norm)) return { intent: 'LOW_STOCK', confidence: 1, entities };
   if (/^(ghe-?trong|ghe|chairs?)/.test(norm)) return { intent: 'FREE_CHAIRS', confidence: 1, entities };
@@ -303,6 +307,14 @@ export function parseCommand(raw: string, todayVn: string, services: ServiceOpti
   // Doanh thu / báo cáo
   if (/\b(doanh thu|bao cao|tong ket|ban duoc|so sanh chi nhanh|cn1|cn2)\b/.test(norm)) {
     return { intent: 'REVENUE_TODAY', confidence: 0.92, entities };
+  }
+
+  // Dự báo hết thuốc / vật tư & cảnh báo bất thường
+  if (/\b(du bao|khi nao het|toc do tieu hao|het thuoc)\b/.test(norm)) {
+    return { intent: 'STOCK_FORECAST', confidence: 0.94, entities };
+  }
+  if (/\b(bat thuong|canh bao tho|huy dot bien|khieu nai nhieu|bao hanh nhieu)\b/.test(norm)) {
+    return { intent: 'ANOMALY_ALERTS', confidence: 0.94, entities };
   }
 
   // Hàng sắp hết / kho

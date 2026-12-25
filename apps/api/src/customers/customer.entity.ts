@@ -44,6 +44,17 @@ export class Customer extends BaseEntity {
   @Column(moneyColumn)
   totalSpend: number;
 
+  /** Chi tiêu trong chu kỳ năm hiện tại (phục vụ xét giữ/tụt hạng hàng năm). */
+  @Column(moneyColumn)
+  annualSpend: number;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  tierEvaluatedAt: Date | null;
+
+  /** Hạn sử dụng điểm hiện tại (làm mới +12 tháng mỗi lần khách phát sinh giao dịch). */
+  @Column({ type: 'timestamptz', nullable: true })
+  pointsExpireAt: Date | null;
+
   /** Số lần bùng lịch (BR-20). */
   @Column({ default: 0 })
   noShowCount: number;

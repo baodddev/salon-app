@@ -32,14 +32,14 @@ export interface VisibleNavGroup {
   items: NavItem[];
 }
 
-const DESK: Role[] = ['OWNER', 'RECEPTIONIST'];
+const DESK: Role[] = ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 const OWNER: Role[] = ['OWNER'];
 const SYSTEM: Role[] = ['OWNER', 'DEV'];
-const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST'];
+const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 const CRAFT: Role[] = ['STYLIST', 'ASSISTANT'];
-const PAID: Role[] = ['RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
-const CONSULT: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST'];
-const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const PAID: Role[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const CONSULT: Role[] = ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST'];
+const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 
 /** Nhóm menu thanh bên theo nghiệp vụ; các mục con hiện thành tab ngang trong trang. */
 export const NAV_GROUPS: NavGroup[] = [
@@ -81,6 +81,7 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: 'customers',
     items: [
       { to: '/khach-hang', label: 'Khách hàng', roles: DESK },
+      { to: '/cham-soc-quay-lai', label: 'Chăm sóc & Waitlist', roles: DESK },
       { to: '/tu-van', label: 'Tư vấn', roles: CONSULT },
       { to: '/khieu-nai', label: 'Khiếu nại', roles: DESK },
       { to: '/danh-gia', label: 'Đánh giá', roles: OWNER },
@@ -92,6 +93,8 @@ export const NAV_GROUPS: NavGroup[] = [
     icon: 'finance',
     items: [
       { to: '/hoa-don', label: 'Hóa đơn', roles: DESK },
+      { to: '/chot-ket', label: 'Chốt két tiền mặt', roles: DESK },
+      { to: '/duyet-giam-gia', label: 'Duyệt giảm giá', roles: DESK },
       { to: '/hoa-hong', label: 'Hoa hồng', roles: OWNER },
       { to: '/luong', label: 'Bảng lương', roles: OWNER },
       { to: '/chi-phi', label: 'Chi phí vận hành', roles: OWNER },
@@ -179,6 +182,6 @@ export function userInitials(name: string): string {
 export function homeOf(role: Role): string {
   if (role === 'OWNER') return '/tong-quan';
   if (role === 'DEV') return '/tai-khoan';
-  if (role === 'RECEPTIONIST') return '/lich-hom-nay';
+  if (role === 'BRANCH_MANAGER' || role === 'RECEPTIONIST') return '/lich-hom-nay';
   return '/ngay-cua-toi';
 }

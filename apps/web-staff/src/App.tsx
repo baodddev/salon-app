@@ -22,6 +22,9 @@ import { SessionsPage } from './pages/reception/SessionsPage';
 import { WalkInQueuePage } from './pages/reception/WalkInQueuePage';
 import { InvoicesPage } from './pages/reception/InvoicesPage';
 import { InvoiceDetail } from './pages/reception/InvoiceDetail';
+import { CashDrawerPage } from './pages/reception/CashDrawerPage';
+import { DiscountApprovalsPage } from './pages/reception/DiscountApprovalsPage';
+import { RetentionPage } from './pages/reception/RetentionPage';
 import { CustomersPage } from './pages/reception/CustomersPage';
 import { ComplaintsPage } from './pages/reception/ComplaintsPage';
 import { InventoryPage } from './pages/reception/InventoryPage';
@@ -82,6 +85,9 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/hang-cho-walk-in', roles: DESK, el: <WalkInQueuePage />, title: 'Hàng chờ walk-in' },
   { path: '/hoa-don', roles: DESK, el: <InvoicesPage />, title: 'Hóa đơn' },
   { path: '/hoa-don/:id', roles: DESK, el: <InvoiceDetail />, title: 'Hóa đơn' },
+  { path: '/chot-ket', roles: DESK, el: <CashDrawerPage />, title: 'Chốt két tiền mặt' },
+  { path: '/duyet-giam-gia', roles: DESK, el: <DiscountApprovalsPage />, title: 'Duyệt giảm giá' },
+  { path: '/cham-soc-quay-lai', roles: DESK, el: <RetentionPage />, title: 'Chăm sóc & Waitlist' },
   { path: '/khach-hang', roles: DESK, el: <CustomersPage />, title: 'Khách hàng' },
   { path: '/tu-van', roles: CONSULT, el: <ConsultationsPage />, title: 'Tư vấn' },
   { path: '/khieu-nai', roles: DESK, el: <ComplaintsPage />, title: 'Khiếu nại' },

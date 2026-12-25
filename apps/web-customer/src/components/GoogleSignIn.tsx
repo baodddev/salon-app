@@ -1,11 +1,11 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@salon/shared/api';
 import { useAuth, type User } from '@salon/shared/auth';
+import { PHONE_RE } from '@salon/shared/validation';
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
 
 const CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined;
-const PHONE_RE = /^0\d{9,10}$/;
 
 type Gis = {
   accounts: {

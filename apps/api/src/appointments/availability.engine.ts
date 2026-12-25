@@ -1,4 +1,5 @@
-import { addMinutes, minutesOf, overlaps, vnDateTime, vnTimeString } from '../common/time';
+import { addMinutes, minutesOf, vnDateTime, vnTimeString } from '../common/time';
+import { TimeRange } from '../common/value-objects';
 
 export interface EngineService {
   id: number;
@@ -7,6 +8,9 @@ export interface EngineService {
   needsAssistant: boolean;
   /** 0 = cần thợ phụ suốt dịch vụ */
   assistantMinutes: number;
+  /** Khoảng chờ ngấm thuốc mà thợ chính được giải phóng để xen kẽ khách khác. */
+  processingStartMin?: number;
+  processingDurationMin?: number;
   bookable: boolean;
   /** Loại thiết bị bắt buộc (BR-14), null = không cần. */
   equipmentKind?: string | null;
@@ -38,6 +42,8 @@ export interface PlannedItem {
   end: Date;
   assistantStart: Date | null;
   assistantEnd: Date | null;
+  processingStart: Date | null;
+  processingEnd: Date | null;
 }
 
 export interface SlotResult {
@@ -119,7 +125,8 @@ export class AvailabilityEngine {
         lastReason = fail('BR-02', `${lead.name} không trong ca làm việc`);
         continue;
       }
-      if (lead.busy.some((b) => overlaps(start, end, b.start, b.end))) {
+      const leadSegments = this.leadActiveSegments(start);
+      if (lead.busy.some((b) => leadSegments.some((seg) => seg.overlaps(TimeRange.of(b.start, b.end))))) {
         lastReason = fail('BR-01', `${lead.name} đã có lịch`);
         continue;
       }
@@ -140,7 +147,8 @@ export class AvailabilityEngine {
     const dayStart = vnDateTime(this.input.date, '00:00').getTime();
     const s0 = Math.floor((start.getTime() - dayStart) / 60000);
     const e0 = Math.ceil((end.getTime() - dayStart) / 60000);
-    return this.inShift(a, s0, e0) && !a.busy.some((b) => overlaps(start, end, b.start, b.end));
+    const requested = TimeRange.of(start, end);
+    return this.inShift(a, s0, e0) && !a.busy.some((b) => requested.overlaps(TimeRange.of(b.start, b.end)));
   }
 
   /** Từng stylist đủ chuyên môn có nhận được khung giờ này không (dùng khi khách muốn đổi thợ). */
@@ -168,7 +176,8 @@ export class AvailabilityEngine {
       if (kind) {
         const eq = this.input.equipment?.[kind];
         if (!eq || eq.units === 0) return `${eq?.name ?? kind} đang hỏng hoặc bảo trì, chưa nhận "${sv.name}"`;
-        const inWindow = eq.busy.filter((b) => overlaps(cursor, end, b.start, b.end));
+        const slotRange = TimeRange.of(cursor, end);
+        const inWindow = eq.busy.filter((b) => slotRange.overlaps(TimeRange.of(b.start, b.end)));
         // Số lịch dùng đồng thời lớn nhất chỉ đổi ở đầu khung hoặc đầu một khoảng bận.
         const peak = Math.max(
           ...[cursor, ...inWindow.map((b) => b.start)]
@@ -196,12 +205,43 @@ export class AvailabilityEngine {
     return e.shifts.some((sh) => startMin >= sh.start && endMin <= sh.end);
   }
 
+  /** Tính các đoạn thời gian thợ chính thực sự đứng làm (loại trừ khoảng chờ ngấm thuốc). */
+  private leadActiveSegments(start: Date): TimeRange[] {
+    const segments: TimeRange[] = [];
+    let cursor = start;
+    for (const sv of this.input.services) {
+      const end = addMinutes(cursor, sv.durationMinutes);
+      const pGap = this.processingWindow(cursor, end, sv);
+      if (!pGap) {
+        segments.push(TimeRange.of(cursor, end));
+      } else {
+        if (pGap.start > cursor) segments.push(TimeRange.of(cursor, pGap.start));
+        if (end > pGap.end) segments.push(TimeRange.of(pGap.end, end));
+      }
+      cursor = end;
+    }
+    return segments;
+  }
+
+  private processingWindow(start: Date, end: Date, sv: EngineService): { start: Date; end: Date } | null {
+    const pStart = Math.max(0, sv.processingStartMin ?? 0);
+    const pDur = Math.max(0, sv.processingDurationMin ?? 0);
+    if (pDur <= 0 || pStart >= sv.durationMinutes) return null;
+    const clampedEndOffset = Math.min(sv.durationMinutes, pStart + pDur);
+    if (clampedEndOffset <= pStart) return null;
+    const ps = addMinutes(start, pStart);
+    const pe = addMinutes(start, clampedEndOffset);
+    if (ps >= end || pe <= start) return null;
+    return { start: ps, end: pe };
+  }
+
   private planWithAssistants(lead: EngineEmployee, start: Date): PlannedItem[] | null {
     const plan: PlannedItem[] = [];
     let cursor = start;
     const taken: { id: number; start: Date; end: Date }[] = [];
     for (const sv of this.input.services) {
       const itemEnd = addMinutes(cursor, sv.durationMinutes);
+      const pGap = this.processingWindow(cursor, itemEnd, sv);
       let assistantId: number | null = null;
       let aStart: Date | null = null;
       let aEnd: Date | null = null;
@@ -210,18 +250,29 @@ export class AvailabilityEngine {
         aEnd = addMinutes(cursor, sv.assistantMinutes > 0 ? Math.min(sv.assistantMinutes, sv.durationMinutes) : sv.durationMinutes);
         const s0 = minutesOf(vnTimeString(aStart));
         const e0 = s0 + Math.round((aEnd.getTime() - aStart.getTime()) / 60000);
+        const assistRange = TimeRange.of(aStart, aEnd);
         const found = this.input.assistants.find(
           (a) =>
             a.active &&
             this.inShift(a, s0, e0) &&
-            !a.busy.some((b) => overlaps(aStart!, aEnd!, b.start, b.end)) &&
-            !taken.some((t) => t.id === a.id && overlaps(aStart!, aEnd!, t.start, t.end)),
+            !a.busy.some((b) => assistRange.overlaps(TimeRange.of(b.start, b.end))) &&
+            !taken.some((t) => t.id === a.id && assistRange.overlaps(TimeRange.of(t.start, t.end))),
         );
         if (!found) return null;
         assistantId = found.id;
         taken.push({ id: found.id, start: aStart, end: aEnd });
       }
-      plan.push({ serviceId: sv.id, leadId: lead.id, assistantId, start: cursor, end: itemEnd, assistantStart: aStart, assistantEnd: aEnd });
+      plan.push({
+        serviceId: sv.id,
+        leadId: lead.id,
+        assistantId,
+        start: cursor,
+        end: itemEnd,
+        assistantStart: aStart,
+        assistantEnd: aEnd,
+        processingStart: pGap?.start ?? null,
+        processingEnd: pGap?.end ?? null,
+      });
       cursor = itemEnd;
     }
     return plan;

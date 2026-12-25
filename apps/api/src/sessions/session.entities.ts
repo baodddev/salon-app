@@ -1,11 +1,21 @@
 import { Column, Entity, Index, ManyToOne, OneToMany, OneToOne, JoinColumn } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
-import { AssignmentRole, CommissionMode, SessionItemStatus, SessionStatus } from '../common/enums';
+import { BusinessRuleError } from '../common/business.error';
+import { AssignmentRole, CommissionMode, HairLength, HairThickness, SessionItemStatus, SessionStatus } from '../common/enums';
 import { Appointment } from '../appointments/appointment.entities';
 import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { SalonService } from '../catalog/service.entity';
+
+/** Vòng đời phiên phục vụ. */
+export const SESSION_TRANSITIONS: Record<SessionStatus, SessionStatus[]> = {
+  [SessionStatus.OPEN]: [SessionStatus.IN_SERVICE, SessionStatus.AWAITING_PAYMENT, SessionStatus.CANCELLED],
+  [SessionStatus.IN_SERVICE]: [SessionStatus.AWAITING_PAYMENT, SessionStatus.CANCELLED],
+  [SessionStatus.AWAITING_PAYMENT]: [SessionStatus.COMPLETED, SessionStatus.IN_SERVICE, SessionStatus.CANCELLED],
+  [SessionStatus.COMPLETED]: [SessionStatus.AWAITING_PAYMENT],
+  [SessionStatus.CANCELLED]: [],
+};
 
 /** Phiên phục vụ (ServiceSession): tạo khi check-in hoặc tiếp nhận walk-in. */
 @Entity('service_sessions')
@@ -41,6 +51,23 @@ export class ServiceSession extends BaseEntity {
   @Column({ type: 'varchar', length: 20, nullable: true })
   chair: string | null;
 
+  /** Thông số tóc tại phiên này để tính định mức hóa chất động. */
+  @Column({ type: 'enum', enum: HairLength, default: HairLength.MEDIUM })
+  hairLength: HairLength;
+
+  @Column({ type: 'enum', enum: HairThickness, default: HairThickness.NORMAL })
+  hairThickness: HairThickness;
+
+  /** Đánh dấu phiên bảo hành / sửa lại (0đ, vẫn chiếm thợ/ghế và trừ vật tư). */
+  @Column({ default: false })
+  isWarrantyRework: boolean;
+
+  @Column({ type: 'int', nullable: true })
+  warrantyOriginalSessionId: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  warrantyReason: string | null;
+
   @OneToMany(() => ServiceSessionItem, (i) => i.session, { cascade: true, eager: true })
   items: ServiceSessionItem[];
 
@@ -50,6 +77,17 @@ export class ServiceSession extends BaseEntity {
 
   isEditable(): boolean {
     return [SessionStatus.OPEN, SessionStatus.IN_SERVICE].includes(this.status);
+  }
+
+  canTransitionTo(next: SessionStatus): boolean {
+    return SESSION_TRANSITIONS[this.status].includes(next);
+  }
+
+  transitionTo(next: SessionStatus): void {
+    if (!this.canTransitionTo(next)) {
+      throw new BusinessRuleError('LIFECYCLE', `Không thể chuyển phiên phục vụ từ ${this.status} sang ${next}`);
+    }
+    this.status = next;
   }
 }
 

@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import { vnDateString } from '../common/time';
 
-type Kind = 'appointment.created' | 'appointment.checked_in' | 'session.completed';
+type Kind = 'appointment.created' | 'appointment.checked_in' | 'session.completed' | 'desk.waitlist';
 type AppointmentRef = { id: number; startAt: Date; branch: { id: number } };
 type SessionRef = { id: number; appointment?: AppointmentRef | null; branch: { id: number }; createdAt: Date; startedAt?: Date | null };
 type DeskAccount = { id: number; role: 'OWNER' | 'RECEPTIONIST' | 'BRANCH_MANAGER'; branchId: number | null; tokenVersion: number };
@@ -53,6 +53,30 @@ export class DeskEvents {
       }
     } catch (error) {
       this.logger.warn(`Không thể gửi sự kiện ${kind}: ${error instanceof Error ? error.name : 'Error'}`);
+    }
+  }
+
+  /** Thông báo ẩn danh cho lễ tân khi khách bấm yêu cầu gặp nhân viên từ Trợ lý AI (không gửi PII/nội dung chat). */
+  async publishHandoff(branchId: number | null, isLoggedIn: boolean) {
+    try {
+      if (!this.server) return;
+      const sockets = [...this.server.of('/').sockets.values()];
+      if (!sockets.length) return;
+      const allowed = await this.allowed([...new Set(sockets.map((socket) => Number(socket.data.accountId)))]);
+      const event = {
+        eventId: randomUUID(),
+        kind: 'customer.handoff_requested',
+        branchId,
+        isLoggedIn,
+        at: new Date().toISOString(),
+      };
+      for (const socket of sockets) {
+        const account = allowed.get(socket.data.accountId);
+        if (!account || socket.data.expires <= Date.now() || (socket.data.tokenVersion ?? 0) !== account.tokenVersion) socket.disconnect(true);
+        else if (!branchId || account.role === 'OWNER' || account.branchId === branchId) socket.emit('desk.handoff', event);
+      }
+    } catch (error) {
+      this.logger.warn(`Không thể gửi sự kiện handoff: ${error instanceof Error ? error.name : 'Error'}`);
     }
   }
 }

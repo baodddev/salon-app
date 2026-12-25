@@ -14,6 +14,7 @@ import ChangePassword from './pages/ChangePassword';
 import Policy from './pages/Policy';
 import NotFound from './pages/NotFound';
 import Notifier from './components/Notifier';
+import CustomerChatWidget from './components/CustomerChatWidget';
 import { FORCE_CHANGE_PATH } from './pages/Login';
 import { useLanguage } from './lib/language';
 
@@ -66,6 +67,7 @@ export default function App() {
       </main>
       <SiteFooter />
       <Notifier />
+      <CustomerChatWidget />
     </div>
   );
 }

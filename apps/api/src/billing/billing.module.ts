@@ -3,6 +3,9 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
 import { IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, Max, MaxLength, Min, NotEquals } from 'class-validator';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
+import { CashDrawerShift } from './cash-drawer.entity';
+import { DiscountApprovalRequest, DiscountApprovalStatus } from './discount-approval.entity';
+import { FinanceControlsService } from './finance-controls.service';
 import { BillingService } from './billing.service';
 import { CustomerPackage, ServicePackage, Voucher } from './prepaid.entities';
 import { PrepaidService } from './prepaid.service';
@@ -52,6 +55,7 @@ export class PromotionDto {
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) memberOnly?: boolean;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) firstVisitOnly?: boolean;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) serviceCategory?: string | null;
+  @IsOptional() @IsInt() branchId?: number | null;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) startDate?: string | null;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) endDate?: string | null;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) active?: boolean;
@@ -79,10 +83,35 @@ export class PackageDto {
 export class UpdatePackageDto extends PartialType(PackageDto) {}
 
 export class VoucherDto {
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(1000, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) value: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(1000, { message: '$property lớn hơn hoặc bằng $constraint1' }) value: number;
   /** Ngày cuối còn dùng được, "YYYY-MM-DD". */
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: '$property phải có dạng YYYY-MM-DD' }) expiresOn: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) @MaxLength(200, { message: '$property tối đa $constraint1 ký tự' }) note?: string;
+}
+
+export class TipDto {
+  @IsInt() @Min(0) @Max(100_000_000) amount: number;
+  @IsOptional() @IsInt() recipientId?: number | null;
+}
+
+export class OpenCashDrawerDto {
+  @IsOptional() @IsInt() branchId?: number;
+  @IsInt() @Min(0) @Max(1_000_000_000) openingFloat: number;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class CloseCashDrawerDto {
+  @IsInt() @Min(0) @Max(1_000_000_000) actualCash: number;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class ReviewCashDrawerDto {
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
+}
+
+export class DecideDiscountApprovalDto {
+  @IsBoolean() approve: boolean;
+  @IsOptional() @IsString() @MaxLength(500) note?: string;
 }
 
 const DESK = [Role.OWNER, Role.RECEPTIONIST];
@@ -98,7 +127,11 @@ function monthRange(month?: string) {
 @ApiTags('billing')
 @Controller()
 export class BillingController {
-  constructor(private readonly svc: BillingService, private readonly prepaid: PrepaidService) {}
+  constructor(
+    private readonly svc: BillingService,
+    private readonly prepaid: PrepaidService,
+    private readonly finance: FinanceControlsService,
+  ) {}
 
   @Roles(...DESK) @Get('invoices')
   list(@CurrentUser() u: AuthUser, @Query('date') date?: string, @Query('status') status?: InvoiceStatus, @Query('branchId') branchId?: string) {
@@ -123,6 +156,41 @@ export class BillingController {
   @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/adjustments')
   adjust(@Param('id', ParseIntPipe) id: number, @Body() dto: AdjustmentDto, @CurrentUser() u: AuthUser) {
     return this.svc.addAdjustment(id, dto, u);
+  }
+
+  @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/tip')
+  setTip(@Param('id', ParseIntPipe) id: number, @Body() dto: TipDto, @CurrentUser() u: AuthUser) {
+    return this.svc.setTip(id, dto.amount, dto.recipientId, u);
+  }
+
+  @Roles(...DESK) @Get('cash-drawer')
+  listCashShifts(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.finance.listShifts(branchScope(u, branchId));
+  }
+
+  @Roles(...DESK) @Post('cash-drawer/open')
+  openCashShift(@Body() dto: OpenCashDrawerDto, @CurrentUser() u: AuthUser) {
+    return this.finance.openShift(dto, u);
+  }
+
+  @Roles(...DESK) @Post('cash-drawer/:id/close')
+  closeCashShift(@Param('id', ParseIntPipe) id: number, @Body() dto: CloseCashDrawerDto, @CurrentUser() u: AuthUser) {
+    return this.finance.closeShift(id, dto, u);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Post('cash-drawer/:id/review')
+  reviewCashShift(@Param('id', ParseIntPipe) id: number, @Body() dto: ReviewCashDrawerDto, @CurrentUser() u: AuthUser) {
+    return this.finance.reviewShift(id, dto.note, u);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST) @Get('discount-approvals')
+  listDiscountApprovals(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string, @Query('status') status?: DiscountApprovalStatus) {
+    return this.finance.listDiscountApprovals(branchScope(u, branchId), status);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Post('discount-approvals/:id/decide')
+  decideDiscountApproval(@Param('id', ParseIntPipe) id: number, @Body() dto: DecideDiscountApprovalDto, @CurrentUser() u: AuthUser) {
+    return this.finance.decideDiscountApproval(id, dto.approve, dto.note, u);
   }
 
   @Roles(...DESK) @BranchOf('invoices') @Post('invoices/:id/items/:itemId/remove')
@@ -227,9 +295,9 @@ export class BillingController {
 }
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Invoice, InvoiceItem, Payment, Promotion, CommissionLine, ServicePackage, CustomerPackage, Voucher])],
+  imports: [TypeOrmModule.forFeature([Invoice, InvoiceItem, Payment, Promotion, CommissionLine, ServicePackage, CustomerPackage, Voucher, CashDrawerShift, DiscountApprovalRequest])],
   controllers: [BillingController],
-  providers: [BillingService, PrepaidService],
-  exports: [BillingService],
+  providers: [BillingService, PrepaidService, FinanceControlsService],
+  exports: [BillingService, FinanceControlsService],
 })
 export class BillingModule {}

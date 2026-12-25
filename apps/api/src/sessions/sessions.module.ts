@@ -17,7 +17,7 @@ import { Customer } from '../customers/customer.entity';
 import { AuthUser, BranchOf, CurrentUser, Roles } from '../common/auth.decorators';
 import { assertBranch, branchScope } from '../common/branch-scope';
 import { AppointmentItem } from '../appointments/appointment.entities';
-import { AppointmentStatus, AssignmentRole, DESK_ROLES, EmployeePosition, Role, SessionItemStatus, SessionStatus } from '../common/enums';
+import { AppointmentStatus, AssignmentRole, DESK_ROLES, EmployeePosition, HairLength, HairThickness, Role, SessionItemStatus, SessionStatus } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { AuditService, CodeService } from '../common/shared.services';
 import { ANON_PHONE, PHONE_MSG, PHONE_RE } from '../common/validation';
@@ -62,6 +62,19 @@ export class ChairDto {
 export class ConfirmItemDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(500) confirmationNote: string;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) agreedPrice?: number;
+}
+
+export class SessionHairProfileDto {
+  @IsOptional() @IsEnum(HairLength) hairLength?: HairLength;
+  @IsOptional() @IsEnum(HairThickness) hairThickness?: HairThickness;
+}
+
+export class CreateWarrantySessionDto {
+  @IsInt() originalSessionId: number;
+  @IsString() @IsNotEmpty() @MaxLength(500) reason: string;
+  @IsOptional() @IsArray() @IsInt({ each: true }) serviceIds?: number[];
+  @IsOptional() @IsInt() leadId?: number;
+  @IsOptional() @IsString() @MaxLength(20) chair?: string | null;
 }
 
 @Injectable()
@@ -202,8 +215,8 @@ export class SessionsService {
       const item = m.create(ServiceSessionItem, {
         session: s,
         service,
-        // Chỉ quầy/chủ mới tự chốt giá khác giá niêm yết; thợ đề xuất dùng giá dịch vụ.
-        agreedPrice: isDesk ? (dto.agreedPrice ?? service.basePrice) : service.basePrice,
+        // Phiên bảo hành / sửa lại mặc định 0đ; chỉ quầy/chủ mới tự chốt giá khác giá niêm yết.
+        agreedPrice: s.isWarrantyRework ? 0 : (isDesk ? (dto.agreedPrice ?? service.basePrice) : service.basePrice),
         ...service.commissionSnapshot(),
         status: isDesk ? SessionItemStatus.CONFIRMED : SessionItemStatus.PROPOSED,
         confirmationNote: dto.confirmationNote ?? null,
@@ -410,6 +423,70 @@ export class SessionsService {
     void this.deskEvents.publish('session.completed', result.appointment, result);
     return result;
   }
+
+  /** Cập nhật thông số độ dài/độ dày tóc của phiên phục vụ để tính định mức hóa chất động. */
+  async setHairProfile(id: number, dto: SessionHairProfileDto, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      const s = await this.get(id, m);
+      this.assertParticipant(s, user);
+      if (dto.hairLength) s.hairLength = dto.hairLength;
+      if (dto.hairThickness) s.hairThickness = dto.hairThickness;
+      await m.save(s);
+      await this.audit.log(user, 'SESSION_HAIR_PROFILE', 'ServiceSession', id, `Cập nhật thông số tóc phiên ${s.code}: ${s.hairLength}/${s.hairThickness}`, null, dto, m);
+      return this.get(id, m);
+    });
+  }
+
+  /** Mở phiên bảo hành / sửa lại (0đ): vẫn giữ ghế/thợ và trừ vật tư, truy vết về phiên gốc. */
+  async createWarranty(dto: CreateWarrantySessionDto, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      const orig = await this.get(dto.originalSessionId, m);
+      assertBranch(user, orig.branch?.id);
+      if (orig.status !== SessionStatus.COMPLETED) {
+        throw new BusinessRuleError('WARRANTY', 'Chỉ tạo phiên bảo hành từ phiên đã hoàn thành');
+      }
+      const svcIds = dto.serviceIds?.length
+        ? [...new Set(dto.serviceIds)]
+        : [...new Set(orig.activeItems().map((i) => i.service.id))];
+      if (svcIds.length === 0) throw new BusinessRuleError('WARRANTY', 'Không xác định được dịch vụ bảo hành');
+      const services = await m.findBy(SalonService, { id: In(svcIds) });
+      const origLeadId = dto.leadId ?? orig.activeItems()[0]?.lead()?.employee.id;
+      const lead = origLeadId ? await m.findOne(Employee, { where: { id: origLeadId }, relations: { skills: true } }) : null;
+      if (!lead || lead.position !== EmployeePosition.STYLIST || !lead.isWorking()) {
+        throw new BusinessRuleError('BR-04', 'Cần chọn stylist đang làm việc để thực hiện bảo hành');
+      }
+      if (dto.chair && !(await freeChairs(m, orig.branch.id)).includes(dto.chair)) {
+        throw new BusinessRuleError('BR-14', `Ghế ${dto.chair} không trống hoặc đang bảo trì`);
+      }
+      const session = m.create(ServiceSession, {
+        code: await this.codes.next('BH', m),
+        appointment: null,
+        branch: orig.branch,
+        customer: orig.customer,
+        walkInName: orig.walkInName,
+        status: SessionStatus.OPEN,
+        chair: dto.chair ?? null,
+        hairLength: orig.hairLength,
+        hairThickness: orig.hairThickness,
+        isWarrantyRework: true,
+        warrantyOriginalSessionId: orig.id,
+        warrantyReason: dto.reason.trim(),
+        items: services.map((sv) =>
+          m.create(ServiceSessionItem, {
+            service: sv,
+            agreedPrice: 0,
+            ...sv.commissionSnapshot(),
+            status: SessionItemStatus.CONFIRMED,
+            confirmationNote: `Bảo hành từ ${orig.code}: ${dto.reason.trim()}`,
+            assignments: [m.create(ServiceAssignment, { employee: lead, role: AssignmentRole.LEAD_STYLIST })],
+          }),
+        ),
+      });
+      const saved = await m.save(session);
+      await this.audit.log(user, 'WARRANTY_CREATE', 'ServiceSession', saved.id, `Tạo phiên bảo hành 0đ ${saved.code} từ ${orig.code}: ${dto.reason.trim()}`, null, null, m);
+      return this.get(saved.id, m);
+    });
+  }
 }
 
 @ApiTags('sessions')
@@ -486,6 +563,16 @@ export class SessionsController {
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT) @Post(':id/complete')
   complete(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
     return this.svc.complete(id, u);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST, Role.STYLIST) @Patch(':id/hair-profile')
+  setHairProfile(@Param('id', ParseIntPipe) id: number, @Body() dto: SessionHairProfileDto, @CurrentUser() u: AuthUser) {
+    return this.svc.setHairProfile(id, dto, u);
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST) @Post('warranty')
+  createWarranty(@Body() dto: CreateWarrantySessionDto, @CurrentUser() u: AuthUser) {
+    return this.svc.createWarranty(dto, u);
   }
 }
 

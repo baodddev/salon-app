@@ -6,12 +6,15 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsO
 import { DataSource, Like } from 'typeorm';
 import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
+import { weightedAverageCost } from '../billing/accounting-helpers';
 import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { DESK_ROLES, InventoryTxType, ProductKind, Role, STAFF_ROLES } from '../common/enums';
 import { BusinessRuleError } from '../common/business.error';
 import { BusinessRulesConfig } from '../common/business-rules.config';
+import { Employee } from '../employees/employee.entities';
+import { entityRef } from '../common/value-objects';
 import { AuditService, CodeService } from '../common/shared.services';
 
 export class ProductDto {
@@ -195,9 +198,10 @@ export class InventoryService {
         const p = await m.findOneBy(Product, { id: l.productId });
         if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
         this.assertBranch(p, branch.id, branch);
+        p.avgUnitCost = weightedAverageCost(p.stock, p.avgUnitCost ?? 0, l.quantity, l.unitCost);
         p.stock += l.quantity;
         await m.save(p);
-        out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, idempotencyKey: idemKey, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null })));
+        out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, idempotencyKey: idemKey, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null })));
       }
       await this.audit.log(user, 'INVENTORY_RECEIPT', 'InventoryTransaction', ref, `Phiếu nhập ${ref} tại ${branch.name}: ${out.map((t) => `${t.product.name} +${t.quantity}`).join(', ')}`, null, { lines: dto.lines, supplierId: supplier?.id }, m);
       return { reference: ref, branch, supplier, transactions: out };
@@ -222,7 +226,7 @@ export class InventoryService {
       if (!this.rules.allowNegativeStock && p.stock + delta < 0) throw new BusinessRuleError('BR-09', `Tồn kho "${p.name}" không đủ (còn ${p.stock})`);
       p.stock += delta;
       await m.save(p);
-      const tx = await m.save(m.create(InventoryTransaction, { product: p, type: dto.type, quantity: delta, stockAfter: p.stock, unitCost: 0, note: dto.note, reference: null, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
+      const tx = await m.save(m.create(InventoryTransaction, { product: p, type: dto.type, quantity: delta, stockAfter: p.stock, unitCost: 0, note: dto.note, reference: null, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null }));
       await this.audit.log(user, 'INVENTORY_' + dto.type, 'Product', p.id, `${dto.type} "${p.name}" ${delta}: ${dto.note}`, null, null, m);
       return tx;
     });
@@ -282,7 +286,7 @@ export class InventoryService {
         applyTransfer(source, dest, l.quantity, this.rules.allowNegativeStock);
         await m.save(dest);
         await m.save(source);
-        const recordedBy = user.employeeId ? ({ id: user.employeeId } as any) : null;
+        const recordedBy = user.employeeId ? entityRef<Employee>(user.employeeId) : null;
         moves.push(await m.save(m.create(InventoryTransaction, { product: source, type: InventoryTxType.ADJUSTMENT, quantity: -l.quantity, stockAfter: source.stock, unitCost: 0, reference: ref, idempotencyKey: idemKey, note: `Chuyển kho ${from.code} → ${to.code}`, recordedBy })));
         moves.push(await m.save(m.create(InventoryTransaction, { product: dest, type: InventoryTxType.ADJUSTMENT, quantity: l.quantity, stockAfter: dest.stock, unitCost: 0, reference: ref, idempotencyKey: idemKey, note: `Nhận chuyển kho ${from.code} → ${to.code}`, recordedBy })));
       }

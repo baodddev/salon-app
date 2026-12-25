@@ -44,6 +44,16 @@ export class SalonService extends BaseEntity {
   @Column({ default: 0 })
   assistantMinutes: number;
 
+  /**
+   * Thời gian chờ ngấm thuốc (phút bắt đầu từ đầu dịch vụ & độ dài chờ).
+   * Trong khoảng [processingStartMin, processingStartMin + processingDurationMin), thợ chính rảnh để nhận khách khác (interleaving).
+   */
+  @Column({ default: 0 })
+  processingStartMin: number;
+
+  @Column({ default: 0 })
+  processingDurationMin: number;
+
   /** Quỹ hoa hồng tính trên giá thực tế, vd 0.1 = 10%. */
   @Column({ type: 'numeric', precision: 5, scale: 4, default: 0.1, transformer: { to: (v: number) => v, from: (v: string) => Number(v) } })
   commissionRate: number;
@@ -66,6 +76,10 @@ export class SalonService extends BaseEntity {
   /** Dịch vụ lớn bắt buộc đặt cọc. */
   @Column({ default: false })
   depositRequired: boolean;
+
+  /** Chu kỳ nhắc khách quay lại (ngày, vd 42 = 6 tuần dặm chân nhuộm). null = không tự nhắc. */
+  @Column({ type: 'int', nullable: true })
+  recallDays: number | null;
 
   /** Cấu hình hoa hồng hiện tại để chốt vào ServiceSessionItem. */
   commissionSnapshot() {

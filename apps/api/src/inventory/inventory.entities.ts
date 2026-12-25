@@ -34,6 +34,10 @@ export class Product extends BaseEntity {
   @Column(moneyColumn)
   price: number;
 
+  /** Giá vốn bình quân gia quyền (VND/đơn vị) cập nhật mỗi lần nhập kho, dùng tính COGS thực tế. */
+  @Column(moneyColumn)
+  avgUnitCost: number;
+
   @Column({ default: 0 })
   stock: number;
 
@@ -105,7 +109,11 @@ export class ServiceMaterial extends BaseEntity {
   @ManyToOne(() => Product, { eager: true })
   product: Product;
 
-  /** Số đơn vị sản phẩm dùng cho mỗi lượt dịch vụ. */
+  /** Số đơn vị sản phẩm dùng cho mỗi lượt dịch vụ (mức chuẩn tóc trung bình/dày vừa). */
   @Column({ type: 'int' })
   quantity: number;
+
+  /** true nếu vật tư là hóa chất tiêu hao tỷ lệ theo độ dài/dày tóc (thuốc nhuộm, oxy, tẩy...). */
+  @Column({ default: false })
+  scalesWithHair: boolean;
 }
