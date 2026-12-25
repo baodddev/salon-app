@@ -1,6 +1,6 @@
 import { Body, ConflictException, Controller, Delete, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
-import { ApiTags } from '@nestjs/swagger';
+import { ApiTags, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
@@ -18,42 +18,25 @@ import { AuditService } from '../common/shared.services';
 
 export class ServiceDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) code: string;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) name: string;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) category: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(120, { message: '$property không được vượt quá $constraint1 ký tự' }) name: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(40, { message: '$property không được vượt quá $constraint1 ký tự' }) category: string;
   @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) @Max(1_000_000_000) basePrice: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
-  @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) durationMinutes: number;
+  @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) durationMinutes: number;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) description?: string;
   @IsOptional() @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantMinutes?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) assistantMinutes?: number;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
   @IsOptional() @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantFixedFee?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) assistantFixedFee?: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
   @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
 }
 
-export class UpdateServiceDto implements Partial<ServiceDto> {
-  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(120, { message: '$property không được vượt quá $constraint1 ký tự' }) name?: string;
-  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(40, { message: '$property không được vượt quá $constraint1 ký tự' }) category?: string;
-  @ValidateIf((_, v) => v !== undefined) @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
-  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) @Max(1_000_000_000) basePrice?: number;
-  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
-  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) durationMinutes?: number;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) description?: string;
-  @ValidateIf((_, v) => v !== undefined) @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
-  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
-  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) assistantMinutes?: number;
-  @ValidateIf((_, v) => v !== undefined) @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
-  @ValidateIf((_, v) => v !== undefined) @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
-  @ValidateIf((_, v) => v !== undefined) @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
-  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) assistantFixedFee?: number;
-  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
-  @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
-}
+export class UpdateServiceDto extends PartialType(OmitType(ServiceDto, ['code'] as const)) {}
 
 export class MaterialLineDto {
   @IsInt({ message: '$property phải là số nguyên' }) productId: number;

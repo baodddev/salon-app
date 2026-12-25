@@ -1,12 +1,11 @@
 import { FormEvent, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '@salon/shared/api';
+import { PHONE_RE } from '@salon/shared/validation';
 import { useLanguage } from '../lib/language';
 import { customerError } from '../lib/errors';
 import { resolveSalonHotline, useSalonData } from '../lib/salon-data';
 import AuthShell from '../components/AuthShell';
-
-const PHONE_RE = /^0\d{9,10}$/;
 
 export default function ForgotPassword() {
   const { language, t, translateStored } = useLanguage();

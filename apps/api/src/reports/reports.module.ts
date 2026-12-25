@@ -66,7 +66,6 @@ export class ReportsService {
     const [sal] = await this.ds.query(`SELECT COALESCE(SUM("baseSalary"),0) total FROM employees WHERE status <> 'INACTIVE' AND position <> 'OWNER' AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
     const salaries = Math.round((n(sal.total) / 30) * days);
     const lowStock = await this.ds.query(`SELECT id, sku, name, stock, "minStock", unit FROM products WHERE active AND stock <= "minStock" AND ($1::int IS NULL OR "branchId" = $1) ORDER BY stock`, [b]);
-    // shortcut: khiếu nại chưa gắn chi nhánh nên luôn tính toàn hệ thống; lọc khi Complaint có cột branchId.
     const complaints = await this.ds.query(`SELECT status, COUNT(*) c FROM complaints WHERE ($1::int IS NULL OR "branchId" = $1) GROUP BY status`, [b]);
     const equipment = await this.ds.query(`SELECT id, code, name, status FROM equipment WHERE status IN ('MAINTENANCE','BROKEN') AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
 

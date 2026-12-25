@@ -25,6 +25,7 @@ import { ReportsModule, ReportsService } from '../reports/reports.module';
 import { SessionsModule, SessionsService } from '../sessions/sessions.module';
 import { normalizeVi, parseCommand, ServiceOption } from './assistant.engine';
 import { classifyWithLlm, isLlmConfigured } from './assistant.llm';
+import { fmtVnd } from '../common/format';
 
 export class AssistantQueryDto {
   @IsString()
@@ -84,8 +85,6 @@ export interface AssistantResponse {
   links?: { label: string; to: string }[];
   suggestions?: string[];
 }
-
-const fmtVnd = (v: number) => `${Math.round(v || 0).toLocaleString('vi-VN')} ₫`;
 
 function quickActionsFor(role: Role): { label: string; command: string }[] {
   if (role === Role.OWNER) {

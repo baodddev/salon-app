@@ -7,6 +7,7 @@ export type LabelMap = Record<string, { label: string; tone: Tone | string }>;
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: 'Chủ salon',
   DEV: 'Dev / Hệ thống',
+  BRANCH_MANAGER: 'Quản lý chi nhánh',
   RECEPTIONIST: 'Lễ tân',
   STYLIST: 'Stylist',
   ASSISTANT: 'Thợ phụ',
@@ -16,6 +17,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 export const POSITION_LABEL: Record<string, string> = {
   OWNER: 'Chủ salon',
   DEV: 'Dev / Hệ thống',
+  BRANCH_MANAGER: 'Quản lý chi nhánh',
   RECEPTIONIST: 'Lễ tân',
   STYLIST: 'Thợ chính',
   ASSISTANT: 'Thợ phụ',

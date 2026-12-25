@@ -13,6 +13,7 @@ import { CatalogService } from '../../catalog/catalog.module';
 import { AuthUser } from '../../common/auth.decorators';
 import { BusinessRuleError } from '../../common/business.error';
 import { BusinessRulesConfig } from '../../common/business-rules.config';
+import { fmtVnd } from '../../common/format';
 import { AppointmentStatus, Role } from '../../common/enums';
 import { addMinutes, vnDateString, vnDateTime, vnTimeString } from '../../common/time';
 import { CustomersService } from '../../customers/customers.module';
@@ -54,8 +55,6 @@ export interface QueryCallbacks {
   onStatus?: (phase: 'checking' | 'searching' | 'thinking' | 'drafting', label: string) => void;
   onDelta?: (text: string) => void;
 }
-
-const fmtVnd = (n: number) => `${Math.round(n || 0).toLocaleString('vi-VN')} ₫`;
 
 const APPT_STATUS_LABEL: Record<ChatLanguage, Record<string, string>> = {
   vi: {

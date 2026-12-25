@@ -154,8 +154,9 @@ export function buildPublicContext(input: {
   };
 }
 
+import { fmtVnd } from '../../common/format';
+
 export function serializeGroundingForLlm(ctx: PublicSalonContext, maxServices = 35): string {
-  const fmtVnd = (n: number) => `${Math.round(n).toLocaleString('vi-VN')} ₫`;
   const lines: string[] = [
     `Salon: ${ctx.info.name} | Giờ mở cửa: ${ctx.info.openTime}-${ctx.info.closeTime}`,
     `Hotline: ${ctx.info.hotline ?? 'Chưa cập nhật'} | Địa chỉ: ${ctx.info.address ?? 'Xem danh sách chi nhánh'}`,

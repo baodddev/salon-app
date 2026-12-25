@@ -46,7 +46,7 @@ export function Notifier({ branchId }: { branchId?: number }) {
       });
       if (fresh.length) setNotes((xs) => [...xs, ...fresh].slice(-5));
     }
-    const socket = branchId && (user.role === 'OWNER' || user.role === 'RECEPTIONIST')
+    const socket = branchId && (user.role === 'OWNER' || user.role === 'BRANCH_MANAGER' || user.role === 'RECEPTIONIST')
       ? io({ path: '/api/realtime', transports: ['websocket'], auth: (done) => done({ token: getToken() }) })
       : null;
     socket?.on('connect', () => dispatchDeskEvent(null));
