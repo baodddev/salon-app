@@ -233,9 +233,10 @@ import { BusinessRulesConfig } from '../common/business-rules.config';
 import { ReminderMailer } from './mailer';
 import { EmailNotificationChannel, NOTIFICATION_CHANNELS, WebhookNotificationChannel } from './notification-channel';
 import { ReminderJobService } from './reminder.service';
+import { RetentionModule } from '../operations/retention.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Appointment, AppointmentItem, WalkInQueueEntry, ClosedDay])],
+  imports: [TypeOrmModule.forFeature([Appointment, AppointmentItem, WalkInQueueEntry, ClosedDay]), RetentionModule],
   controllers: [AppointmentsController, WalkInController, WalkInQueueController],
   providers: [
     {

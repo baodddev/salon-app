@@ -37,6 +37,7 @@ export class ServiceDto {
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) assistantFixedFee?: number;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
+  @IsOptional() @IsInt() @Min(1) @Max(365) recallDays?: number | null;
   @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
 }
 

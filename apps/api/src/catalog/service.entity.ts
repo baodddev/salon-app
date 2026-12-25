@@ -77,6 +77,10 @@ export class SalonService extends BaseEntity {
   @Column({ default: false })
   depositRequired: boolean;
 
+  /** Chu kỳ nhắc khách quay lại (ngày, vd 42 = 6 tuần dặm chân nhuộm). null = không tự nhắc. */
+  @Column({ type: 'int', nullable: true })
+  recallDays: number | null;
+
   /** Cấu hình hoa hồng hiện tại để chốt vào ServiceSessionItem. */
   commissionSnapshot() {
     return { commissionRate: this.commissionRate, commissionMode: this.commissionMode, leadShare: this.leadShare, assistantFixedFee: this.assistantFixedFee };

@@ -6,7 +6,7 @@ import { Server } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import { vnDateString } from '../common/time';
 
-type Kind = 'appointment.created' | 'appointment.checked_in' | 'session.completed';
+type Kind = 'appointment.created' | 'appointment.checked_in' | 'session.completed' | 'desk.waitlist';
 type AppointmentRef = { id: number; startAt: Date; branch: { id: number } };
 type SessionRef = { id: number; appointment?: AppointmentRef | null; branch: { id: number }; createdAt: Date; startedAt?: Date | null };
 type DeskAccount = { id: number; role: 'OWNER' | 'RECEPTIONIST' | 'BRANCH_MANAGER'; branchId: number | null; tokenVersion: number };

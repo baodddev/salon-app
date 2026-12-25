@@ -21,6 +21,7 @@ import { Supplier } from './inventory/inventory.entities';
 import {
   AuditLog, CodeSequence, Complaint, ComplaintHistory, Consultation, Equipment, ExpenseRecord, MaintenanceRecord,
 } from './operations/operations.entities';
+import { RecallTask, WaitlistEntry } from './operations/retention.entities';
 
 /** Toàn bộ lớp miền được ánh xạ xuống CSDL quan hệ. */
 export const ENTITIES = [
@@ -36,6 +37,7 @@ export const ENTITIES = [
   PortfolioPhoto,
   ServicePackage, CustomerPackage, Voucher,
   CustomerChatConversation, CustomerChatMessage,
+  RecallTask, WaitlistEntry,
 ];
 
 export function dbOptions(env: Record<string, string | undefined>) {

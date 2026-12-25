@@ -22,6 +22,7 @@ import { BillingModule } from './billing/billing.module';
 import { InventoryModule } from './inventory/inventory.module';
 import { ReportsModule } from './reports/reports.module';
 import { OperationsModule } from './operations/operations.module';
+import { RetentionModule } from './operations/retention.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { AssistantModule } from './assistant/assistant.module';
@@ -56,6 +57,7 @@ import { TabletModule } from './tablet/tablet.module';
     InventoryModule,
     ReportsModule,
     OperationsModule,
+    RetentionModule,
     PayrollModule,
     RealtimeModule,
     AssistantModule,

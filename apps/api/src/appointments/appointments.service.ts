@@ -7,6 +7,7 @@ import { DeskEvents } from '../realtime/realtime.module';
 import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
 import { ReminderJobService } from './reminder.service';
+import { RetentionService } from '../operations/retention.service';
 import { SalonService } from '../catalog/service.entity';
 import { BranchServiceOverride, effectiveServicePrice } from '../catalog/branch-service-override.entity';
 import { Employee, WorkShift } from '../employees/employee.entities';
@@ -61,6 +62,7 @@ export class AppointmentsService {
     private readonly branches: BranchesService,
     private readonly deskEvents: DeskEvents,
     private readonly reminders: ReminderJobService,
+    private readonly retention: RetentionService,
   ) {}
 
   /** Có thể thay bằng đồng hồ giả trong test. */
@@ -390,6 +392,16 @@ export class AppointmentsService {
       if (settled === DepositStatus.FORFEITED) a.forfeitedAt = this.now();
       await m.save(a);
       await this.audit.log(user, 'APPOINTMENT_CANCEL', 'Appointment', id, `Hủy lịch ${a.code}: ${a.statusReason}${settled ? ` — cọc ${a.depositAmount}: ${settled === DepositStatus.REFUNDED ? 'hoàn lại khách' : 'không hoàn'}` : ''}`, null, null, m);
+      if (a.branch?.id) {
+        const matched = await this.retention.matchAfterCancellation(
+          m,
+          a.branch.id,
+          vnDateString(a.startAt),
+          (a.items ?? []).map((i) => i.service.id),
+          a.items?.[0]?.leadStylist?.id ?? null,
+        );
+        if (matched) Object.assign(a, { waitlistMatch: matched });
+      }
       return a;
     });
   }

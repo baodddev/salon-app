@@ -1,4 +1,4 @@
-import { Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe, Post } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { DataSource, EntityManager } from 'typeorm';
@@ -59,6 +59,8 @@ export class LoyaltyService {
     c.loyaltyPoints = next.points;
     c.loyaltyDebt = next.debt;
     c.totalSpend += inv.total;
+    c.annualSpend = (c.annualSpend ?? 0) + inv.total;
+    c.pointsExpireAt = new Date(Date.now() + 365 * 86400000);
     await m.save(c);
     await m.update(Invoice, inv.id, { pointsEarned: points });
     inv.pointsEarned = points;
@@ -82,6 +84,7 @@ export class LoyaltyService {
     c.loyaltyPoints = next.points;
     c.loyaltyDebt = next.debt;
     c.totalSpend = Math.max(0, c.totalSpend - inv.total);
+    c.annualSpend = Math.max(0, (c.annualSpend ?? 0) - inv.total);
     await m.save(c);
     await this.audit.log(null, 'LOYALTY_REVERSE', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: -${points} điểm (khả dụng ${c.loyaltyPoints}${c.loyaltyDebt ? `, nợ ${c.loyaltyDebt}` : ''}), -${inv.total} ₫ chi tiêu`, null, null, m);
   }
@@ -97,6 +100,32 @@ export class LoyaltyService {
     c.loyaltyDebt = next.debt;
     await m.save(c);
     await this.audit.log(null, 'LOYALTY_REFUND', 'Customer', c.id, `Hủy hóa đơn ${inv.code}: trả lại ${inv.pointsRedeemed} điểm đã dùng (khả dụng ${c.loyaltyPoints}${c.loyaltyDebt ? `, nợ ${c.loyaltyDebt}` : ''})`, null, null, m);
+  }
+
+  /** Xét lại hạng theo chu kỳ năm & thu hồi điểm hết hạn cho toàn bộ khách hàng. */
+  async evaluateAnnualTiers(now = new Date(), user?: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      const customers = await m.find(Customer, { where: { isAnonymous: false } });
+      let expiredTotal = 0;
+      let evaluated = 0;
+      for (const c of customers) {
+        if (c.anonymizedAt) continue;
+        const result = LoyaltyEngine.evaluateAnnualLoyalty(
+          { loyaltyPoints: c.loyaltyPoints, totalSpend: c.totalSpend, annualSpend: c.annualSpend ?? 0, pointsExpireAt: c.pointsExpireAt },
+          now,
+        );
+        if (result.expiredPoints > 0) {
+          c.loyaltyPoints = Math.max(0, c.loyaltyPoints - result.expiredPoints);
+          expiredTotal += result.expiredPoints;
+        }
+        c.annualSpend = 0;
+        c.tierEvaluatedAt = now;
+        await m.save(c);
+        evaluated++;
+      }
+      await this.audit.log(user ?? null, 'LOYALTY_ANNUAL_EVAL', 'Customer', null, `Xét hạng năm cho ${evaluated} khách, hết hạn ${expiredTotal} điểm`, null, { evaluated, expiredTotal }, m);
+      return { evaluated, expiredPoints: expiredTotal, evaluatedAt: now };
+    });
   }
 
 }
@@ -115,6 +144,11 @@ export class LoyaltyController {
   @Roles(Role.CUSTOMER) @Get('loyalty/me')
   me(@CurrentUser() u: AuthUser) {
     return this.svc.ofCustomer(u.customerId!);
+  }
+
+  @Roles(Role.OWNER) @Post('loyalty/evaluate-annual')
+  evaluateAnnual(@CurrentUser() u: AuthUser) {
+    return this.svc.evaluateAnnualTiers(new Date(), u);
   }
 
   /** Chỉ chủ salon và quầy xem điểm & tổng chi tiêu khách (chặn IDOR từ thợ, SRS §22). */
