@@ -13,6 +13,14 @@ interface Note {
   invoiceId?: number;
 }
 
+interface DeskHandoffEvent {
+  eventId: string;
+  kind: 'customer.handoff_requested';
+  branchId: number | null;
+  isLoggedIn: boolean;
+  at: string;
+}
+
 const POLL_MS = 15_000;
 const SHOW_MS = 10_000;
 
@@ -49,6 +57,19 @@ export function Notifier({ branchId }: { branchId?: number }) {
         : { 'appointment.created': 'Có lịch hẹn mới', 'appointment.checked_in': 'Khách đã check-in', 'session.completed': 'Dịch vụ đã hoàn thành' }[event.kind];
       const key = event.operationId ?? (event.kind === 'appointment.created' ? `appt-${event.appointmentId}-new` : event.eventId);
       show([{ key, title, tone: 'info', body: event.businessDate }]);
+    });
+    socket?.on('desk.handoff', (event: DeskHandoffEvent) => {
+      if (event.branchId && event.branchId !== branchId) return;
+      show([
+        {
+          key: `handoff-${event.eventId}`,
+          title: 'Khách yêu cầu gặp nhân viên',
+          tone: 'warn',
+          body: event.isLoggedIn
+            ? 'Khách đã đăng nhập đang cần lễ tân hỗ trợ trực tiếp từ Trợ lý AI.'
+            : 'Khách vãng lai đang cần lễ tân hỗ trợ trực tiếp từ Trợ lý AI.',
+        },
+      ]);
     });
     const tick = async () => {
       try {
