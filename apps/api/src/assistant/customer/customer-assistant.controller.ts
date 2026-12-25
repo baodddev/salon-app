@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpException, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpException, Post, Query, Req, Res, UseGuards } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { AuthUser, CurrentUser, Public } from '../../common/auth.decorators';
@@ -40,6 +40,7 @@ export class CustomerAssistantController {
    * - Rate limit chung trong CustomerAssistantService (20 req/min, 10 LLM/min dùng chung với `/query`).
    * - Hủy upstream LLM ngay khi client đóng kết nối (`req.on('close')`).
    */
+  @HttpCode(200)
   @Post('stream')
   async stream(
     @Body() dto: CustomerAssistantQueryDto,
