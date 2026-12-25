@@ -42,3 +42,7 @@ Thumbs.db
 .claude/
 .taste-skill/
 salon-app-handoff/
+
+# Formal verification generated traces
+verification/**/*_TTrace_*
+_apalache-out/

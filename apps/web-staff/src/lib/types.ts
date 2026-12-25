@@ -1,5 +1,5 @@
 /** Kiểu dữ liệu trả về từ API (rút gọn theo docs/API.md và mã nguồn backend). */
-export type Position = 'OWNER' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
+export type Position = 'OWNER' | 'DEV' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
 
 export interface Service {
   id: number;
@@ -20,6 +20,9 @@ export interface Service {
   assistantFixedFee: number;
   depositRequired: boolean;
   requiredEquipment: string | null;
+  processingStartMin?: number;
+  processingDurationMin?: number;
+  recallDays?: number | null;
 }
 
 export interface Employee {
@@ -73,6 +76,30 @@ export interface Customer {
   noShowCount: number;
   visitCount: number;
   lastVisitAt: string | null;
+  annualSpend?: number;
+  tierEvaluatedAt?: string | null;
+  pointsExpireAt?: string | null;
+  loyaltyPoints?: number;
+}
+
+export type HairLength = 'SHORT' | 'MEDIUM' | 'LONG' | 'EXTRA_LONG';
+export type HairThickness = 'THIN' | 'NORMAL' | 'THICK';
+
+export interface HairFormulaRecord {
+  id: number;
+  recordedAt: string;
+  hairLength: HairLength;
+  hairThickness: HairThickness;
+  baseLevel: string | null;
+  bleachCount: number;
+  targetShade: string | null;
+  formulaMix: string | null;
+  allergyNote: string | null;
+  patchTestPassed: boolean | null;
+  resultNote: string | null;
+  nextTouchUpWeeks: number | null;
+  stylist: Employee | null;
+  branch: { id: number; name: string; code: string } | null;
 }
 
 export interface AppointmentItem {
@@ -151,12 +178,17 @@ export interface Session {
   finishedAt: string | null;
   createdAt: string;
   chair: string | null;
+  hairLength?: HairLength;
+  hairThickness?: HairThickness;
+  isWarrantyRework?: boolean;
+  warrantyOriginalSessionId?: number | null;
+  warrantyReason?: string | null;
   items: SessionItem[];
 }
 
 export interface InvoiceItem {
   id: number;
-  type: 'SERVICE' | 'PRODUCT' | 'ADJUSTMENT';
+  type: 'SERVICE' | 'PRODUCT' | 'ADJUSTMENT' | 'PACKAGE' | 'PACKAGE_USE' | 'VOUCHER';
   refId: number;
   description: string;
   unitPrice: number;
@@ -181,14 +213,28 @@ export interface Invoice {
   subtotal: number;
   discountTotal: number;
   total: number;
+  tipAmount?: number;
+  tipRecipientId?: number | null;
   promotionName: string | null;
   paidAt: string | null;
   cancelReason: string | null;
   createdAt: string;
   customer: Customer | null;
+  branch?: { name: string; code: string; address?: string };
   session: Session | null;
   items: InvoiceItem[];
   payments: Payment[];
+}
+
+/** Gói dịch vụ trả trước đang bán (bán trên hóa đơn của khách). */
+export interface ServicePackage {
+  id: number;
+  name: string;
+  service: { id: number; name: string };
+  sessions: number;
+  price: number;
+  validDays: number;
+  active: boolean;
 }
 
 export interface Product {
@@ -198,6 +244,7 @@ export interface Product {
   kind: 'RETAIL' | 'MATERIAL';
   unit: string;
   price: number;
+  avgUnitCost?: number;
   stock: number;
   minStock: number;
   active: boolean;
@@ -229,6 +276,7 @@ export interface Promotion {
   memberOnly: boolean;
   firstVisitOnly: boolean;
   serviceCategory: string | null;
+  branch?: { id: number; name: string; code: string } | null;
   startDate: string | null;
   endDate: string | null;
   active: boolean;
@@ -295,6 +343,13 @@ export interface Summary {
   invoices: number;
   discounts: number;
   expenses: number;
+  forfeitedDeposits: number;
+  commissions: number;
+  purchases: number;
+  cogs?: number;
+  tips?: number;
+  salaries: number;
+  salaryAdjustments?: number;
   profitEstimate: number;
   appointments: { total: number; walkIn: number; booked: number; completed: number; cancelled: number; noShow: number; pending: number };
   byDay: { date: string; revenue: number; invoices: number }[];
@@ -334,4 +389,130 @@ export interface PayrollRow {
 
 export interface PayrollDetail extends PayrollRow {
   adjustmentList: { id: number; amount: number; description: string; createdBy: string | null; createdAt: string }[];
+}
+
+/** So sánh chi nhánh (GET /reports/branches). */
+export interface BranchComparison {
+  from: string;
+  to: string;
+  branches: { id: number; code: string; name: string; revenue: number; invoices: number; customers: number; commission: number }[];
+  total: { revenue: number; invoices: number; commission: number; customers: number };
+}
+
+/** Phân tích khách hàng (GET /reports/customers). */
+export interface CustomerAnalysis {
+  from: string;
+  to: string;
+  inactiveDays: number;
+  customers: number;
+  returning: number;
+  returningRate: number;
+  revenue: number;
+  averagePerCustomer: number;
+  inactive: { id: number; code: string; fullName: string; phone: string; lastVisitAt: string; visitCount: number; totalSpend: number; daysSince: number }[];
+}
+
+export interface ServiceMaterialLine {
+  id: number;
+  product: Product;
+  quantity: number;
+  scalesWithHair: boolean;
+}
+
+export interface CashDrawerShift {
+  id: number;
+  branch: { id: number; name: string; code: string };
+  openedBy: Employee | null;
+  openedAt: string;
+  openingFloat: number;
+  status: 'OPEN' | 'CLOSED';
+  closedBy: Employee | null;
+  closedAt: string | null;
+  expectedCash: number | null;
+  actualCash: number | null;
+  discrepancy: number | null;
+  note: string | null;
+  reviewedBy: Employee | null;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+}
+
+export interface DiscountApprovalRequest {
+  id: number;
+  invoice: { id: number; code: string; total: number; subtotal: number };
+  branch: { id: number; name: string; code: string };
+  requestedBy: Employee | null;
+  amount: number;
+  description: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED';
+  decidedBy: Employee | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  createdAt: string;
+}
+
+export interface BranchServiceOverride {
+  id: number;
+  branch: { id: number; name: string; code: string };
+  service: Service;
+  price: number | null;
+  active: boolean;
+}
+
+export interface EmployeeBranchRotation {
+  id: number;
+  weekday: number;
+  branch: { id: number; name: string; code: string };
+}
+
+export interface RecallTask {
+  id: number;
+  customer: Customer;
+  branch: { id: number; name: string; code: string } | null;
+  service: Service | null;
+  dueDate: string;
+  reason: string;
+  status: 'PENDING' | 'CALLED' | 'BOOKED' | 'DISMISSED';
+  handledBy: Employee | null;
+  handledAt: string | null;
+  note: string | null;
+}
+
+export interface WaitlistEntry {
+  id: number;
+  branch: { id: number; name: string; code: string };
+  customer: Customer | null;
+  name: string;
+  phone: string;
+  desiredDate: string;
+  preferredTime: string | null;
+  serviceIds: number[];
+  stylistId: number | null;
+  status: 'WAITING' | 'NOTIFIED' | 'CONVERTED' | 'CANCELLED';
+  notifiedAt: string | null;
+  note: string | null;
+  createdAt: string;
+}
+
+export interface StockForecastRow {
+  productId: number;
+  sku: string;
+  name: string;
+  unit: string;
+  stock: number;
+  dailyBurn: number;
+  daysRemaining: number | null;
+  risk: 'CRITICAL' | 'WARNING' | 'OK';
+}
+
+export interface StaffAnomalyAlert {
+  employeeId: number;
+  code: string;
+  fullName: string;
+  cancelRate: number;
+  noShowRate: number;
+  complaintCount: number;
+  warrantyReworkCount: number;
+  reasons: string[];
+  severity: 'HIGH' | 'MEDIUM';
 }

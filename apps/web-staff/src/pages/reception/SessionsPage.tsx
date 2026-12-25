@@ -2,11 +2,14 @@ import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { time, vnd } from '@salon/shared/format';
-import { ASSIGN_ROLE, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
+import { ASSIGN_ROLE, HAIR_LENGTH_LABEL, HAIR_THICKNESS_LABEL, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
+import { useDeskRealtime } from './useDeskRealtime';
+import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
 import { customerName, useAction, useLoad } from '../../lib/util';
-import { useEmployees, useServices } from '../../lib/data';
-import type { Employee, Invoice, Service, Session, SessionItem } from '../../lib/types';
+import { useServices } from '../../lib/data';
+import type { Employee, HairLength, HairThickness, Invoice, Service, Session, SessionItem } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
+import { CustomerPicker, type Contact } from '../../components/CustomerPicker';
 import { Empty, ErrorAlert, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
 
 type Dialog =
@@ -15,6 +18,8 @@ type Dialog =
   | { kind: 'assign'; item: SessionItem }
   | { kind: 'add'; session: Session }
   | { kind: 'cancel'; session: Session }
+  | { kind: 'customer'; session: Session }
+  | { kind: 'warranty' }
   | null;
 
 export function assignmentText(i: SessionItem): string {
@@ -25,10 +30,18 @@ export function assignmentText(i: SessionItem): string {
 
 /** Phiên phục vụ đang mở (lễ tân điều phối). */
 export function SessionsPage() {
+  const scope = useStaffBranch();
+  if (!scope.selectedBranch || scope.error) return <BranchStatus {...scope} />;
+  return <BranchSessions key={scope.selectedBranch.id} branchId={scope.selectedBranch.id} />;
+}
+
+function BranchSessions({ branchId }: { branchId: number }) {
   const navigate = useNavigate();
-  const sessions = useLoad(() => api<Session[]>('/sessions'));
-  const freeChairs = useLoad(() => api<string[]>('/sessions/chairs/free'));
-  const emps = useEmployees();
+  const sessions = useLoad(() => api<Session[]>('/sessions', { query: { branchId } }), [branchId]);
+  const freeChairs = useLoad(() => api<string[]>('/sessions/chairs/free', { query: { branchId } }), [branchId]);
+  useDeskRealtime(() => Promise.all([sessions.reload(), freeChairs.reload()]),
+    (event) => event.branchId === branchId && event.kind !== 'appointment.created');
+  const emps = useLoad(() => api<Employee[]>('/employees', { query: { branchId } }), [branchId]);
   const services = useServices();
   const act = useAction();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -46,6 +59,11 @@ export function SessionsPage() {
     }
   }
 
+  async function setHairProfile(s: Session, hairLength: HairLength, hairThickness: HairThickness) {
+    const r = await act.run(() => api<Session>(`/sessions/${s.id}/hair-profile`, { method: 'PATCH', body: { hairLength, hairThickness } }), `Đã cập nhật thông số tóc phiên ${s.code}`);
+    if (r) sessions.reload();
+  }
+
   async function invoice(s: Session) {
     const r = await act.run(() => api<Invoice>(`/sessions/${s.id}/invoice`, { method: 'POST' }));
     if (r) navigate(`/hoa-don/${r.id}`);
@@ -61,9 +79,14 @@ export function SessionsPage() {
         title="Phiên phục vụ"
         sub="Dịch vụ phát sinh do stylist đề xuất cần lễ tân ghi nhận khách đồng ý giá trước khi hoàn tất."
         actions={
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => { sessions.reload(); freeChairs.reload(); }}>
-            Làm mới
-          </button>
+          <>
+            <button type="button" className="btn btn-gold btn-sm" onClick={() => setDialog({ kind: 'warranty' })}>
+              + Bảo hành 0đ
+            </button>
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => { sessions.reload(); freeChairs.reload(); }}>
+              Làm mới
+            </button>
+          </>
         }
       />
       <ErrorAlert error={sessions.error ?? act.error} />
@@ -74,15 +97,24 @@ export function SessionsPage() {
       <div className="grid" style={{ ['--min' as string]: '360px' }}>
         {list.map((s) => {
           const editable = s.status === 'OPEN' || s.status === 'IN_SERVICE';
+          const canAttachCustomer = (editable || s.status === 'AWAITING_PAYMENT')
+            && (s.appointment === null || s.appointment.source === 'WALK_IN')
+            && (!s.customer || s.customer.phone === '0000000000');
           const items = s.items.filter((i) => i.status !== 'REMOVED');
           const removed = s.items.filter((i) => i.status === 'REMOVED');
           const total = items.reduce((t, i) => t + i.agreedPrice, 0);
           return (
             <article key={s.id} className="card stack session-card" aria-label={`Phiên ${s.code}`}>
               <div className="spread">
-                <span className="eyebrow">Phiên {s.code}</span>
+                <div className="row" style={{ gap: 6 }}>
+                  <span className="eyebrow">Phiên {s.code}</span>
+                  {s.isWarrantyRework && <span className="badge warn">Bảo hành 0đ</span>}
+                </div>
                 <StatusBadge map={SESSION_STATUS} value={s.status} />
               </div>
+              {s.isWarrantyRework && s.warrantyReason && (
+                <div className="alert warn small" style={{ margin: 0 }}>Lý do bảo hành: {s.warrantyReason}</div>
+              )}
               <div className="stack" style={{ gap: 2 }}>
                 <div className="row" style={{ gap: 8 }}>
                   <strong className="display big-name">{customerName(s.customer, s.walkInName)}</strong>
@@ -95,16 +127,41 @@ export function SessionsPage() {
                 </span>
               </div>
               {editable ? (
-                <label className="row small" style={{ gap: 8, alignItems: 'center' }}>
-                  <span className="muted">Ghế</span>
-                  <select className="input" style={{ width: 'auto' }} value={s.chair ?? ''} disabled={act.busy} onChange={(e) => setChair(s, e.target.value)}>
-                    <option value="">Chưa xếp ghế</option>
-                    {[...new Set([...(s.chair ? [s.chair] : []), ...(freeChairs.data ?? [])])].sort().map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
+                <div className="row small" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label className="row small" style={{ gap: 6, alignItems: 'center' }}>
+                    <span className="muted">Ghế</span>
+                    <select className="input" style={{ width: 'auto' }} value={s.chair ?? ''} disabled={act.busy} onChange={(e) => setChair(s, e.target.value)}>
+                      <option value="">Chưa xếp ghế</option>
+                      {[...new Set([...(s.chair ? [s.chair] : []), ...(freeChairs.data ?? [])])].sort().map((c) => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </label>
+                  <label className="row small" style={{ gap: 6, alignItems: 'center' }} title="Dùng để tính định mức hóa chất động khi hoàn tất hóa đơn">
+                    <span className="muted">Tóc</span>
+                    <select
+                      className="input"
+                      style={{ width: 'auto' }}
+                      value={s.hairLength ?? 'MEDIUM'}
+                      disabled={act.busy}
+                      onChange={(e) => void setHairProfile(s, e.target.value as HairLength, (s.hairThickness ?? 'NORMAL') as HairThickness)}
+                    >
+                      {Object.entries(HAIR_LENGTH_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                    <select
+                      className="input"
+                      style={{ width: 'auto' }}
+                      value={s.hairThickness ?? 'NORMAL'}
+                      disabled={act.busy}
+                      onChange={(e) => void setHairProfile(s, (s.hairLength ?? 'MEDIUM') as HairLength, e.target.value as HairThickness)}
+                    >
+                      {Object.entries(HAIR_THICKNESS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    </select>
+                  </label>
                   {!s.chair && freeChairs.data?.length === 0 && <span className="badge warn">Hết ghế trống</span>}
-                </label>
+                </div>
               ) : (
-                s.chair && <span className="muted small">Ghế {s.chair}</span>
+                <span className="muted small">
+                  {[s.chair && `Ghế ${s.chair}`, s.hairLength && `Tóc ${HAIR_LENGTH_LABEL[s.hairLength] ?? s.hairLength}`, s.hairThickness && (HAIR_THICKNESS_LABEL[s.hairThickness] ?? s.hairThickness)].filter(Boolean).join(' · ')}
+                </span>
               )}
               <div className="line-list">
                 {items.map((i) => (
@@ -147,6 +204,9 @@ export function SessionsPage() {
                 </div>
               </div>
               <div className="row">
+                {canAttachCustomer && (
+                  <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => setDialog({ kind: 'customer', session: s })}>Gắn khách</button>
+                )}
                 {s.status === 'OPEN' && (
                   <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => sessionAction(s, 'start')}>
                     Bắt đầu phục vụ
@@ -176,6 +236,14 @@ export function SessionsPage() {
         })}
       </div>
 
+      {dialog?.kind === 'customer' && (
+        <AttachCustomerDialog session={dialog.session} onClose={() => setDialog(null)} onDone={(session) => {
+          setDialog(null);
+          act.reset();
+          act.setMessage(`Đã gắn khách ${customerName(session.customer)} vào phiên ${session.code}`);
+          sessions.reload();
+        }} />
+      )}
       {dialog?.kind === 'confirm' && <ConfirmItemDialog item={dialog.item} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
       {dialog?.kind === 'remove' && <RemoveItemDialog item={dialog.item} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
       {dialog?.kind === 'assign' && <AssignDialog item={dialog.item} employees={emps.data ?? []} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />}
@@ -185,7 +253,54 @@ export function SessionsPage() {
       {dialog?.kind === 'add' && (
         <AddItemDialog session={dialog.session} services={services.data ?? []} employees={emps.data ?? []} onClose={() => setDialog(null)} onDone={() => { setDialog(null); sessions.reload(); }} />
       )}
+      {dialog?.kind === 'warranty' && (
+        <WarrantySessionDialog
+          branchId={branchId}
+          employees={emps.data ?? []}
+          freeChairs={freeChairs.data ?? []}
+          onClose={() => setDialog(null)}
+          onDone={(session) => {
+            setDialog(null);
+            act.setMessage(`Đã mở phiên bảo hành 0đ ${session.code}`);
+            sessions.reload();
+            freeChairs.reload();
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function AttachCustomerDialog({ session, onClose, onDone }: { session: Session; onClose: () => void; onDone: (session: Session) => void }) {
+  const [contact, setContact] = useState<Contact>({ fullName: session.walkInName ?? '', phone: '' });
+  const act = useAction();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (act.busy) return;
+    const fullName = contact.fullName.trim();
+    const phone = contact.phone.trim();
+    if (!contact.id && (!fullName || !phone)) return act.setError('Nhập họ tên và số điện thoại hoặc chọn khách cũ');
+    if (!contact.id && !/^(?!0+$)0\d{9,10}$/.test(phone)) return act.setError('Số điện thoại không hợp lệ');
+    const result = await act.run(() => api<Session>(`/sessions/${session.id}/customer`, {
+      method: 'PATCH',
+      body: contact.id ? { customerId: contact.id } : { fullName, phone },
+    }));
+    if (result) onDone(result);
+  }
+
+  return (
+    <Modal title="Gắn khách" eyebrow={`Phiên ${session.code}`} onClose={() => { if (!act.busy) onClose(); }} footer={
+      <>
+        <button type="button" className="btn btn-outline" disabled={act.busy} onClick={onClose}>Hủy bỏ</button>
+        <button type="submit" form="attach-customer" className="btn btn-gold" disabled={act.busy}>Lưu hồ sơ khách</button>
+      </>
+    }>
+      <form id="attach-customer" className="stack" onSubmit={submit}>
+        <CustomerPicker value={contact} onChange={setContact} />
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
   );
 }
 
@@ -442,6 +557,110 @@ function CancelSessionDialog({ session, onClose, onDone }: { session: Session; o
           <textarea className="input" rows={2} value={reason} readOnly={confirming} onChange={(e) => setReason(e.target.value)} placeholder="VD: Check-in nhầm khách" />
         </label>
         {confirming && <div className="alert warn" role="alert">Phiên và lịch hẹn liên kết sẽ bị hủy, không lập hóa đơn được nữa. Bấm “Xác nhận hủy phiên” để tiếp tục.</div>}
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
+  );
+}
+
+function WarrantySessionDialog({
+  branchId,
+  employees,
+  freeChairs,
+  onClose,
+  onDone,
+}: {
+  branchId: number;
+  employees: Employee[];
+  freeChairs: string[];
+  onClose: () => void;
+  onDone: (s: Session) => void;
+}) {
+  const paidInvoices = useLoad(() => api<Invoice[]>('/invoices', { query: { branchId, status: 'PAID' } }), [branchId]);
+  const [originalSessionId, setOriginalSessionId] = useState('');
+  const [reason, setReason] = useState('');
+  const [leadId, setLeadId] = useState('');
+  const [chair, setChair] = useState('');
+  const act = useAction();
+
+  const completedSessions = (paidInvoices.data ?? [])
+    .filter((i) => i.session && i.session.status === 'COMPLETED')
+    .map((i) => ({
+      sessionId: i.session!.id,
+      sessionCode: i.session!.code,
+      invoiceCode: i.code,
+      customer: customerName(i.customer, i.session?.walkInName),
+    }));
+  const stylists = employees.filter((e) => e.position === 'STYLIST' && e.status === 'ACTIVE');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const sid = Number(originalSessionId);
+    if (!Number.isInteger(sid) || sid <= 0) return act.setError('Chọn hoặc nhập mã ID phiên gốc đã hoàn thành');
+    if (!reason.trim()) return act.setError('Nhập lý do bảo hành / sửa lại');
+    const r = await act.run(() =>
+      api<Session>('/sessions/warranty', {
+        body: {
+          originalSessionId: sid,
+          reason: reason.trim(),
+          leadId: leadId ? Number(leadId) : undefined,
+          chair: chair || undefined,
+        },
+      }),
+    );
+    if (r) onDone(r);
+  }
+
+  return (
+    <Modal
+      title="Mở phiên bảo hành / sửa lại (0đ)"
+      eyebrow="Truy vết về phiên gốc · vẫn trừ vật tư & giữ ghế"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button>
+          <button type="submit" form="warranty-form" className="btn btn-gold" disabled={act.busy}>Tạo phiên bảo hành</button>
+        </>
+      }
+    >
+      <form id="warranty-form" className="stack" onSubmit={submit}>
+        {completedSessions.length > 0 && (
+          <label className="field">
+            <span>Chọn từ phiên đã thanh toán gần đây</span>
+            <select className="input" value={originalSessionId} onChange={(e) => setOriginalSessionId(e.target.value)}>
+              <option value="">— Chọn phiên gốc —</option>
+              {completedSessions.map((x) => (
+                <option key={x.sessionId} value={x.sessionId}>
+                  #{x.sessionId} · {x.sessionCode} ({x.invoiceCode}) — {x.customer}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <label className="field">
+          <span>ID phiên gốc (nếu không có trong danh sách trên)</span>
+          <input className="input" type="number" min={1} value={originalSessionId} onChange={(e) => setOriginalSessionId(e.target.value)} placeholder="VD: 12" />
+        </label>
+        <div className="form-grid">
+          <label className="field">
+            <span>Stylist thực hiện (mặc định thợ cũ)</span>
+            <select className="input" value={leadId} onChange={(e) => setLeadId(e.target.value)}>
+              <option value="">Giữ thợ chính phiên gốc</option>
+              {stylists.map((st) => <option key={st.id} value={st.id}>{st.fullName}</option>)}
+            </select>
+          </label>
+          <label className="field">
+            <span>Ghế</span>
+            <select className="input" value={chair} onChange={(e) => setChair(e.target.value)}>
+              <option value="">Chưa xếp ghế</option>
+              {freeChairs.map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+        </div>
+        <label className="field">
+          <span>Lý do bảo hành / sửa lại (bắt buộc)</span>
+          <textarea className="input" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="VD: Khách phản ánh chân tóc lệch tông sau 3 ngày" />
+        </label>
         <ErrorAlert error={act.error} />
       </form>
     </Modal>

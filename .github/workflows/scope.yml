@@ -1,0 +1,36 @@
+name: Scope
+
+# Chặn PR vào dev làm issue của người khác hoặc sửa file ngoài phạm vi (.github/team.json).
+# pull_request_target chạy workflow của nhánh dev, không chạy code trong PR.
+on:
+  pull_request_target:
+    branches: [ dev ]
+    types: [ opened, synchronize, reopened, ready_for_review, edited ]
+  pull_request_review:
+    types: [ submitted, dismissed ]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+concurrency:
+  group: scope-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  scope:
+    name: scope-runner
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev
+          sparse-checkout: .github
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const { run } = require('./.github/scripts/scope-check.cjs');
+            await run({ github, context, core });

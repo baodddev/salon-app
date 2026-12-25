@@ -6,6 +6,8 @@ export type LabelMap = Record<string, { label: string; tone: Tone | string }>;
 
 export const ROLE_LABEL: Record<Role, string> = {
   OWNER: 'Chủ salon',
+  DEV: 'Dev / Hệ thống',
+  BRANCH_MANAGER: 'Quản lý chi nhánh',
   RECEPTIONIST: 'Lễ tân',
   STYLIST: 'Stylist',
   ASSISTANT: 'Thợ phụ',
@@ -14,6 +16,8 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const POSITION_LABEL: Record<string, string> = {
   OWNER: 'Chủ salon',
+  DEV: 'Dev / Hệ thống',
+  BRANCH_MANAGER: 'Quản lý chi nhánh',
   RECEPTIONIST: 'Lễ tân',
   STYLIST: 'Thợ chính',
   ASSISTANT: 'Thợ phụ',
@@ -118,3 +122,62 @@ export const COMMISSION_MODE: Record<string, string> = {
 };
 
 export const EXPENSE_CATEGORIES = ['ĐIỆN NƯỚC', 'VẬT TƯ', 'SỬA CHỮA', 'MẶT BẰNG', 'LƯƠNG', 'KHÁC'];
+
+export const HAIR_LENGTH_LABEL: Record<string, string> = {
+  SHORT: 'Ngắn',
+  MEDIUM: 'Trung bình',
+  LONG: 'Dài',
+  EXTRA_LONG: 'Rất dài',
+};
+
+export const HAIR_THICKNESS_LABEL: Record<string, string> = {
+  THIN: 'Mỏng',
+  NORMAL: 'Vừa',
+  THICK: 'Dày',
+};
+
+export const WEEKDAY_LABEL: Record<number, string> = {
+  0: 'Chủ nhật',
+  1: 'Thứ 2',
+  2: 'Thứ 3',
+  3: 'Thứ 4',
+  4: 'Thứ 5',
+  5: 'Thứ 6',
+  6: 'Thứ 7',
+};
+
+export const CASH_DRAWER_STATUS: LabelMap = {
+  OPEN: { label: 'Đang mở', tone: 'info' },
+  CLOSED: { label: 'Đã đóng', tone: 'ok' },
+};
+
+export const DISCOUNT_APPROVAL_STATUS: LabelMap = {
+  PENDING: { label: 'Chờ duyệt', tone: 'warn' },
+  APPROVED: { label: 'Đã duyệt', tone: 'ok' },
+  REJECTED: { label: 'Từ chối', tone: 'bad' },
+};
+
+export const RECALL_STATUS: LabelMap = {
+  PENDING: { label: 'Cần liên hệ', tone: 'warn' },
+  CALLED: { label: 'Đã gọi', tone: 'info' },
+  BOOKED: { label: 'Đã đặt lịch', tone: 'ok' },
+  DISMISSED: { label: 'Bỏ qua', tone: 'neutral' },
+};
+
+export const WAITLIST_STATUS: LabelMap = {
+  WAITING: { label: 'Đang chờ', tone: 'warn' },
+  NOTIFIED: { label: 'Đã báo có chỗ', tone: 'info' },
+  CONVERTED: { label: 'Đã chuyển lịch', tone: 'ok' },
+  CANCELLED: { label: 'Đã hủy', tone: 'neutral' },
+};
+
+export const STOCK_RISK_LABEL: LabelMap = {
+  CRITICAL: { label: 'Nguy cấp', tone: 'bad' },
+  WARNING: { label: 'Sắp hết', tone: 'warn' },
+  OK: { label: 'Ổn định', tone: 'ok' },
+};
+
+export const ANOMALY_SEVERITY_LABEL: LabelMap = {
+  HIGH: { label: 'Cao', tone: 'bad' },
+  MEDIUM: { label: 'Trung bình', tone: 'warn' },
+};

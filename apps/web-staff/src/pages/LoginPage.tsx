@@ -4,13 +4,10 @@ import { useAuth } from '@salon/shared/auth';
 import { homeOf } from '../lib/nav';
 import { ThemeToggle } from '@salon/shared/theme';
 import { errMsg } from '../lib/util';
+import { PasswordInput } from '../components/PasswordInput';
 import { ErrorAlert } from '../components/ui';
 
-const ROLES = [
-  { name: 'Chủ salon / Quản lý', tag: 'Toàn quyền', text: 'Doanh thu toàn salon, nhân viên & ca, giá dịch vụ, hoa hồng, kho, khuyến mãi, thiết bị, chi phí, báo cáo, nhật ký thao tác.' },
-  { name: 'Lễ tân', tag: 'Điều phối', text: 'Lịch hôm nay theo stylist, đặt lịch, walk-in, check-in, no-show, lập hóa đơn & thanh toán, khiếu nại, nhập kho.' },
-  { name: 'Stylist / Thợ phụ', tag: 'Cá nhân', text: 'Lịch & ca cá nhân, phiên phục vụ đang làm, ghi chú tóc/công thức màu của khách, hoa hồng của tôi.' },
-];
+const ROLE_NAMES = ['Chủ salon', 'Dev', 'Lễ tân', 'Stylist', 'Thợ phụ'];
 
 export function LoginPage({ theme, onToggleTheme }: { theme: 'light' | 'dark'; onToggleTheme: () => void }) {
   const { user, login, logout } = useAuth();
@@ -18,17 +15,23 @@ export function LoginPage({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [errorSeq, setErrorSeq] = useState(0);
   const [busy, setBusy] = useState(false);
 
   if (user && user.role !== 'CUSTOMER') {
     return <Navigate to={user.mustChangePassword ? '/doi-mat-khau' : homeOf(user.role)} replace />;
   }
 
+  function showError(msg: string) {
+    setError(msg);
+    setErrorSeq((n) => n + 1);
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     if (!username.trim() || !password) {
-      setError('Nhập mã nhân viên và mật khẩu');
+      showError('Nhập mã nhân viên và mật khẩu');
       return;
     }
     setBusy(true);
@@ -36,60 +39,110 @@ export function LoginPage({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
       const u = await login(username.trim(), password);
       if (u.role === 'CUSTOMER') {
         logout();
-        setError('Tài khoản khách hàng không dùng được cổng nhân viên. Vui lòng đăng nhập trên trang dành cho khách.');
+        showError('Tài khoản khách hàng không dùng được cổng nhân viên. Vui lòng đăng nhập trên trang dành cho khách.');
         return;
       }
       navigate(u.mustChangePassword ? '/doi-mat-khau' : homeOf(u.role), { replace: true });
     } catch (err) {
-      setError(errMsg(err));
+      showError(errMsg(err));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <div className="login-page">
-      <header className="login-header">
-        <div className="brand">Atelier · Cổng nhân viên</div>
-        <ThemeToggle theme={theme} onToggle={onToggleTheme} />
-      </header>
-      <main className="login-main">
-        <form className="sheet login-form stack" onSubmit={submit} aria-labelledby="login-title" noValidate>
-          <div className="stack" style={{ gap: 6 }}>
-            <h1 id="login-title">Đăng nhập</h1>
-            <p className="muted" style={{ margin: 0 }}>
-              Giao diện sau khi đăng nhập thay đổi theo vai trò của tài khoản.
-            </p>
+    <div className="login-shell">
+      <section className="login-pane" aria-labelledby="login-title">
+        <header className="login-top">
+          <div className="login-brand">
+            <span className="login-wordmark">Atelier</span>
+            <span className="login-portal">Cổng nhân viên</span>
           </div>
-          <label className="field">
-            <span>Mã nhân viên hoặc tên đăng nhập</span>
-            <input className="input" name="username" autoComplete="username" placeholder="ST-001" value={username} onChange={(e) => setUsername(e.target.value)} />
-          </label>
-          <label className="field">
-            <span>Mật khẩu</span>
-            <input className="input" name="password" type="password" autoComplete="current-password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
-          </label>
-          <ErrorAlert error={error} />
-          <button type="submit" className="btn btn-gold" disabled={busy}>
-            {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
-          </button>
-          <p className="muted small" style={{ margin: 0 }}>
-            Quên mật khẩu? <Link to="/quen-mat-khau">Xem hướng dẫn</Link> hoặc liên hệ chủ salon để được cấp lại.
-          </p>
-        </form>
-        <section className="login-roles stack" aria-label="Vai trò trong hệ thống">
-          <div className="eyebrow">Mỗi vai trò thấy một giao diện riêng</div>
-          {ROLES.map((r) => (
-            <div key={r.name} className="card tight stack" style={{ gap: 6 }}>
-              <div className="spread">
-                <strong className="display">{r.name}</strong>
-                <span className="badge neutral">{r.tag}</span>
-              </div>
-              <span className="muted small">{r.text}</span>
+          <ThemeToggle theme={theme} onToggle={onToggleTheme} />
+        </header>
+
+        <main className="login-center">
+          <form
+            className="login-box"
+            onSubmit={submit}
+            noValidate
+          >
+            <div className="login-intro login-stagger-1">
+              <h1 id="login-title" className="login-title">Đăng nhập</h1>
+              <p className="login-sub">
+                Nhập tài khoản được cấp để vào ca làm việc.
+              </p>
             </div>
-          ))}
-        </section>
-      </main>
+
+            <div className="login-fields login-stagger-2">
+              <div className="field">
+                <label htmlFor="login-username" className="lbl">Mã nhân viên hoặc tên đăng nhập</label>
+                <input
+                  id="login-username"
+                  className="input login-input"
+                  name="username"
+                  autoComplete="username"
+                  autoFocus
+                  placeholder="ST-001, letan, owner…"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                />
+              </div>
+
+              <PasswordInput
+                label="Mật khẩu"
+                name="password"
+                autoComplete="current-password"
+                placeholder="Nhập mật khẩu"
+                value={password}
+                onChange={setPassword}
+              />
+            </div>
+
+            {error && (
+              <div key={errorSeq} className="login-shake">
+                <ErrorAlert error={error} />
+              </div>
+            )}
+
+            <button type="submit" className="btn btn-gold login-submit login-stagger-3" disabled={busy}>
+              {busy ? 'Đang đăng nhập…' : 'Đăng nhập'}
+            </button>
+
+            <p className="login-help login-stagger-3">
+              Quên mật khẩu? <Link to="/quen-mat-khau">Xem hướng dẫn</Link> hoặc liên hệ quản trị hệ thống.
+            </p>
+          </form>
+        </main>
+
+        <footer className="login-foot">
+          Atelier · 2 chi nhánh tại TP.HCM
+        </footer>
+      </section>
+
+      <aside className="login-media" aria-label="Không gian Atelier">
+        <div className="login-frame">
+          <img
+            src="/images/salon-space.jpg"
+            alt="Không gian nội thất salon tóc Atelier"
+            className="login-photo"
+          />
+          <div className="login-scrim" aria-hidden="true" />
+          <div className="login-caption">
+            <p className="login-caption-line">
+              Mỗi tài khoản mở đúng không gian công việc của mình.
+            </p>
+            <div className="login-role-line">
+              {ROLE_NAMES.map((r, i) => (
+                <span key={r}>
+                  {i > 0 && <span className="login-dot" aria-hidden="true"> · </span>}
+                  {r}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
   );
 }

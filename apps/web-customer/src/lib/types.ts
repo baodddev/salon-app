@@ -15,11 +15,21 @@ export interface Service {
   depositRequired: boolean;
 }
 
+export interface Branch {
+  id: number;
+  name: string;
+  address: string;
+  phone?: string | null;
+  openTime: string;
+  closeTime: string;
+}
+
 export interface Stylist {
   id: number;
   fullName: string;
   level: string | null;
   bio: string | null;
+  branchId: number | null;
   skills: { id: number; name: string; category: string }[];
 }
 
@@ -31,6 +41,8 @@ export interface SalonInfo {
   address: string;
   cancelLockHours: number;
   graceMinutes: number;
+  depositRate: number;
+  depositMinAmount: number;
 }
 
 export interface Slot {
@@ -41,6 +53,7 @@ export interface Slot {
 }
 
 export interface Availability {
+  branch?: Pick<Branch, 'id' | 'name' | 'openTime' | 'closeTime'>;
   date: string;
   totalDuration: number;
   totalPrice: number;
@@ -66,6 +79,7 @@ export interface AppointmentItem {
 export interface Appointment {
   id: number;
   code: string;
+  branch: Branch | null;
   startAt: string;
   endAt: string;
   status: string;
@@ -91,6 +105,9 @@ export interface Customer {
   firstVisitPromoUsed: boolean;
   visitCount: number;
   lastVisitAt: string | null;
+  loyaltyPoints?: number;
+  annualSpend?: number;
+  pointsExpireAt?: string | null;
 }
 
 export interface InvoiceSummary {

@@ -5,6 +5,9 @@ import { Appointment } from './appointments/appointment.entities';
 import { AppointmentStatus, AssignmentRole, CommissionMode, DepositStatus, PromotionType, ShiftStatus } from './common/enums';
 import { vnDateTime } from './common/time';
 import { WorkShift } from './employees/employee.entities';
+import { Invoice, InvoiceItem, Payment } from './billing/billing.entities';
+import { InvoiceRules } from './billing/invoice.rules';
+import { InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, Role, SessionStatus } from './common/enums';
 
 const L = AssignmentRole.LEAD_STYLIST;
 const A = AssignmentRole.ASSISTANT;
@@ -192,5 +195,154 @@ describe('Appointment lifecycle (mục 4.3.1)', () => {
     expect(paid().settleDeposit(true)).toBe(DepositStatus.REFUNDED);
     expect(paid().settleDeposit(false)).toBe(DepositStatus.FORFEITED);
     expect(Object.assign(appt(AppointmentStatus.BOOKED), { depositStatus: DepositStatus.REQUIRED }).settleDeposit(true)).toBeNull();
+  });
+});
+
+describe('Sửa sai hóa đơn: hủy, hoàn tiền, điều chỉnh (#2)', () => {
+  const pay = (method: PaymentMethod, amount: number, status = PaymentStatus.SUCCEEDED) => Object.assign(new Payment(), { method, amount, status });
+  const line = (type: InvoiceItemType, unitPrice: number, quantity = 1) => Object.assign(new InvoiceItem(), { type, refId: 1, description: 'Cắt', unitPrice, quantity, discount: 0 });
+  const invoice = (o: Partial<Invoice> = {}) => {
+    const inv = Object.assign(new Invoice(), { code: 'HD0001', status: InvoiceStatus.PENDING, items: [line(InvoiceItemType.SERVICE, 500000)], payments: [], ...o });
+    inv.recalculate();
+    return inv;
+  };
+
+  describe('hủy hóa đơn', () => {
+    it('chưa thu tiền: hủy như cũ, không phát sinh hoàn tiền', () => {
+      expect(InvoiceRules.planCancel(invoice(), Role.RECEPTIONIST, false)).toEqual({ refundAmount: 0, wasPaid: false });
+    });
+
+    it('đã thu tiền mà không xác nhận hoàn tiền (refund) thì bị từ chối', () => {
+      const inv = invoice({ payments: [pay(PaymentMethod.CASH, 200000)] });
+      expect(() => InvoiceRules.planCancel(inv, Role.RECEPTIONIST, false)).toThrow(/hoàn tiền/);
+    });
+
+    it('đã thu tiền, có refund: hoàn đúng số khách đã trả (bỏ cọc, giao dịch treo/thất bại)', () => {
+      const inv = invoice({
+        payments: [
+          pay(PaymentMethod.CASH, 200000),
+          pay(PaymentMethod.TRANSFER, 100000),
+          pay(PaymentMethod.TRANSFER, 50000, PaymentStatus.PROCESSING),
+          pay(PaymentMethod.TRANSFER, 70000, PaymentStatus.FAILED),
+          pay(PaymentMethod.DEPOSIT, 100000),
+        ],
+      });
+      expect(InvoiceRules.planCancel(inv, Role.RECEPTIONIST, true)).toEqual({ refundAmount: 300000, wasPaid: false });
+    });
+
+    it('chỉ trừ tiền cọc: hủy không cần hoàn (cọc quay về lịch hẹn)', () => {
+      const inv = invoice({ payments: [pay(PaymentMethod.DEPOSIT, 100000)] });
+      expect(InvoiceRules.planCancel(inv, Role.RECEPTIONIST, false).refundAmount).toBe(0);
+    });
+
+    it('khoản đã hoàn (REFUND âm) được trừ, không hoàn lần hai', () => {
+      expect(InvoiceRules.cashPaid([pay(PaymentMethod.CASH, 300000), pay(PaymentMethod.REFUND, -300000)])).toBe(0);
+    });
+
+    it('hóa đơn đã PAID: lễ tân không hủy được, chủ salon hủy kèm hoàn tiền', () => {
+      const inv = invoice({ status: InvoiceStatus.PAID, payments: [pay(PaymentMethod.CASH, 500000)] });
+      expect(() => InvoiceRules.planCancel(inv, Role.RECEPTIONIST, true)).toThrow(/chủ salon/);
+      expect(() => InvoiceRules.planCancel(inv, Role.OWNER, false)).toThrow(/hoàn tiền/);
+      expect(InvoiceRules.planCancel(inv, Role.OWNER, true)).toEqual({ refundAmount: 500000, wasPaid: true });
+    });
+  });
+
+  describe('dòng điều chỉnh', () => {
+    it('giảm giá: thêm dòng ADJUSTMENT âm, tổng giảm', () => {
+      const inv = invoice();
+      const adj = inv.addAdjustment('  Khách quen  ', -50000);
+      expect(adj).toMatchObject({ type: InvoiceItemType.ADJUSTMENT, description: 'Khách quen', unitPrice: -50000, quantity: 1, discount: 0 });
+      expect(inv.items).toHaveLength(2);
+      expect(inv.total).toBe(450000);
+    });
+
+    it('phụ thu: tổng tăng, cộng dồn với khuyến mãi đã áp dụng', () => {
+      const inv = invoice();
+      inv.items[0].discount = 50000;
+      inv.recalculate();
+      inv.addAdjustment('Tóc dài', 100000);
+      expect(inv.subtotal).toBe(600000);
+      expect(inv.discountTotal).toBe(50000);
+      expect(inv.total).toBe(550000);
+    });
+
+    it('giảm vượt tổng hóa đơn bị từ chối, giảm đúng bằng tổng thì được', () => {
+      expect(() => invoice().addAdjustment('Giảm', -500001)).toThrow(/vượt quá/);
+      const inv = invoice();
+      inv.addAdjustment('Miễn phí', -500000);
+      expect(inv.total).toBe(0);
+    });
+
+    it('không giảm xuống dưới số khách đã trả', () => {
+      const inv = invoice({ payments: [pay(PaymentMethod.CASH, 400000)] });
+      expect(() => inv.addAdjustment('Giảm', -200000)).toThrow(/đã thu/);
+      expect(inv.items).toHaveLength(1);
+    });
+
+    it('số tiền 0, số lẻ hoặc thiếu mô tả bị từ chối', () => {
+      expect(() => invoice().addAdjustment('Giảm', 0)).toThrow(/khác 0/);
+      expect(() => invoice().addAdjustment('Giảm', 10.5)).toThrow(/khác 0/);
+      expect(() => invoice().addAdjustment('   ', 10000)).toThrow(/mô tả/);
+    });
+
+    it('hóa đơn đã thanh toán hoặc đã hủy không thêm được', () => {
+      expect(() => invoice({ status: InvoiceStatus.PAID }).addAdjustment('Phụ thu', 10000)).toThrow(/đã chốt/);
+      expect(() => invoice({ status: InvoiceStatus.CANCELLED }).addAdjustment('Phụ thu', 10000)).toThrow(/đã chốt/);
+    });
+  });
+
+  describe('mở lại sau khi hủy', () => {
+    it('hủy hóa đơn PAID: phiên về chờ thanh toán, lịch hẹn không còn COMPLETED', () => {
+      expect(InvoiceRules.statusAfterCancelPaid(AppointmentStatus.COMPLETED)).toEqual({ session: SessionStatus.AWAITING_PAYMENT, appointment: AppointmentStatus.IN_SERVICE });
+    });
+
+    it('lịch hẹn đã trả về hoàn thành lại được khi hóa đơn mới thanh toán', () => {
+      const a = Object.assign(new Appointment(), { status: InvoiceRules.statusAfterCancelPaid(AppointmentStatus.COMPLETED).appointment });
+      a.transitionTo(AppointmentStatus.COMPLETED);
+      expect(a.status).toBe(AppointmentStatus.COMPLETED);
+    });
+
+    it('phiên walk-in (không có lịch hẹn) hoặc lịch ở trạng thái khác: không đổi lịch', () => {
+      expect(InvoiceRules.statusAfterCancelPaid(null).appointment).toBeNull();
+      expect(InvoiceRules.statusAfterCancelPaid(AppointmentStatus.IN_SERVICE).appointment).toBe(AppointmentStatus.IN_SERVICE);
+    });
+
+    it('phiên sau khi hủy lập được hóa đơn mới; phiên đang phục vụ thì chưa', () => {
+      const { session } = InvoiceRules.statusAfterCancelPaid(AppointmentStatus.COMPLETED);
+      expect(() => InvoiceRules.assertSessionBillable(session)).not.toThrow();
+      expect(() => InvoiceRules.assertSessionBillable(SessionStatus.IN_SERVICE)).toThrow(/hoàn tất phục vụ/);
+      expect(() => InvoiceRules.assertSessionBillable(SessionStatus.COMPLETED)).toThrow();
+    });
+  });
+});
+
+describe('BR-14 cho dịch vụ phát sinh giữa phiên (SL-12)', () => {
+  const date = '2026-10-23';
+  const now = vnDateTime(date, '09:00');
+  const spa = { id: 3, name: 'Hấp dầu', durationMinutes: 60, needsAssistant: false, assistantMinutes: 0, bookable: true, equipmentKind: 'HAP' };
+  const engine = (units: number, busy: { start: Date; end: Date }[] = []) =>
+    new AvailabilityEngine({
+      date,
+      services: [spa],
+      stylists: [],
+      assistants: [],
+      openTime: '08:00',
+      closeTime: '20:00',
+      slotMinutes: 30,
+      now,
+      equipment: { HAP: { name: 'Máy hấp', units, busy } },
+    });
+
+  it('máy hỏng hoặc bảo trì (0 máy) thì báo tên thiết bị', () => {
+    expect(engine(0).equipmentShortage(vnDateTime(date, '09:30'))).toMatch(/máy hấp/i);
+  });
+
+  it('giờ đang có lịch khác dùng hết máy thì không nhận dịch vụ phát sinh', () => {
+    const busy = [{ start: vnDateTime(date, '09:30'), end: vnDateTime(date, '10:30') }];
+    expect(engine(1, busy).equipmentShortage(vnDateTime(date, '09:30'))).toMatch(/máy hấp/i);
+    // Còn máy thứ hai thì nhận được
+    expect(engine(2, busy).equipmentShortage(vnDateTime(date, '09:30'))).toBeNull();
+    // Khung giờ sau khi lịch kia xong thì nhận được
+    expect(engine(1, busy).equipmentShortage(vnDateTime(date, '10:30'))).toBeNull();
   });
 });

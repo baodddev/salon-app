@@ -4,9 +4,34 @@
  */
 export const VN_OFFSET_MIN = 7 * 60;
 
+export const VN_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const VN_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const VN_MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** Kiểm tra chuỗi ngày "YYYY-MM-DD" là ngày lịch hợp lệ (từ chối 2026-02-30, 2026-02-31...). */
+export function isValidVnDate(date: string): boolean {
+  if (typeof date !== 'string' || !VN_DATE_RE.test(date)) return false;
+  const d = new Date(`${date}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date;
+}
+
+/** Kiểm tra chuỗi giờ "HH:mm" hợp lệ. */
+export function isValidVnTime(time: string): boolean {
+  return typeof time === 'string' && VN_TIME_RE.test(time);
+}
+
+/** Kiểm tra chuỗi tháng "YYYY-MM" hợp lệ. */
+export function isValidVnMonth(month: string): boolean {
+  return typeof month === 'string' && VN_MONTH_RE.test(month);
+}
+
 /** "2026-10-22" + "13:30" -> Date (UTC) tương ứng giờ Việt Nam. */
 export function vnDateTime(date: string, time: string): Date {
-  return new Date(`${date}T${time.length === 5 ? time + ':00' : time}+07:00`);
+  const d = new Date(`${date}T${time.length === 5 ? time + ':00' : time}+07:00`);
+  if (!isValidVnDate(date) || Number.isNaN(d.getTime())) {
+    throw new Error(`Ngày hoặc giờ không hợp lệ: ${date} ${time}`);
+  }
+  return d;
 }
 
 /** Date -> "YYYY-MM-DD" theo giờ Việt Nam. */

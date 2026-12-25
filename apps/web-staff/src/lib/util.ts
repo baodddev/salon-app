@@ -95,10 +95,7 @@ export function customerName(c: { fullName: string } | null | undefined, fallbac
   return c?.fullName ?? fallback ?? 'Khách lẻ';
 }
 
-/** Ẩn bớt số điện thoại: 0988 ••• 571 */
-export function maskPhone(p: string): string {
-  if (!p || p.length < 7) return p;
-  return `${p.slice(0, 4)} ••• ${p.slice(-3)}`;
-}
+/** Ẩn bớt số điện thoại: 098 ••• 571 */
+export { maskPhone } from '@salon/shared/validation';
 
 export const pct = (n: number) => `${Math.round(n * 1000) / 10}%`;

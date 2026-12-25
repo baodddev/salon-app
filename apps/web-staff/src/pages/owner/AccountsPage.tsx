@@ -39,7 +39,7 @@ export function AccountsPage() {
         eyebrow={`${rows.filter((r) => r.account?.active).length} đang hoạt động · ${rows.filter((r) => !r.account).length} chưa có tài khoản`}
         title="Tài khoản nhân viên"
         sub="Tạo, khóa / mở khóa tài khoản và cấp lại mật khẩu tạm. Nhân viên phải đổi mật khẩu tạm ở lần đăng nhập đầu."
-        actions={<Link className="btn btn-gold" to="/nhan-vien/tao-moi">+ Thêm nhân viên</Link>}
+        actions={user?.role === 'OWNER' ? <Link className="btn btn-gold" to="/nhan-vien/tao-moi">+ Thêm nhân viên</Link> : undefined}
       />
       <ErrorAlert error={list.error} />
       <OkAlert message={act.message} />

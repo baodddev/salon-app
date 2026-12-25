@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { Flash } from '../lib/flash';
+import { useLanguage } from '../lib/language';
 
 interface Props {
   kind: Flash;
@@ -8,56 +9,69 @@ interface Props {
   onClose: () => void;
 }
 
-/** Banner một lần: chào mừng thành viên mới / xác nhận đã đổi mật khẩu. */
+/** Thông báo một lần sau khi đăng ký thành viên hoặc đổi mật khẩu thành công. */
 export default function WelcomeBanner({ kind, lockHours, onClose }: Props) {
+  const { t } = useLanguage();
   const ref = useRef<HTMLElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
 
   if (kind === 'password-changed') {
     return (
-      <section ref={ref} tabIndex={-1} className="welcome card spread" role="status" aria-label="Đã đổi mật khẩu">
-        <div className="stack gap-4">
-          <div className="label">Bảo mật tài khoản</div>
-          <strong className="display-14">Đã đổi mật khẩu thành công.</strong>
-          <span className="muted small-14">Lần sau hãy đăng nhập bằng mật khẩu mới.</span>
+      <section
+        ref={ref}
+        tabIndex={-1}
+        className="welcome-banner spread"
+        role="status"
+        aria-label={t('text101')}
+      >
+        <div className="stack-xs">
+          <strong>{t('text103')}</strong>
+          <span className="muted text-sm">{t('text104')}</span>
         </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>
-          Đóng
+        <button type="button" className="btn btn-secondary btn-sm" onClick={onClose}>
+          {t('text105')}
         </button>
       </section>
     );
   }
 
   return (
-    <section ref={ref} tabIndex={-1} className="welcome card stack gap-16" aria-labelledby="welcome-title">
+    <section
+      ref={ref}
+      tabIndex={-1}
+      className="welcome-banner stack-md"
+      aria-labelledby="welcome-title"
+    >
       <div className="spread">
-        <div className="stack gap-4">
-          <div className="label">Chào mừng thành viên mới</div>
-          <h2 id="welcome-title" className="step-title">
-            Tài khoản của bạn đã sẵn sàng
-          </h2>
-        </div>
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onClose} aria-label="Đóng lời chào">
-          Đóng
+        <h2 id="welcome-title">{t('text107')}</h2>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm"
+          onClick={onClose}
+          aria-label={t('text108')}
+        >
+          {t('text105')}
         </button>
       </div>
-      <ul className="welcome__perks">
+      <ul className="welcome-perks">
         <li>
-          <strong className="display-14">Ưu đãi lần đầu</strong>
-          <span className="muted small-14">Tự áp dụng khi lễ tân lập hóa đơn cho lần sử dụng dịch vụ đầu tiên.</span>
+          <strong className="text-sm">{t('text109')}</strong>
+          <span className="muted text-xs">{t('text110')}</span>
         </li>
         <li>
-          <strong className="display-14">Quản lý lịch hẹn</strong>
-          <span className="muted small-14">Đổi hoặc hủy trực tuyến tới {lockHours} giờ trước giờ hẹn.</span>
+          <strong className="text-sm">{t('text111')}</strong>
+          <span className="muted text-xs">{t('dynamic006', { p0: lockHours })}</span>
         </li>
         <li>
-          <strong className="display-14">Lịch sử tóc</strong>
-          <span className="muted small-14">Hóa đơn và dịch vụ đã dùng được lưu tại trang này.</span>
+          <strong className="text-sm">{t('text112')}</strong>
+          <span className="muted text-xs">{t('text113')}</span>
         </li>
       </ul>
-      <div className="row">
-        <Link to="/dat-lich" className="btn btn-gold">
-          Đặt lịch đầu tiên
+      <div>
+        <Link to="/dat-lich" className="btn btn-primary">
+          {t('text114')}
         </Link>
       </div>
     </section>

@@ -1,20 +1,21 @@
 import { Link, useLocation } from 'react-router-dom';
+import { useLanguage } from '../lib/language';
 
 export default function NotFound() {
   const { pathname } = useLocation();
+  const { t } = useLanguage();
   return (
-    <section className="container page notfound stack gap-20" aria-labelledby="nf-title">
-      <div className="label">Lỗi 404</div>
-      <h1 id="nf-title">Không tìm thấy trang này</h1>
-      <p className="muted lead">
-        Đường dẫn <code className="code">{pathname}</code> không tồn tại hoặc đã được đổi. Bạn có thể quay lại trang chủ hoặc đặt lịch ngay.
+    <section className="container notfound stack-md" aria-labelledby="nf-title">
+      <h1 id="nf-title">{t('text257')}</h1>
+      <p className="lead">
+        {t('text258')} <code className="code-inline">{pathname}</code> {t('text259')}
       </p>
-      <div className="row">
-        <Link to="/" className="btn btn-dark btn-lg">
-          Về trang chủ
+      <div className="cluster">
+        <Link to="/" className="btn btn-primary btn-lg">
+          {t('text034')}
         </Link>
-        <Link to="/dat-lich" className="btn btn-gold btn-lg">
-          Đặt lịch
+        <Link to="/dat-lich" className="btn btn-secondary btn-lg">
+          {t('text090')}
         </Link>
       </div>
     </section>

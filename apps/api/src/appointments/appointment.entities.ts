@@ -1,6 +1,7 @@
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, Index, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { AppointmentSource, AppointmentStatus, DepositStatus, QueueStatus } from '../common/enums';
+import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { SalonService } from '../catalog/service.entity';
@@ -20,12 +21,17 @@ const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
 
 /** Lịch hẹn (Appointment). */
 @Entity('appointments')
+@Check('CHK_appointments_range', `"endAt" > "startAt"`)
 export class Appointment extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
 
   @ManyToOne(() => Customer, { eager: true })
   customer: Customer;
+
+  /** Chi nhánh nhận lịch; mọi kiểm tra thợ, ca, ghế, thiết bị, giờ mở cửa đều theo chi nhánh này. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @Index()
   @Column({ type: 'timestamptz' })
@@ -62,6 +68,10 @@ export class Appointment extends BaseEntity {
   /** Ghi chú khi salon tự đổi thợ/giờ vì thợ xin nghỉ; lễ tân hỏi lại khách lúc check-in. */
   @Column({ type: 'text', nullable: true })
   stylistChangeNote: string | null;
+
+  /** Thời điểm lịch mất cọc (chuyển sang FORFEITED), không đổi khi bản ghi sửa sau này. */
+  @Column({ type: 'timestamptz', nullable: true })
+  forfeitedAt: Date | null;
 
   /** Thời điểm đã gửi nhắc lịch tự động (FR-25). */
   @Column({ type: 'timestamptz', nullable: true })
@@ -105,6 +115,7 @@ export class Appointment extends BaseEntity {
 
 /** Chi tiết lịch hẹn: một dịch vụ với thợ chính và (nếu cần) thợ phụ. */
 @Entity('appointment_items')
+@Check('CHK_appointment_items_range', `"endAt" > "startAt"`)
 export class AppointmentItem extends BaseEntity {
   @ManyToOne(() => Appointment, (a) => a.items, { onDelete: 'CASCADE' })
   appointment: Appointment;
@@ -131,15 +142,25 @@ export class AppointmentItem extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true })
   assistantEndAt: Date | null;
 
+  /** Khoảng chờ ngấm thuốc mà thợ chính được giải phóng để xen kẽ khách khác. */
+  @Column({ type: 'timestamptz', nullable: true })
+  processingStartAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  processingEndAt: Date | null;
+
   /** Giá báo khi đặt (tham khảo, hóa đơn sẽ chốt giá riêng). */
   @Column(moneyColumn)
   quotedPrice: number;
 }
 
-/** Ngày nghỉ lễ / salon đóng cửa: chặn đặt lịch (FR-05). */
+/** Ngày nghỉ lễ / salon đóng cửa: chặn đặt lịch (FR-05). Mỗi chi nhánh có lịch nghỉ riêng. */
 @Entity('closed_days')
+@Unique(['branch', 'date'])
 export class ClosedDay extends BaseEntity {
-  @Index({ unique: true })
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
+
   @Column({ type: 'date' })
   date: string;
 
@@ -150,6 +171,10 @@ export class ClosedDay extends BaseEntity {
 /** Hàng chờ khách walk-in khi chưa có thợ rảnh (§7.3). */
 @Entity('walk_in_queue')
 export class WalkInQueueEntry extends BaseEntity {
+  /** Chi nhánh của hàng chờ walk-in (SL-02, SL-08). */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
+
   @Column({ length: 120 })
   name: string;
 

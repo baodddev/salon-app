@@ -2,11 +2,14 @@ import { FormEvent, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { APPOINTMENT_STATUS, date, dateTime, vnd } from '@salon/shared/format';
+import { useAuth } from '@salon/shared/auth';
+import { HAIR_LENGTH_LABEL, HAIR_THICKNESS_LABEL } from '../../lib/labels';
 import { useAction, useLoad } from '../../lib/util';
-import type { Appointment, Consultation, Customer } from '../../lib/types';
+import type { Appointment, Consultation, Customer, HairFormulaRecord, HairLength, HairThickness } from '../../lib/types';
 import { ConsultationTable } from '../ConsultationsPage';
 import { Modal } from '../../components/Overlay';
 import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 interface Detail {
   customer: Customer;
@@ -128,6 +131,9 @@ function CustomerDetail({ id, onSaved }: { id: number; onSaved: () => void }) {
         <div className="row small muted">
           <span>{c.visitCount} lượt đến</span>
           {c.lastVisitAt && <span>· lần cuối {date(c.lastVisitAt)}</span>}
+          {typeof c.annualSpend === 'number' && <span>· chi tiêu năm nay {vnd(c.annualSpend)}</span>}
+          {typeof c.loyaltyPoints === 'number' && <span>· {c.loyaltyPoints} điểm</span>}
+          {c.pointsExpireAt && <span>· hết hạn {date(c.pointsExpireAt)}</span>}
         </div>
         {c.noShowCount >= 2 && <div className="alert warn">Khách đã vắng mặt nhiều lần — lịch mới cần đặt cọc.</div>}
         <form className="stack" onSubmit={save}>
@@ -139,7 +145,7 @@ function CustomerDetail({ id, onSaved }: { id: number; onSaved: () => void }) {
               <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </Field>
             <Field label="Ngày sinh">
-              <input className="input" type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
+              <DatePicker allowClear placeholder="Chọn ngày sinh" value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} />
             </Field>
           </div>
           <Field label="Ghi chú tóc / công thức màu (chỉ nội bộ)">
@@ -154,6 +160,8 @@ function CustomerDetail({ id, onSaved }: { id: number; onSaved: () => void }) {
           </div>
         </form>
       </div>
+
+      <HairFormulaSection customerId={id} />
 
       <div className="card stack">
         <h3 className="step-title">Lịch hẹn ({d.data.appointments.length})</h3>
@@ -238,8 +246,171 @@ function CreateCustomer({ onClose, onDone }: { onClose: () => void; onDone: (c: 
       <form id="new-cus" className="stack" onSubmit={submit}>
         <Field label="Họ tên"><input className="input" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
         <Field label="Số điện thoại"><input className="input" required inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-        <Field label="Ngày sinh (không bắt buộc)"><input className="input" type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} /></Field>
+        <Field label="Ngày sinh (không bắt buộc)"><DatePicker allowClear placeholder="Chọn ngày sinh" value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} /></Field>
         <Field label="Ghi chú tóc"><textarea className="input" rows={2} value={form.hairNotes} onChange={(e) => setForm({ ...form, hairNotes: e.target.value })} /></Field>
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
+  );
+}
+
+function HairFormulaSection({ customerId }: { customerId: number }) {
+  const { user } = useAuth();
+  const canDelete = user?.role === 'OWNER' || user?.role === 'BRANCH_MANAGER';
+  const formulas = useLoad(() => api<HairFormulaRecord[]>(`/customers/${customerId}/hair-formulas`), [customerId]);
+  const [adding, setAdding] = useState(false);
+  const act = useAction();
+
+  async function remove(fid: number) {
+    const r = await act.run(() => api(`/customers/${customerId}/hair-formulas/${fid}`, { method: 'DELETE' }), 'Đã xóa công thức tóc');
+    if (r) formulas.reload();
+  }
+
+  return (
+    <div className="card stack">
+      <div className="spread">
+        <h3 className="step-title">Hồ sơ công thức màu &amp; hóa chất ({formulas.data?.length ?? 0})</h3>
+        <button type="button" className="btn btn-gold btn-sm" onClick={() => setAdding(true)}>+ Ghi công thức</button>
+      </div>
+      <ErrorAlert error={formulas.error ?? act.error} />
+      <OkAlert message={act.message} />
+      {formulas.loading && !formulas.data && <Loading />}
+      {formulas.data && formulas.data.length === 0 && (
+        <p className="muted small">Chưa có công thức kỹ thuật nào. Ghi lại nền tóc, màu pha và lưu ý dị ứng để thợ &amp; AI tra cứu.</p>
+      )}
+      {formulas.data && formulas.data.length > 0 && (
+        <div className="stack" style={{ gap: 10 }}>
+          {formulas.data.map((rec) => (
+            <div key={rec.id} className="subpanel stack" style={{ gap: 6 }}>
+              <div className="spread">
+                <div className="row" style={{ gap: 8 }}>
+                  <strong>{rec.targetShade || 'Hồ sơ kỹ thuật tóc'}</strong>
+                  <span className="badge neutral">{HAIR_LENGTH_LABEL[rec.hairLength] ?? rec.hairLength} · {HAIR_THICKNESS_LABEL[rec.hairThickness] ?? rec.hairThickness}</span>
+                  {rec.bleachCount > 0 && <span className="badge warn">Tẩy {rec.bleachCount} lần</span>}
+                  {rec.allergyNote && <span className="badge bad">Lưu ý dị ứng</span>}
+                  {rec.patchTestPassed === true && <span className="badge ok">Test da ổn</span>}
+                  {rec.patchTestPassed === false && <span className="badge bad">Test da phản ứng</span>}
+                </div>
+                <div className="row" style={{ gap: 8 }}>
+                  <span className="muted small">{dateTime(rec.recordedAt)}{rec.stylist ? ` · ${rec.stylist.fullName}` : ''}</span>
+                  {canDelete && (
+                    <button type="button" className="btn btn-ghost btn-sm" disabled={act.busy} onClick={() => void remove(rec.id)}>Xóa</button>
+                  )}
+                </div>
+              </div>
+              <div className="small muted">
+                {[rec.baseLevel && `Nền: ${rec.baseLevel}`, rec.nextTouchUpWeeks && `Dặm lại sau ${rec.nextTouchUpWeeks} tuần`, rec.branch?.name].filter(Boolean).join(' · ')}
+              </div>
+              {rec.formulaMix && <div className="small"><strong>Công thức pha:</strong> {rec.formulaMix}</div>}
+              {rec.allergyNote && <div className="small" style={{ color: 'var(--bad, #d14343)' }}><strong>Dị ứng / da đầu:</strong> {rec.allergyNote}</div>}
+              {rec.resultNote && <div className="small muted"><strong>Kết quả:</strong> {rec.resultNote}</div>}
+            </div>
+          ))}
+        </div>
+      )}
+      {adding && (
+        <AddHairFormulaModal
+          customerId={customerId}
+          onClose={() => setAdding(false)}
+          onDone={() => {
+            setAdding(false);
+            formulas.reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function AddHairFormulaModal({ customerId, onClose, onDone }: { customerId: number; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({
+    hairLength: 'MEDIUM' as HairLength,
+    hairThickness: 'NORMAL' as HairThickness,
+    baseLevel: '',
+    bleachCount: 0,
+    targetShade: '',
+    formulaMix: '',
+    allergyNote: '',
+    patchTestPassed: '' as '' | 'true' | 'false',
+    resultNote: '',
+    nextTouchUpWeeks: '',
+  });
+  const act = useAction();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const r = await act.run(() =>
+      api<HairFormulaRecord>(`/customers/${customerId}/hair-formulas`, {
+        body: {
+          hairLength: f.hairLength,
+          hairThickness: f.hairThickness,
+          baseLevel: f.baseLevel.trim() || undefined,
+          bleachCount: Number(f.bleachCount) || 0,
+          targetShade: f.targetShade.trim() || undefined,
+          formulaMix: f.formulaMix.trim() || undefined,
+          allergyNote: f.allergyNote.trim() || undefined,
+          patchTestPassed: f.patchTestPassed === '' ? undefined : f.patchTestPassed === 'true',
+          resultNote: f.resultNote.trim() || undefined,
+          nextTouchUpWeeks: f.nextTouchUpWeeks ? Number(f.nextTouchUpWeeks) : undefined,
+        },
+      }),
+    );
+    if (r) onDone();
+  }
+
+  return (
+    <Modal
+      title="Ghi công thức màu & hóa chất"
+      wide
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button>
+          <button type="submit" form="hair-formula-form" className="btn btn-gold" disabled={act.busy}>Lưu công thức</button>
+        </>
+      }
+    >
+      <form id="hair-formula-form" className="stack" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="Độ dài tóc">
+            <select className="input" value={f.hairLength} onChange={(e) => setF({ ...f, hairLength: e.target.value as HairLength })}>
+              {Object.entries(HAIR_LENGTH_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Độ dày tóc">
+            <select className="input" value={f.hairThickness} onChange={(e) => setF({ ...f, hairThickness: e.target.value as HairThickness })}>
+              {Object.entries(HAIR_THICKNESS_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </Field>
+          <Field label="Cấp độ nền tóc">
+            <input className="input" placeholder="VD: 3, 6N, 8.1" value={f.baseLevel} onChange={(e) => setF({ ...f, baseLevel: e.target.value })} />
+          </Field>
+          <Field label="Số lần tẩy">
+            <input className="input" type="number" min={0} max={20} value={f.bleachCount} onChange={(e) => setF({ ...f, bleachCount: Number(e.target.value) })} />
+          </Field>
+          <Field label="Màu / kết quả mục tiêu">
+            <input className="input" placeholder="VD: Nâu lạnh 6.1" value={f.targetShade} onChange={(e) => setF({ ...f, targetShade: e.target.value })} />
+          </Field>
+          <Field label="Chu kỳ dặm lại (tuần)">
+            <input className="input" type="number" min={1} max={104} placeholder="VD: 6" value={f.nextTouchUpWeeks} onChange={(e) => setF({ ...f, nextTouchUpWeeks: e.target.value })} />
+          </Field>
+          <Field label="Kết quả test dị ứng da đầu">
+            <select className="input" value={f.patchTestPassed} onChange={(e) => setF({ ...f, patchTestPassed: e.target.value as '' | 'true' | 'false' })}>
+              <option value="">Chưa test</option>
+              <option value="true">Đạt (không kích ứng)</option>
+              <option value="false">Có phản ứng / cần lưu ý</option>
+            </select>
+          </Field>
+        </div>
+        <Field label="Công thức pha hóa chất">
+          <textarea className="input" rows={2} placeholder="VD: 60g 6.1 + 10g 0.88 + 70ml Oxy 6%" value={f.formulaMix} onChange={(e) => setF({ ...f, formulaMix: e.target.value })} />
+        </Field>
+        <Field label="Lưu ý dị ứng / da đầu nhạy cảm">
+          <textarea className="input" rows={2} placeholder="Để trống nếu không có dị ứng" value={f.allergyNote} onChange={(e) => setF({ ...f, allergyNote: e.target.value })} />
+        </Field>
+        <Field label="Nhận xét tình trạng tóc sau làm">
+          <textarea className="input" rows={2} value={f.resultNote} onChange={(e) => setF({ ...f, resultNote: e.target.value })} />
+        </Field>
         <ErrorAlert error={act.error} />
       </form>
     </Modal>

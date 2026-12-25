@@ -1,0 +1,3 @@
+# Cấu hình CI, phân quyền và quy ước chỉ nhóm trưởng được duyệt
+/.github/ @baodddev
+/CONTRIBUTING.md @baodddev

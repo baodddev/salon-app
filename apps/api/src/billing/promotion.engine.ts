@@ -1,4 +1,9 @@
 import { PromotionType } from '../common/enums';
+import {
+  DEFAULT_PROMOTION_SPEC,
+  DiscountStrategyRegistry,
+  type PromotionSpecification,
+} from './promotion.strategies';
 
 export interface PromoCustomer {
   isMember: boolean;
@@ -13,6 +18,7 @@ export interface PromoDefinition {
   memberOnly: boolean;
   firstVisitOnly: boolean;
   serviceCategory: string | null;
+  branch?: { id: number } | null;
   isValidOn(date: string): boolean;
 }
 
@@ -29,35 +35,34 @@ export interface PromoResult {
   total: number;
 }
 
+const DEFAULT_DISCOUNT_REGISTRY = new DiscountStrategyRegistry();
+
 /**
- * Chọn MỘT chương trình khuyến mãi có lợi nhất cho khách (mục 3.5):
- * xác định khách → kiểm tra thành viên → điều kiện → tính mức giảm theo dòng dịch vụ.
+ * Facade chọn MỘT chương trình khuyến mãi có lợi nhất cho khách (mục 3.5).
+ * Thực thi chi tiết được ủy quyền cho `PromotionSpecification` + `DiscountStrategyRegistry` (Specification + Strategy).
  */
 export class PromotionEngine {
-  static best(customer: PromoCustomer | null, promos: PromoDefinition[], lines: PromoLine[], date: string): PromoResult {
+  static best(
+    customer: PromoCustomer | null,
+    promos: PromoDefinition[],
+    lines: PromoLine[],
+    date: string,
+    spec: PromotionSpecification = DEFAULT_PROMOTION_SPEC,
+    registry: DiscountStrategyRegistry = DEFAULT_DISCOUNT_REGISTRY,
+    branchId: number | null = null,
+  ): PromoResult {
     let best: PromoResult = { promotion: null, discounts: new Map(), total: 0 };
-    for (const p of promos) {
-      if (!p.isValidOn(date)) continue;
-      if (p.memberOnly && !customer?.isMember) continue;
-      if (p.firstVisitOnly && (!customer || customer.firstVisitPromoUsed)) continue;
-      const eligible = lines.filter((l) => !p.serviceCategory || l.category === p.serviceCategory);
+    for (const promo of promos) {
+      if (!spec.isSatisfiedBy({ promo, customer, date, branchId })) continue;
+      const eligible = lines.filter((l) => l.amount > 0 && (!promo.serviceCategory || l.category === promo.serviceCategory));
       if (eligible.length === 0) continue;
-      const discounts = new Map<number, number>();
-      if (p.type === PromotionType.PERCENT) {
-        for (const l of eligible) discounts.set(l.key, Math.round((l.amount * Math.min(100, p.value)) / 100));
-      } else {
-        // Giảm số tiền cố định, phân bổ theo tỷ lệ giá các dòng
-        const base = eligible.reduce((s, l) => s + l.amount, 0);
-        const cap = Math.min(p.value, base);
-        let used = 0;
-        eligible.forEach((l, i) => {
-          const d = i === eligible.length - 1 ? cap - used : Math.floor((cap * l.amount) / base);
-          used += d;
-          discounts.set(l.key, d);
-        });
-      }
+      const strategy = registry.resolve(promo.type);
+      if (!strategy) continue;
+      const discounts = strategy.compute(promo, eligible);
       const total = [...discounts.values()].reduce((s, x) => s + x, 0);
-      if (total > best.total) best = { promotion: p, discounts, total };
+      if (Number.isFinite(total) && total > best.total) {
+        best = { promotion: promo, discounts, total };
+      }
     }
     return best;
   }

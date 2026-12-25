@@ -1,11 +1,13 @@
-import { Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, Index, JoinTable, ManyToMany, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { EmployeePosition, EmployeeStatus, LeaveRequestStatus, ShiftStatus } from '../common/enums';
 import { SalonService } from '../catalog/service.entity';
+import { Branch } from '../branches/branch.entity';
 import { minutesOf, vnDateString, vnTimeString } from '../common/time';
 
 /** Nhân viên (mục 2.2): chủ, lễ tân, thợ chính, thợ phụ. */
 @Entity('employees')
+@Check('CHK_employees_valid', `"baseSalary" >= 0 AND ("commissionRate" IS NULL OR ("commissionRate" >= 0 AND "commissionRate" <= 1))`)
 export class Employee extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
@@ -28,6 +30,10 @@ export class Employee extends BaseEntity {
 
   @Column({ type: 'enum', enum: EmployeeStatus, default: EmployeeStatus.ACTIVE })
   status: EmployeeStatus;
+
+  /** Nhân viên làm việc tại một chi nhánh; khung giờ trống và lịch hẹn tính theo chi nhánh này. */
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   /**
    * Chính sách hoa hồng riêng (0..1 trên giá dịch vụ). null = theo cấu hình từng dịch vụ.
@@ -63,7 +69,7 @@ export class Employee extends BaseEntity {
 
 /** Ca làm việc trong một ngày (BR-02). */
 @Entity('work_shifts')
-@Index(['employee', 'date'])
+@Index('UQ_work_shifts_emp_date', ['employee', 'date'], { unique: true })
 export class WorkShift extends BaseEntity {
   @ManyToOne(() => Employee, (e) => e.shifts, { onDelete: 'CASCADE', eager: true })
   employee: Employee;
@@ -76,6 +82,9 @@ export class WorkShift extends BaseEntity {
 
   @Column({ length: 5 })
   endTime: string;
+
+  @ManyToOne(() => Branch, { eager: true })
+  branch: Branch;
 
   @Column({ type: 'enum', enum: ShiftStatus, default: ShiftStatus.SCHEDULED })
   status: ShiftStatus;
@@ -93,14 +102,16 @@ export class WorkShift extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   leaveReason: string | null;
 
-  /** Các khoảng thực sự làm việc trong ca (phút trong ngày), đã trừ phần nghỉ giữa ca. */
+  /** Các khoảng thực sự làm việc trong ca (phút trong ngày), đã trừ phần nghỉ giữa ca và kẹp trong [startTime, endTime]. */
   workRanges(): { start: number; end: number }[] {
     if (this.status !== ShiftStatus.SCHEDULED) return [];
     const start = minutesOf(this.startTime);
     const end = minutesOf(this.endTime);
+    if (end <= start) return [];
     if (!this.leaveStart || !this.leaveEnd) return [{ start, end }];
-    const ls = minutesOf(this.leaveStart);
-    const le = minutesOf(this.leaveEnd);
+    const ls = Math.max(start, Math.min(end, minutesOf(this.leaveStart)));
+    const le = Math.max(start, Math.min(end, minutesOf(this.leaveEnd)));
+    if (le <= ls) return [{ start, end }];
     return [{ start, end: ls }, { start: le, end }].filter((r) => r.end > r.start);
   }
 
@@ -115,6 +126,7 @@ export class WorkShift extends BaseEntity {
 
 /** Yêu cầu nghỉ của thợ: chỉ áp dụng và xếp lại lịch khách sau khi chủ salon duyệt. */
 @Entity('leave_requests')
+@Index('UQ_leave_requests_pending', ['employee', 'date'], { unique: true, where: `"status" = 'PENDING'` })
 export class LeaveRequest extends BaseEntity {
   @ManyToOne(() => Employee, { onDelete: 'CASCADE', eager: true })
   employee: Employee;

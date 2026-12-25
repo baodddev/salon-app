@@ -47,8 +47,15 @@ npm run stop   # hoặc ./scripts/stop.sh — Dừng tất cả tiến trình
 ## 2. Quy trình làm việc với Git (Git Workflow)
 
 1. **Nhánh chính:**
-   - `main`: Nhánh ổn định, luôn sẵn sàng chạy demo. `main` đã được khóa: **không push trực tiếp, không merge tay**. Mọi thay đổi vào `main` phải qua Pull Request.
-   - Tạo branch từ `main` mới nhất cho mỗi issue.
+   - `main`: Nhánh ổn định để demo và nộp bài. **Chỉ nhóm trưởng merge**, bằng Pull Request từ `dev` sang `main`.
+   - `dev`: Nhánh phát triển chung (nhánh mặc định của repo). Mọi PR của thành viên đều nhắm vào `dev`.
+   - Cả hai nhánh đều bị khóa: **không push trực tiếp**, không force-push, không xóa.
+   - Tạo branch từ `dev` mới nhất cho mỗi issue: `git checkout dev && git pull && git checkout -b feat/22-chi-nhanh`.
+
+   ```
+   feat/22-chi-nhanh ──PR──▶ dev ──PR (nhóm trưởng merge)──▶ main
+                       CI xanh → tự duyệt + tự merge
+   ```
 
 2. **Đặt tên nhánh (Branch Naming):** `<loại>/<số-issue>-<mô-tả>`
    - Tính năng mới: `feat/22-chi-nhanh`, `feat/34-vietqr`
@@ -93,28 +100,41 @@ Hệ thống **GitHub Actions CI** sẽ tự động chạy lại các bước t
 - Đặt tiêu đề PR rõ ràng.
 - Ghi chú các thay đổi chính, lý do thay đổi và ảnh chụp màn hình (nếu thay đổi giao diện).
 - Ghi `Closes #<số-issue>` trong mô tả PR để issue tự đóng khi merge.
-- PR cần **ít nhất 1 approve** của thành viên khác và **CI xanh** mới merge được. Không tự approve PR của mình.
-- Người viết PR tự bấm merge sau khi đủ điều kiện, chọn **Squash and merge**.
+- PR vào `dev`: khi **CI xanh** (quét bí mật, unit test, build API và 2 web), GitHub Actions **tự duyệt và tự Squash and merge**, rồi xóa nhánh. CI đỏ thì sửa và push tiếp, PR tự chạy lại.
+- Chưa muốn merge (đang làm dở): tạo PR ở dạng **Draft**. Bấm *Ready for review* khi xong thì CI mới tự merge.
+- PR từ `dev` vào `main`: chỉ nhóm trưởng tạo và merge, thường vào cuối mỗi sprint.
 - Tuyệt đối **không commit file bí mật (`.env`), file `node_modules/`, file dump dữ liệu cá nhân hay file binary nặng**.
 
 ---
 
 ## 5. Phân công và phạm vi công việc
 
-Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có nhãn người phụ trách (`tv1-hatang`, `tv2-hoadon`, `tv3-letan`, `tv4-backend`, `tv5-khach-docs`), ngày bắt đầu (`Start`), hạn (`Due`) và sprint.
+Công việc được chia trên GitHub Project **Salon App**. Mỗi issue có **mã công việc** (`SL-22`, ở đầu tiêu đề), người phụ trách (Assignee), ngày bắt đầu (`Start`), hạn (`Due`) và sprint. Lọc việc của mình bằng `assignee:@me`.
 
 1. **Chỉ làm issue của mình.** Muốn nhận thêm việc hoặc đổi việc thì trao đổi trong nhóm và để nhóm trưởng gán lại.
-2. **Không sửa phần việc của người khác.** Mỗi issue có mục *Phạm vi được sửa*. Chỉ sửa trong phạm vi đó.
-3. **Cần thay đổi ngoài phạm vi** (ví dụ thêm một trường vào module người khác): comment vào issue của người phụ trách hoặc nhắn nhóm trước. Người đó tự sửa, hoặc đồng ý cho bạn sửa và **phải được tag review PR**.
+2. **Tự làm trọn việc của mình, không cần phối hợp.** Mục *Phạm vi được sửa* trong issue liệt kê các file việc đó cần đụng tới, kể cả file thuộc module người khác. Cứ sửa, không cần chờ ai approve. Sửa vào module người khác thì ghi rõ trong mô tả PR để họ biết khi pull về.
+3. **Thứ tự làm việc** chỉ dựa vào mục *Công việc tiên quyết* (xem ý 5).
 4. **File dùng chung** (`apps/api/src/app.module.ts`, `apps/api/src/entities.ts`, `apps/api/src/migrations/`, `apps/web-staff/src/App.tsx`, `apps/web-staff/src/lib/nav.ts`, `apps/web-staff/src/lib/types.ts`, `packages/shared/`): chỉ **thêm** dòng mới, không sửa hay xóa phần người khác đã viết. Pull `main` ngay trước khi sửa.
-5. **Phụ thuộc:** mục *Phụ thuộc* trong issue (và mục *Blocked by* của GitHub) cho biết issue nào phải xong trước. Chưa merge issue chặn thì làm các phần không phụ thuộc trước. Issue của mình đang chặn người khác thì ưu tiên làm đúng hạn.
+5. **Công việc tiên quyết:** mục *Công việc tiên quyết (cần hoàn thành trước)* trong issue liệt kê mã các việc phải merge vào `dev` trước (GitHub cũng hiện ở mục *Blocked by*). Chưa xong thì làm phần không phụ thuộc trước. Mục *Công việc đang chờ việc này* cho biết ai đang đợi mình, nên ưu tiên làm đúng hạn.
 6. **Cập nhật trạng thái** trên project: kéo sang *In Progress* khi bắt đầu. Issue tự sang *Done* khi PR được merge. Trễ hạn thì báo nhóm trưởng sớm.
 7. **Commit bằng tài khoản của chính mình.** Đặt `git config user.name` và `git config user.email` trùng với tài khoản GitHub để commit được tính đúng người.
 
+### Kiểm tra tự động (bắt buộc để merge vào `dev`)
+
+Mỗi PR vào `dev` phải qua bước **Kiểm tra phạm vi** (`.github/workflows/scope.yml`). PR bị chặn khi:
+
+- Tài khoản GitHub của bạn chưa có trong `.github/team.json`.
+- Tên nhánh không có số issue (`feat/22-chi-nhanh`).
+- Issue đó không mang nhãn của bạn, hoặc đã được giao cho người khác.
+- PR sửa `.github/` (cấu hình CI). Cần nhóm trưởng approve; bước kiểm tra tự chạy lại khi nhóm trưởng approve, rồi PR tự merge.
+- PR xóa hoặc sửa dòng có sẵn trong file dùng chung. Chỉ được thêm dòng; muốn sửa thì nhóm trưởng approve.
+
+Sửa file trong phạm vi người khác **không** bị chặn. Bảng dưới chỉ để biết ai phụ trách phần nào khi cần hỏi. Xem lý do bị chặn: mở PR → mục Checks → *Kiểm tra phạm vi* → Details.
+
 | Người | Phạm vi chính |
 |---|---|
-| TV1 (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
-| TV2 | `apps/api/src/billing/`, `apps/api/src/reports/`, trang hóa đơn và Dashboard ở web nhân viên |
-| TV3 | Các trang lễ tân của web nhân viên, `apps/api/src/payroll/`, `apps/api/src/realtime/` |
-| TV4 | `apps/api/src/` các module `appointments`, `sessions`, `operations`, `inventory`, `employees`, `catalog`, `customers`, `branches`, migration, seed |
-| TV5 | `apps/web-customer/`, `docs/`, `README.md`, các module mới `reviews`, `portfolio` |
+| TV1 `@baodddev` (nhóm trưởng) | `apps/api/src/common/`, `apps/api/src/auth/`, `apps/api/test/`, `.github/`, Docker, `scripts/` |
+| TV2 `@CuongNguyen7983` | `apps/api/src/billing/`, `apps/api/src/reports/`, trang hóa đơn và Dashboard ở web nhân viên |
+| TV3 `@north2k6` | Các trang lễ tân của web nhân viên, `apps/api/src/payroll/`, `apps/api/src/realtime/` |
+| TV4 `@huyhoang171106` | `apps/api/src/` các module `appointments`, `sessions`, `operations`, `inventory`, `employees`, `catalog`, `customers`, `branches`, migration, seed |
+| TV5 `@HufaCung` | `apps/web-customer/`, `docs/`, `README.md`, các module mới `reviews`, `portfolio` |

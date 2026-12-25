@@ -1,17 +1,26 @@
 /** Vai trò tài khoản đăng nhập (UserAccount.role). */
 export enum Role {
   OWNER = 'OWNER',
+  /** Quản trị hệ thống: quản lý tài khoản, yêu cầu mật khẩu, nhật ký thao tác. */
+  DEV = 'DEV',
+  /** Quản lý chi nhánh: làm được việc của lễ tân và xem báo cáo, chỉ trong chi nhánh của mình (SL-08). */
+  BRANCH_MANAGER = 'BRANCH_MANAGER',
   RECEPTIONIST = 'RECEPTIONIST',
   STYLIST = 'STYLIST',
   ASSISTANT = 'ASSISTANT',
   CUSTOMER = 'CUSTOMER',
 }
 
-export const STAFF_ROLES = [Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT];
+export const STAFF_ROLES = [Role.OWNER, Role.DEV, Role.BRANCH_MANAGER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT];
+
+/** Vai trò làm việc tại quầy (lập lịch, hóa đơn, kho...). */
+export const DESK_ROLES = [Role.OWNER, Role.BRANCH_MANAGER, Role.RECEPTIONIST];
 
 /** Chức danh nhân viên. Thợ chính = STYLIST, thợ phụ = ASSISTANT. */
 export enum EmployeePosition {
   OWNER = 'OWNER',
+  DEV = 'DEV',
+  BRANCH_MANAGER = 'BRANCH_MANAGER',
   RECEPTIONIST = 'RECEPTIONIST',
   STYLIST = 'STYLIST',
   ASSISTANT = 'ASSISTANT',
@@ -109,6 +118,12 @@ export enum InvoiceItemType {
   PRODUCT = 'PRODUCT',
   /** Dòng điều chỉnh thủ công (giảm giá / phụ thu) có ghi lý do và audit. */
   ADJUSTMENT = 'ADJUSTMENT',
+  /** Bán gói dịch vụ trả trước; khách nhận gói khi hóa đơn thanh toán đủ. */
+  PACKAGE = 'PACKAGE',
+  /** Dòng giảm giá do dùng một lần của gói đã mua; bỏ dòng thì trả lại lần dùng. */
+  PACKAGE_USE = 'PACKAGE_USE',
+  /** Dòng giảm giá do áp voucher quà tặng; bỏ dòng thì trả lại voucher. */
+  VOUCHER = 'VOUCHER',
 }
 
 export enum PaymentMethod {
@@ -189,4 +204,42 @@ export enum ConsultationResult {
   ACCEPTED = 'ACCEPTED',
   DECLINED = 'DECLINED',
   FOLLOW_UP = 'FOLLOW_UP',
+}
+
+export enum PasswordResetStatus {
+  PENDING = 'PENDING',
+  DONE = 'DONE',
+  REJECTED = 'REJECTED',
+}
+
+export enum ServiceAudience {
+  LONG = 'LONG',
+  SHORT = 'SHORT',
+  ALL = 'ALL',
+}
+
+export enum EquipmentKind {
+  GHE = 'GHE',
+  GUONG = 'GUONG',
+  GIUONG = 'GIUONG',
+  SAY = 'SAY',
+  HAP = 'HAP',
+  UON = 'UON',
+  XE = 'XE',
+  KHAC = 'KHAC',
+}
+
+/** Độ dài tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairLength {
+  SHORT = 'SHORT',
+  MEDIUM = 'MEDIUM',
+  LONG = 'LONG',
+  EXTRA_LONG = 'EXTRA_LONG',
+}
+
+/** Độ dày tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairThickness {
+  THIN = 'THIN',
+  NORMAL = 'NORMAL',
+  THICK = 'THICK',
 }
