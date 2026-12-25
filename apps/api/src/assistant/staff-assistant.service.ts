@@ -2,6 +2,7 @@ import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/com
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 import { AppointmentsService } from '../appointments/appointments.service';
+import { WalkInQueueService } from '../appointments/walk-in-queue.service';
 import { AuthUser } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { DESK_ROLES, LeaveRequestStatus, Role, ServiceStatus } from '../common/enums';
@@ -30,6 +31,7 @@ export class AssistantService {
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
     private readonly appointments: AppointmentsService,
+    private readonly walkInQueue: WalkInQueueService,
     private readonly reports: ReportsService,
     private readonly inventory: InventoryService,
     private readonly employees: EmployeesService,
@@ -306,7 +308,7 @@ export class AssistantService {
     // --- HÀNG CHỜ WALK-IN ---
     if (intent === 'WALKIN_QUEUE') {
       if (!isDesk) return done({ reply: 'Chỉ chủ salon và lễ tân mới xem hàng chờ walk-in.' });
-      const list = await this.appointments.queueList(scopedBranchId);
+      const list = await this.walkInQueue.list(scopedBranchId);
       return done({
         reply: list.length ? `Hàng chờ walk-in hiện có ${list.length} khách.` : 'Hàng chờ walk-in đang trống.',
         cards: list.length ? [{
