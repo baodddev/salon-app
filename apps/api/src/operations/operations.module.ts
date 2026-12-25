@@ -75,14 +75,6 @@ export class ConsultationDto {
   @IsEnum(ConsultationResult, { message: '$property phải là giá trị hợp lệ' }) result: ConsultationResult;
 }
 
-const COMPLAINT_FLOW: Record<ComplaintStatus, ComplaintStatus[]> = {
-  [ComplaintStatus.RECEIVED]: [ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED],
-  [ComplaintStatus.IN_PROGRESS]: [ComplaintStatus.WAITING_CUSTOMER, ComplaintStatus.RESOLVED],
-  [ComplaintStatus.WAITING_CUSTOMER]: [ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED],
-  [ComplaintStatus.RESOLVED]: [ComplaintStatus.CLOSED, ComplaintStatus.IN_PROGRESS],
-  [ComplaintStatus.CLOSED]: [],
-};
-
 @Injectable()
 export class OperationsService {
   constructor(
@@ -145,20 +137,15 @@ export class OperationsService {
       const c = await m.findOne(Complaint, { where: { id }, relations: { history: true } });
       if (!c) throw new NotFoundException('Không tìm thấy khiếu nại');
       assertBranch(user, c.branch?.id);
-      if (c.status === ComplaintStatus.CLOSED) throw new BusinessRuleError('BR-13', 'Khiếu nại đã đóng, không thể chỉnh sửa thêm');
-      if (dto.status && dto.status !== c.status) {
-        if (!COMPLAINT_FLOW[c.status].includes(dto.status)) throw new BusinessRuleError('BR-13', `Không thể chuyển ${c.status} → ${dto.status}`);
-        if (dto.status === ComplaintStatus.RESOLVED && !(dto.resolution ?? c.resolution)) throw new BusinessRuleError('BR-13', 'Cần ghi kết quả giải quyết');
-        if (c.status === ComplaintStatus.RESOLVED && dto.status === ComplaintStatus.IN_PROGRESS && !dto.resolution) {
-          c.resolution = null;
-        }
-        c.status = dto.status;
+      if (dto.status) {
+        c.transitionTo(dto.status, dto.resolution);
+      } else {
+        c.transitionTo(c.status, dto.resolution);
       }
       if (dto.assigneeId) {
         if (!(await m.existsBy(Employee, { id: dto.assigneeId }))) throw new NotFoundException('Không tìm thấy người xử lý');
         c.assignee = entityRef<Employee>(dto.assigneeId);
       }
-      if (dto.resolution !== undefined) c.resolution = dto.resolution;
       c.history.push(m.create(ComplaintHistory, { status: c.status, note: dto.note ?? (dto.assigneeId ? 'Phân công xử lý' : null), actorName: user.name }));
       await m.save(c);
       return m.findOneOrFail(Complaint, { where: { id }, relations: { invoice: true, history: true } });
@@ -204,9 +191,7 @@ export class OperationsService {
         await m.query('SELECT id FROM equipment WHERE id = $1 FOR UPDATE', [id]);
         const found = await m.findOne(Equipment, { where: { id } });
         if (!found) throw new NotFoundException('Không tìm thấy thiết bị');
-        if (found.status === EquipmentStatus.RETIRED && rest.status === EquipmentStatus.IN_USE) {
-          throw new BusinessRuleError('EQUIPMENT', 'Thiết bị đã thanh lý không thể đưa lại vào sử dụng');
-        }
+        if (rest.status) found.transitionTo(rest.status);
         e = found;
       } else {
         e = m.create(Equipment, { branch: await this.branches.resolve(branchId, user.employeeId, m) });
@@ -232,7 +217,7 @@ export class OperationsService {
       if (!e) throw new NotFoundException('Không tìm thấy thiết bị');
       const before = e.status;
       await m.save(m.create(MaintenanceRecord, { equipment: e, date: dto.date, description: dto.description, cost: dto.cost }));
-      if (dto.newStatus) e.status = dto.newStatus;
+      if (dto.newStatus) e.transitionTo(dto.newStatus);
       await m.save(e);
       if (dto.cost > 0) {
         await m.save(m.create(ExpenseRecord, { date: dto.date, category: 'SỬA CHỮA', amount: dto.cost, content: `Bảo trì ${e.code} ${e.name}: ${dto.description}`, branch: e.branch ?? (await this.branches.defaultBranch(m)), recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null }));

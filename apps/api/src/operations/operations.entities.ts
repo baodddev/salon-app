@@ -1,11 +1,21 @@
 import { Check, Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
+import { BusinessRuleError } from '../common/business.error';
 import { ComplaintStatus, ConsultationResult, EquipmentStatus } from '../common/enums';
 import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { Invoice } from '../billing/billing.entities';
 import { UserAccount } from '../auth/user-account.entity';
+
+/** Vòng đời khiếu nại (BR-13: đã đóng là trạng thái kết thúc). */
+export const COMPLAINT_TRANSITIONS: Record<ComplaintStatus, ComplaintStatus[]> = {
+  [ComplaintStatus.RECEIVED]: [ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED],
+  [ComplaintStatus.IN_PROGRESS]: [ComplaintStatus.WAITING_CUSTOMER, ComplaintStatus.RESOLVED],
+  [ComplaintStatus.WAITING_CUSTOMER]: [ComplaintStatus.IN_PROGRESS, ComplaintStatus.RESOLVED],
+  [ComplaintStatus.RESOLVED]: [ComplaintStatus.CLOSED, ComplaintStatus.IN_PROGRESS],
+  [ComplaintStatus.CLOSED]: [],
+};
 
 /** Khiếu nại / phản hồi (mục 3.10, BR-13: không xóa lịch sử). */
 @Entity('complaints')
@@ -43,6 +53,29 @@ export class Complaint extends BaseEntity {
 
   @OneToMany(() => ComplaintHistory, (h) => h.complaint, { cascade: true, eager: false })
   history: ComplaintHistory[];
+
+  canTransitionTo(next: ComplaintStatus): boolean {
+    return COMPLAINT_TRANSITIONS[this.status].includes(next);
+  }
+
+  transitionTo(next: ComplaintStatus, resolution?: string | null): void {
+    if (this.status === ComplaintStatus.CLOSED) {
+      throw new BusinessRuleError('BR-13', 'Khiếu nại đã đóng, không thể chỉnh sửa thêm');
+    }
+    if (next !== this.status) {
+      if (!this.canTransitionTo(next)) {
+        throw new BusinessRuleError('BR-13', `Không thể chuyển ${this.status} → ${next}`);
+      }
+      if (next === ComplaintStatus.RESOLVED && !(resolution ?? this.resolution)) {
+        throw new BusinessRuleError('BR-13', 'Cần ghi kết quả giải quyết');
+      }
+      if (this.status === ComplaintStatus.RESOLVED && next === ComplaintStatus.IN_PROGRESS && !resolution) {
+        this.resolution = null;
+      }
+      this.status = next;
+    }
+    if (resolution !== undefined) this.resolution = resolution;
+  }
 }
 
 @Entity('complaint_history')
@@ -94,6 +127,14 @@ export class Equipment extends BaseEntity {
 
   isAvailable(): boolean {
     return this.status === EquipmentStatus.IN_USE;
+  }
+
+  /** Chuyển trạng thái thiết bị (thiết bị đã thanh lý không được đưa lại vào sử dụng). */
+  transitionTo(next: EquipmentStatus): void {
+    if (this.status === EquipmentStatus.RETIRED && next === EquipmentStatus.IN_USE) {
+      throw new BusinessRuleError('EQUIPMENT', 'Thiết bị đã thanh lý không thể đưa lại vào sử dụng');
+    }
+    this.status = next;
   }
 }
 

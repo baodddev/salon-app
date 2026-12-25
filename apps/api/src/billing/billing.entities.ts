@@ -8,6 +8,14 @@ import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 import { ServiceSession } from '../sessions/session.entities';
 
+/** Vòng đời hóa đơn (mục 4.3.2). */
+export const INVOICE_TRANSITIONS: Record<InvoiceStatus, InvoiceStatus[]> = {
+  [InvoiceStatus.DRAFT]: [InvoiceStatus.PENDING, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.PENDING]: [InvoiceStatus.PAID, InvoiceStatus.CANCELLED],
+  [InvoiceStatus.PAID]: [InvoiceStatus.CANCELLED],
+  [InvoiceStatus.CANCELLED]: [],
+};
+
 /** Hóa đơn. Tổng tiền và giá từng dòng được chốt tại thời điểm lập (BR-07). */
 @Entity('invoices')
 @Index('UQ_invoices_active_session', ['session'], { unique: true, where: `"status" <> 'CANCELLED' AND "sessionId" IS NOT NULL` })
@@ -115,6 +123,18 @@ export class Invoice extends BaseEntity {
 
   isEditable(): boolean {
     return this.status === InvoiceStatus.DRAFT || this.status === InvoiceStatus.PENDING;
+  }
+
+  canTransitionTo(next: InvoiceStatus): boolean {
+    return INVOICE_TRANSITIONS[this.status].includes(next);
+  }
+
+  transitionTo(next: InvoiceStatus, reason?: string): void {
+    if (!this.canTransitionTo(next)) {
+      throw new BusinessRuleError('LIFECYCLE', `Không thể chuyển hóa đơn từ ${this.status} sang ${next}`);
+    }
+    this.status = next;
+    if (reason) this.cancelReason = reason;
   }
 
   /**
