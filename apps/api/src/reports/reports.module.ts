@@ -6,6 +6,7 @@ import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
 import { addMinutes, isValidVnDate, vnDateString, vnDayRange } from '../common/time';
+import { prorateMonthlySalary } from '../billing/accounting-helpers';
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -32,7 +33,7 @@ export class ReportsService {
     const b = branchId;
     const q = (sql: string, params: unknown[] = [start, end, b]) => this.ds.query(sql, params);
 
-    const [rev] = await q(`SELECT COALESCE(SUM(total),0) revenue, COUNT(*) invoices, COALESCE(SUM("discountTotal"),0) discounts
+    const [rev] = await q(`SELECT COALESCE(SUM(total),0) revenue, COUNT(*) invoices, COALESCE(SUM("discountTotal"),0) discounts, COALESCE(SUM("tipAmount"),0) tips
                            FROM invoices WHERE status='PAID' AND "paidAt" >= $1 AND "paidAt" < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
     const byDay = await q(`SELECT to_char("paidAt" AT TIME ZONE 'Asia/Ho_Chi_Minh','YYYY-MM-DD') d, SUM(total) revenue, COUNT(*) invoices
                            FROM invoices WHERE status='PAID' AND "paidAt" >= $1 AND "paidAt" < $2 AND ($3::int IS NULL OR "branchId" = $3) GROUP BY 1 ORDER BY 1`);
@@ -61,10 +62,25 @@ export class ReportsService {
     const [forfeit] = await q(`SELECT COALESCE(SUM("depositAmount"),0) total FROM appointments WHERE "depositStatus" = 'FORFEITED' AND COALESCE("forfeitedAt", "updatedAt") >= $1 AND COALESCE("forfeitedAt", "updatedAt") < $2 AND ($3::int IS NULL OR "branchId" = $3)`);
     const [comm] = await q(`SELECT COALESCE(SUM(c.amount),0) total FROM commission_lines c JOIN invoices i ON i.id = c."invoiceId" WHERE c."earnedAt" >= $1 AND c."earnedAt" < $2 AND ($3::int IS NULL OR i."branchId" = $3)`);
     const [purchase] = await q(`SELECT COALESCE(SUM(t.quantity * t."unitCost"),0) total FROM inventory_transactions t JOIN products p ON p.id = t."productId" WHERE t.type = 'RECEIPT' AND t."createdAt" >= $1 AND t."createdAt" < $2 AND ($3::int IS NULL OR p."branchId" = $3)`);
-    // ponytail: lương cơ bản tính theo ngày (lương tháng ÷ 30 × số ngày trong kỳ), chưa tính thưởng/phạt; khớp bảng lương khi xem đúng một tháng.
-    const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+    // Giá vốn hàng đã bán/tiêu hao (COGS) thay cho tiền nhập kho; trừ lại hoàn kho khi hủy hóa đơn.
+    const [cogsRow] = await q(
+      `SELECT COALESCE(SUM(CASE
+         WHEN t.type IN ('SALE', 'USAGE') THEN ABS(t.quantity) * t."unitCost"
+         WHEN t.type = 'ADJUSTMENT' AND t.note LIKE 'Hoàn kho%' THEN -ABS(t.quantity) * t."unitCost"
+         ELSE 0 END), 0) total
+       FROM inventory_transactions t JOIN products p ON p.id = t."productId"
+       WHERE t."createdAt" >= $1 AND t."createdAt" < $2 AND ($3::int IS NULL OR p."branchId" = $3)`,
+    );
+    // Lương cơ bản phân bổ theo ĐÚNG số ngày từng tháng lịch (28/29/30/31) trong kỳ.
     const [sal] = await this.ds.query(`SELECT COALESCE(SUM("baseSalary"),0) total FROM employees WHERE status <> 'INACTIVE' AND position <> 'OWNER' AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
-    const salaries = Math.round((n(sal.total) / 30) * days);
+    const salaries = prorateMonthlySalary(n(sal.total), from, to);
+    const [salAdj] = await this.ds.query(
+      `SELECT COALESCE(SUM(a.amount),0) total FROM payroll_adjustments a JOIN employees e ON e.id = a."employeeId"
+       WHERE a.month >= $1 AND a.month <= $2 AND ($3::int IS NULL OR e."branchId" = $3)`,
+      [from.slice(0, 7), to.slice(0, 7), b],
+    );
+    const salaryAdjustments = n(salAdj.total);
+    const cogs = Math.max(0, n(cogsRow.total));
     const lowStock = await this.ds.query(`SELECT id, sku, name, stock, "minStock", unit FROM products WHERE active AND stock <= "minStock" AND ($1::int IS NULL OR "branchId" = $1) ORDER BY stock`, [b]);
     const complaints = await this.ds.query(`SELECT status, COUNT(*) c FROM complaints WHERE ($1::int IS NULL OR "branchId" = $1) GROUP BY status`, [b]);
     const equipment = await this.ds.query(`SELECT id, code, name, status FROM equipment WHERE status IN ('MAINTENANCE','BROKEN') AND ($1::int IS NULL OR "branchId" = $1)`, [b]);
@@ -75,13 +91,16 @@ export class ReportsService {
       revenue: n(rev.revenue),
       invoices: n(rev.invoices),
       discounts: n(rev.discounts),
+      tips: n(rev.tips),
       expenses: n(exp.total),
       forfeitedDeposits: n(forfeit.total),
       commissions: n(comm.total),
       purchases: n(purchase.total),
+      cogs,
       salaries,
-      /** Doanh thu hóa đơn + cọc bị giữ − chi phí − hoa hồng − tiền nhập hàng − lương cơ bản. */
-      profitEstimate: n(rev.revenue) + n(forfeit.total) - n(exp.total) - n(comm.total) - n(purchase.total) - salaries,
+      salaryAdjustments,
+      /** Lợi nhuận ước tính theo COGS thực tế (không trừ dồn tiền nhập kho) và lương phân bổ theo ngày lịch + thưởng/phạt. */
+      profitEstimate: n(rev.revenue) + n(forfeit.total) - n(exp.total) - n(comm.total) - cogs - salaries - salaryAdjustments,
       appointments: {
         total: count(() => true),
         walkIn: count((r) => r.source === 'WALK_IN'),

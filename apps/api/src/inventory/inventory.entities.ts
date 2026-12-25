@@ -34,6 +34,10 @@ export class Product extends BaseEntity {
   @Column(moneyColumn)
   price: number;
 
+  /** Giá vốn bình quân gia quyền (VND/đơn vị) cập nhật mỗi lần nhập kho, dùng tính COGS thực tế. */
+  @Column(moneyColumn)
+  avgUnitCost: number;
+
   @Column({ default: 0 })
   stock: number;
 

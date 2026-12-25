@@ -71,6 +71,13 @@ export class Invoice extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   cancelReason: string | null;
 
+  /** Tiền tip khách gửi thêm cho thợ (không tính vào doanh thu dịch vụ / thuế). */
+  @Column(moneyColumn)
+  tipAmount: number;
+
+  @Column({ type: 'int', nullable: true })
+  tipRecipientId: number | null;
+
   @ManyToOne(() => Employee, { nullable: true, eager: true })
   createdBy: Employee | null;
 

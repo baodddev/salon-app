@@ -11,6 +11,8 @@ import { SalonService } from './catalog/service.entity';
 import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointments/appointment.entities';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from './sessions/session.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing/billing.entities';
+import { CashDrawerShift } from './billing/cash-drawer.entity';
+import { DiscountApprovalRequest } from './billing/discount-approval.entity';
 import { CustomerPackage, ServicePackage, Voucher } from './billing/prepaid.entities';
 import { InventoryTransaction, Product, ServiceMaterial } from './inventory/inventory.entities';
 import { Supplier } from './inventory/inventory.entities';
@@ -22,7 +24,7 @@ import {
 export const ENTITIES = [
   UserAccount, PasswordResetRequest, Customer, HairFormulaRecord, Employee, WorkShift, SalonService,
   Appointment, AppointmentItem, ServiceSession, ServiceSessionItem, ServiceAssignment,
-  Invoice, InvoiceItem, Payment, Promotion, CommissionLine,
+  Invoice, InvoiceItem, Payment, Promotion, CommissionLine, CashDrawerShift, DiscountApprovalRequest,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,
   Complaint, ComplaintHistory, Equipment, MaintenanceRecord, ExpenseRecord, Consultation, AuditLog, CodeSequence,
   Branch,

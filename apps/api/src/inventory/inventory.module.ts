@@ -6,6 +6,7 @@ import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsO
 import { DataSource, Like } from 'typeorm';
 import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
+import { weightedAverageCost } from '../billing/accounting-helpers';
 import { BranchesService } from '../branches/branches.module';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
 import { branchScope } from '../common/branch-scope';
@@ -197,6 +198,7 @@ export class InventoryService {
         const p = await m.findOneBy(Product, { id: l.productId });
         if (!p) throw new NotFoundException('Không tìm thấy sản phẩm');
         this.assertBranch(p, branch.id, branch);
+        p.avgUnitCost = weightedAverageCost(p.stock, p.avgUnitCost ?? 0, l.quantity, l.unitCost);
         p.stock += l.quantity;
         await m.save(p);
         out.push(await m.save(m.create(InventoryTransaction, { product: p, supplier, type: InventoryTxType.RECEIPT, quantity: l.quantity, stockAfter: p.stock, unitCost: l.unitCost, note: dto.note ?? null, reference: ref, idempotencyKey: idemKey, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null })));
