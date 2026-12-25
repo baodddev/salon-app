@@ -20,7 +20,7 @@ export class Complaint extends BaseEntity {
   @ManyToOne(() => Customer, { nullable: true, eager: true })
   customer: Customer | null;
 
-  @ManyToOne(() => Invoice, { nullable: true, eager: true })
+  @ManyToOne(() => Invoice, { nullable: true, eager: false })
   invoice: Invoice | null;
 
   @Column({ length: 200 })
@@ -41,7 +41,7 @@ export class Complaint extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   resolution: string | null;
 
-  @OneToMany(() => ComplaintHistory, (h) => h.complaint, { cascade: true, eager: true })
+  @OneToMany(() => ComplaintHistory, (h) => h.complaint, { cascade: true, eager: false })
   history: ComplaintHistory[];
 }
 
@@ -89,7 +89,7 @@ export class Equipment extends BaseEntity {
   @Column({ type: 'enum', enum: EquipmentStatus, default: EquipmentStatus.IN_USE })
   status: EquipmentStatus;
 
-  @OneToMany(() => MaintenanceRecord, (m) => m.equipment, { eager: true })
+  @OneToMany(() => MaintenanceRecord, (m) => m.equipment, { eager: false })
   maintenance: MaintenanceRecord[];
 
   isAvailable(): boolean {
