@@ -19,6 +19,8 @@ import {
   AppointmentStatus, DepositStatus, InventoryTxType, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus,
   ProductKind, PromotionType, SessionItemStatus, SessionStatus,
 } from '../common/enums';
+import { Employee } from '../employees/employee.entities';
+import { entityRef } from '../common/value-objects';
 import { SalonService } from '../catalog/service.entity';
 import { AuthUser } from '../common/auth.decorators';
 import { assertBranch } from '../common/branch-scope';
@@ -83,7 +85,7 @@ export class BillingService {
         branch: session.branch,
         customer: session.customer,
         status: InvoiceStatus.DRAFT,
-        createdBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+        createdBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         items: done.map((i) =>
           m.create(InvoiceItem, { type: InvoiceItemType.SERVICE, refId: i.id, description: i.service.name, unitPrice: i.agreedPrice, quantity: 1, discount: 0 }),
         ),
@@ -174,10 +176,7 @@ export class BillingService {
       const item = inv.items.find((i) => i.id === itemId);
       if (!item) throw new NotFoundException('Không có dòng này');
       if (item.type === InvoiceItemType.SERVICE) throw new BusinessRuleError('FR-09', 'Bỏ dịch vụ ở phiên phục vụ, không xóa trực tiếp trên hóa đơn');
-      const remainingItems = inv.items.filter((i) => i.id !== itemId);
-      const nextSub = remainingItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-      const nextDisc = remainingItems.reduce((s, i) => s + i.discount, 0);
-      const nextTotal = Math.max(0, nextSub - nextDisc);
+      const { remainingItems, subtotal: nextSub, total: nextTotal } = inv.previewTotalsWithout(itemId);
       const paid = inv.paidAmount();
       if (nextSub < 0) {
         throw new BusinessRuleError('BR-06', 'Không thể bỏ dòng này vì các khoản giảm giá/đổi điểm/voucher còn lại vượt quá tổng hóa đơn');
@@ -231,7 +230,7 @@ export class BillingService {
       if (money > 0) {
         await m.save(m.create(Payment, {
           invoice: inv, method: PaymentMethod.REFUND, amount: -money, reference: `REFUND-${inv.code}-${now.getTime()}`,
-          status: PaymentStatus.SUCCEEDED, confirmedAt: now, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+          status: PaymentStatus.SUCCEEDED, confirmedAt: now, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         }));
       }
       // Giao dịch còn treo và khoản cọc đã trừ đều mất hiệu lực cùng hóa đơn.
@@ -252,7 +251,7 @@ export class BillingService {
     const lines = await m.find(CommissionLine, { where: { invoice: { id: inv.id } } });
     for (const l of lines.filter((x) => x.amount > 0 || x.baseAmount > 0)) {
       await m.save(m.create(CommissionLine, {
-        employee: { id: l.employee.id } as any, invoice: inv, invoiceItemId: l.invoiceItemId, serviceName: l.serviceName,
+        employee: entityRef<Employee>(l.employee.id), invoice: inv, invoiceItemId: l.invoiceItemId, serviceName: l.serviceName,
         role: l.role, baseAmount: -l.baseAmount, formula: `Đảo do hủy hóa đơn ${inv.code}`, amount: -l.amount, earnedAt: now,
       }));
     }
@@ -262,7 +261,7 @@ export class BillingService {
       const p = await m.findOneByOrFail(Product, { id: t.product.id });
       p.stock -= t.quantity;
       await m.save(p);
-      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
+      await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.ADJUSTMENT, quantity: -t.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code, note: `Hoàn kho do hủy hóa đơn ${inv.code}`, recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null }));
     }
     if (inv.customer) {
       // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
@@ -401,7 +400,7 @@ export class BillingService {
           reference,
           status: confirmed ? PaymentStatus.SUCCEEDED : PaymentStatus.PROCESSING,
           confirmedAt: confirmed ? new Date() : null,
-          recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+          recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         }),
       );
       // Không save(inv): quan hệ payments không cascade, save sẽ gỡ khóa ngoại của giao dịch mới
@@ -471,7 +470,7 @@ export class BillingService {
         );
         for (const r of results) {
           await m.save(m.create(CommissionLine, {
-            employee: { id: r.employeeId } as any, invoice: inv, invoiceItemId: line.id, serviceName: line.description,
+            employee: entityRef<Employee>(r.employeeId), invoice: inv, invoiceItemId: line.id, serviceName: line.description,
             role: r.role, baseAmount: line.lineTotal(), formula: r.formula, amount: r.amount, earnedAt: now,
           }));
         }

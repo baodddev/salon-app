@@ -2,6 +2,8 @@ import { Global, Injectable, Module } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
 import { AuditLog, CodeSequence } from '../operations/operations.entities';
+import { UserAccount } from '../auth/user-account.entity';
+import { entityRef } from './value-objects';
 import { AuthUser } from './auth.decorators';
 import { BusinessRulesConfig } from './business-rules.config';
 
@@ -39,7 +41,7 @@ export class AuditService {
     const repo = (manager ?? this.ds.manager).getRepository(AuditLog);
     await repo.save(
       repo.create({
-        actor: user ? ({ id: user.accountId } as any) : null,
+        actor: user ? entityRef<UserAccount>(user.accountId) : null,
         actorName: user?.name ?? 'Hệ thống',
         action,
         entity,

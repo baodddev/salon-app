@@ -1,6 +1,7 @@
 import { Column, Entity, Index, JoinColumn, OneToOne } from 'typeorm';
 import { BaseEntity } from '../common/base.entity';
-import { Role } from '../common/enums';
+import { PasswordResetStatus, Role } from '../common/enums';
+import { BusinessRuleError } from '../common/business.error';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
 
@@ -43,6 +44,21 @@ export class UserAccount extends BaseEntity {
   @OneToOne(() => Customer, { nullable: true, eager: true })
   @JoinColumn()
   customer: Customer | null;
+
+  /** Bất biến XOR: tài khoản CUSTOMER phải gắn đúng Customer; tài khoản nhân viên phải gắn đúng Employee. */
+  assertValidLink(): void {
+    const hasCustomer = Boolean(this.customer);
+    const hasEmployee = Boolean(this.employee);
+    if (this.role === Role.CUSTOMER) {
+      if (!hasCustomer || hasEmployee) {
+        throw new BusinessRuleError('ACCOUNT_LINK', 'Tài khoản khách hàng phải gắn với đúng một hồ sơ khách hàng');
+      }
+      return;
+    }
+    if (!hasEmployee || hasCustomer) {
+      throw new BusinessRuleError('ACCOUNT_LINK', 'Tài khoản nhân viên phải gắn với đúng một hồ sơ nhân viên');
+    }
+  }
 }
 
 /** Yêu cầu cấp lại mật khẩu của khách (không có SMS/OTP — lễ tân gọi xác minh rồi cấp mật khẩu tạm). */
@@ -59,8 +75,8 @@ export class PasswordResetRequest extends BaseEntity {
   note: string | null;
 
   /** PENDING | DONE | REJECTED */
-  @Column({ length: 10, default: 'PENDING' })
-  status: string;
+  @Column({ length: 10, default: PasswordResetStatus.PENDING })
+  status: PasswordResetStatus;
 
   @Column({ type: 'varchar', length: 120, nullable: true })
   handledBy: string | null;

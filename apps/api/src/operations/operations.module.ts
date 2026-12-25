@@ -8,6 +8,7 @@ import { AppointmentsService } from '../appointments/appointments.service';
 import { AppointmentItem } from '../appointments/appointment.entities';
 import { Customer } from '../customers/customer.entity';
 import { Employee } from '../employees/employee.entities';
+import { entityRef } from '../common/value-objects';
 import { AuditLog, Complaint, ComplaintHistory, Consultation, Equipment, ExpenseRecord, MaintenanceRecord } from './operations.entities';
 import { Invoice } from '../billing/billing.entities';
 import { BranchesService } from '../branches/branches.module';
@@ -123,9 +124,9 @@ export class OperationsService {
         branch,
         subject: dto.subject.trim(),
         content: dto.content,
-        customer: customerId ? ({ id: customerId } as any) : null,
+        customer: customerId ? entityRef<Customer>(customerId) : null,
         invoice,
-        receivedBy: user.employeeId ? ({ id: user.employeeId } as any) : null,
+        receivedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null,
         history: [m.create(ComplaintHistory, { status: ComplaintStatus.RECEIVED, note: 'Tiếp nhận', actorName: user.name })],
       });
       const saved = await m.save(c);
@@ -150,7 +151,7 @@ export class OperationsService {
       }
       if (dto.assigneeId) {
         if (!(await m.existsBy(Employee, { id: dto.assigneeId }))) throw new NotFoundException('Không tìm thấy người xử lý');
-        c.assignee = { id: dto.assigneeId } as any;
+        c.assignee = entityRef<Employee>(dto.assigneeId);
       }
       if (dto.resolution !== undefined) c.resolution = dto.resolution;
       c.history.push(m.create(ComplaintHistory, { status: c.status, note: dto.note ?? (dto.assigneeId ? 'Phân công xử lý' : null), actorName: user.name }));
@@ -225,7 +226,7 @@ export class OperationsService {
       if (dto.newStatus) e.status = dto.newStatus;
       await m.save(e);
       if (dto.cost > 0) {
-        await m.save(m.create(ExpenseRecord, { date: dto.date, category: 'SỬA CHỮA', amount: dto.cost, content: `Bảo trì ${e.code} ${e.name}: ${dto.description}`, branch: e.branch ?? (await this.branches.defaultBranch(m)), recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null }));
+        await m.save(m.create(ExpenseRecord, { date: dto.date, category: 'SỬA CHỮA', amount: dto.cost, content: `Bảo trì ${e.code} ${e.name}: ${dto.description}`, branch: e.branch ?? (await this.branches.defaultBranch(m)), recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null }));
       }
       const affected = await this.equipmentConflicts(m, e.kind, e.branch?.id ?? null);
       await this.audit.log(user, 'EQUIPMENT_MAINTENANCE', 'Equipment', id, `Bảo trì ${e.code}: ${dto.description} (${dto.cost}đ)${before !== e.status ? `, ${before} → ${e.status}` : ''}${affected.length ? ` — ${affected.length} lịch thiếu máy` : ''}`, null, null, m);
@@ -252,7 +253,7 @@ export class OperationsService {
         if (!found) throw new NotFoundException('Không tìm thấy khoản chi');
         x = found;
       } else {
-        x = m.create(ExpenseRecord, { branch: await this.branches.resolve(branchId, user.employeeId, m), recordedBy: user.employeeId ? ({ id: user.employeeId } as any) : null });
+        x = m.create(ExpenseRecord, { branch: await this.branches.resolve(branchId, user.employeeId, m), recordedBy: user.employeeId ? entityRef<Employee>(user.employeeId) : null });
       }
       const before = id ? { ...x } : null;
       Object.assign(x, rest);
@@ -282,7 +283,7 @@ export class OperationsService {
     const { customerId, ...rest } = dto;
     if (customerId && !(await this.ds.manager.existsBy(Customer, { id: customerId }))) throw new NotFoundException('Không tìm thấy khách hàng');
     const branch = await this.branches.resolve(user.branchId, user.employeeId);
-    return this.ds.manager.save(this.ds.manager.create(Consultation, { ...rest, branch, customer: customerId ? ({ id: customerId } as any) : null, consultant: { id: user.employeeId } as any }));
+    return this.ds.manager.save(this.ds.manager.create(Consultation, { ...rest, branch, customer: customerId ? entityRef<Customer>(customerId) : null, consultant: entityRef<Employee>(user.employeeId!) }));
   }
 
   // ---- Thông báo popup: suy ra từ lịch hẹn / giao dịch thay đổi sau mốc `since`.

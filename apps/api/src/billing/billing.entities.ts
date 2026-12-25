@@ -79,6 +79,24 @@ export class Invoice extends BaseEntity {
     this.total = Math.max(0, this.subtotal - this.discountTotal);
   }
 
+  /** Xem trước tổng tiền nếu bỏ một dòng mà không làm biến đổi danh sách hiện tại. */
+  previewTotalsWithout(itemId: number): {
+    remainingItems: InvoiceItem[];
+    subtotal: number;
+    discountTotal: number;
+    total: number;
+  } {
+    const remainingItems = (this.items ?? []).filter((i) => i.id !== itemId);
+    const subtotal = remainingItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+    const discountTotal = remainingItems.reduce((s, i) => s + i.discount, 0);
+    return {
+      remainingItems,
+      subtotal,
+      discountTotal,
+      total: Math.max(0, subtotal - discountTotal),
+    };
+  }
+
   paidAmount(): number {
     return (this.payments ?? []).filter((p) => p.status === PaymentStatus.SUCCEEDED).reduce((s, p) => s + p.amount, 0);
   }

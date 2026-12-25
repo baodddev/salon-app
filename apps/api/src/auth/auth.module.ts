@@ -16,7 +16,7 @@ import { OtpStore } from './otp';
 import { GoogleVerifier } from './google';
 import { isValidVnDate } from '../common/time';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
-import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
+import { EmployeePosition, EmployeeStatus, PasswordResetStatus, Role } from '../common/enums';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
 
@@ -76,7 +76,8 @@ export class ResetPasswordDto {
 }
 
 export class HandleResetRequestDto {
-  @IsIn(['DONE', 'REJECTED'], { message: '$property phải là một trong các giá trị cho phép' }) status: 'DONE' | 'REJECTED';
+  @IsIn([PasswordResetStatus.DONE, PasswordResetStatus.REJECTED], { message: '$property phải là một trong các giá trị cho phép' })
+  status: PasswordResetStatus.DONE | PasswordResetStatus.REJECTED;
 }
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
@@ -350,7 +351,10 @@ export class AuthService {
   // ---------------------------------------------------------------- Yêu cầu cấp lại mật khẩu khách (lễ tân)
 
   async listResetRequests(status?: string) {
-    const list = await this.resets.find({ where: status ? { status } : {}, order: { createdAt: 'DESC' }, take: 100 });
+    const validStatus = status && Object.values(PasswordResetStatus).includes(status as PasswordResetStatus)
+      ? (status as PasswordResetStatus)
+      : undefined;
+    const list = await this.resets.find({ where: validStatus ? { status: validStatus } : {}, order: { createdAt: 'DESC' }, take: 100 });
     const accs = list.length ? await this.accounts.find({ where: { username: In(list.map((r) => r.phone)), role: Role.CUSTOMER } }) : [];
     return list.map((r) => {
       const a = accs.find((x) => x.username === r.phone);
@@ -362,9 +366,9 @@ export class AuthService {
     return this.ds.transaction(async (m) => {
       const r = await m.findOne(PasswordResetRequest, { where: { id }, lock: { mode: 'pessimistic_write' } });
       if (!r) throw new NotFoundException('Không tìm thấy yêu cầu');
-      if (r.status !== 'PENDING') throw new ConflictException('Yêu cầu đã được xử lý');
+      if (r.status !== PasswordResetStatus.PENDING) throw new ConflictException('Yêu cầu đã được xử lý');
       let result: { username: string; temporaryPassword: string } | null = null;
-      if (dto.status === 'DONE') {
+      if (dto.status === PasswordResetStatus.DONE) {
         const acc = await m.findOne(UserAccount, { where: { username: r.phone, role: Role.CUSTOMER } });
         if (!acc) throw new NotFoundException('Số điện thoại này chưa có tài khoản thành viên');
         result = await this.resetPassword(acc.id, {}, user, m);

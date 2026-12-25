@@ -205,3 +205,26 @@ export enum ConsultationResult {
   DECLINED = 'DECLINED',
   FOLLOW_UP = 'FOLLOW_UP',
 }
+
+export enum PasswordResetStatus {
+  PENDING = 'PENDING',
+  DONE = 'DONE',
+  REJECTED = 'REJECTED',
+}
+
+export enum ServiceAudience {
+  LONG = 'LONG',
+  SHORT = 'SHORT',
+  ALL = 'ALL',
+}
+
+export enum EquipmentKind {
+  GHE = 'GHE',
+  GUONG = 'GUONG',
+  GIUONG = 'GIUONG',
+  SAY = 'SAY',
+  HAP = 'HAP',
+  UON = 'UON',
+  XE = 'XE',
+  KHAC = 'KHAC',
+}
