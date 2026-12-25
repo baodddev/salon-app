@@ -1,5 +1,6 @@
 import { detectStaffAnomalies, forecastStockDepletion } from './salon-intelligence';
 import { buildHairMemorySummary } from './customer/customer-hair-memory';
+import { parseCommand } from './assistant.engine';
 import { HairLength, HairThickness } from '../common/enums';
 
 describe('Salon AI Intelligence (Step E)', () => {
@@ -49,6 +50,14 @@ describe('Salon AI Intelligence (Step E)', () => {
       expect(summary!.textForPrompt).toContain('Nâu lạnh 6.1');
       expect(summary!.textForPrompt).toContain('Nhạy cảm oxy 9%');
       expect(summary!.card.rows.some((r) => r.tone === 'bad')).toBe(true);
+    });
+  });
+
+  describe('StaffAssistant slash commands', () => {
+    it('routes /du-bao-kho and /bat-thuong to the right intents', () => {
+      expect(parseCommand('/du-bao-kho', '2026-12-26').intent).toBe('STOCK_FORECAST');
+      expect(parseCommand('/bat-thuong', '2026-12-26').intent).toBe('ANOMALY_ALERTS');
+      expect(parseCommand('khi nào hết thuốc nhuộm', '2026-12-26').intent).toBe('STOCK_FORECAST');
     });
   });
 });
