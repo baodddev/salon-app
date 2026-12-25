@@ -105,7 +105,11 @@ export class ServiceMaterial extends BaseEntity {
   @ManyToOne(() => Product, { eager: true })
   product: Product;
 
-  /** Số đơn vị sản phẩm dùng cho mỗi lượt dịch vụ. */
+  /** Số đơn vị sản phẩm dùng cho mỗi lượt dịch vụ (mức chuẩn tóc trung bình/dày vừa). */
   @Column({ type: 'int' })
   quantity: number;
+
+  /** true nếu vật tư là hóa chất tiêu hao tỷ lệ theo độ dài/dày tóc (thuốc nhuộm, oxy, tẩy...). */
+  @Column({ default: false })
+  scalesWithHair: boolean;
 }

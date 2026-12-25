@@ -228,3 +228,18 @@ export enum EquipmentKind {
   XE = 'XE',
   KHAC = 'KHAC',
 }
+
+/** Độ dài tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairLength {
+  SHORT = 'SHORT',
+  MEDIUM = 'MEDIUM',
+  LONG = 'LONG',
+  EXTRA_LONG = 'EXTRA_LONG',
+}
+
+/** Độ dày tóc phục vụ hồ sơ công thức & định mức hóa chất động. */
+export enum HairThickness {
+  THIN = 'THIN',
+  NORMAL = 'NORMAL',
+  THICK = 'THICK',
+}

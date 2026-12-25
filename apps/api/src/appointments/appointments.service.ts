@@ -114,6 +114,15 @@ export class AppointmentsService {
         busy: items.filter((i) => i.service.requiredEquipment === k).map((i) => ({ start: i.startAt, end: i.endAt })),
       }]),
     );
+    const leadBusy = (i: AppointmentItem): { start: Date; end: Date }[] => {
+      if (i.processingStartAt && i.processingEndAt && i.processingStartAt < i.processingEndAt) {
+        const segs: { start: Date; end: Date }[] = [];
+        if (i.processingStartAt > i.startAt) segs.push({ start: i.startAt, end: i.processingStartAt });
+        if (i.endAt > i.processingEndAt) segs.push({ start: i.processingEndAt, end: i.endAt });
+        return segs;
+      }
+      return [{ start: i.startAt, end: i.endAt }];
+    };
     const toEngine = (e: Employee): EngineEmployee => ({
       id: e.id,
       name: e.fullName,
@@ -121,13 +130,23 @@ export class AppointmentsService {
       skillIds: e.skills.map((s) => s.id),
       shifts: shifts.filter((s) => s.employee.id === e.id).flatMap((s) => s.workRanges()),
       busy: [
-        ...items.filter((i) => i.leadStylist.id === e.id).map((i) => ({ start: i.startAt, end: i.endAt })),
+        ...items.filter((i) => i.leadStylist.id === e.id).flatMap(leadBusy),
         ...items.filter((i) => i.assistant?.id === e.id && i.assistantStartAt).map((i) => ({ start: i.assistantStartAt!, end: i.assistantEndAt! })),
       ],
     });
     const engine = new AvailabilityEngine({
       date: q.date,
-      services: services.map((s) => ({ id: s.id, name: s.name, durationMinutes: s.durationMinutes, needsAssistant: s.needsAssistant, assistantMinutes: s.assistantMinutes, bookable: s.isBookable(), equipmentKind: s.requiredEquipment })),
+      services: services.map((s) => ({
+        id: s.id,
+        name: s.name,
+        durationMinutes: s.durationMinutes,
+        needsAssistant: s.needsAssistant,
+        assistantMinutes: s.assistantMinutes,
+        processingStartMin: s.processingStartMin ?? 0,
+        processingDurationMin: s.processingDurationMin ?? 0,
+        bookable: s.isBookable(),
+        equipmentKind: s.requiredEquipment,
+      })),
       equipment,
       stylists: staff.filter((e) => e.position === EmployeePosition.STYLIST).map(toEngine),
       assistants: staff.filter((e) => e.position === EmployeePosition.ASSISTANT).map(toEngine),
@@ -218,6 +237,8 @@ export class AppointmentsService {
             endAt: p.end,
             assistantStartAt: p.assistantStart,
             assistantEndAt: p.assistantEnd,
+            processingStartAt: p.processingStart,
+            processingEndAt: p.processingEnd,
             quotedPrice: services.find((s) => s.id === p.serviceId)!.basePrice,
           }),
         ),

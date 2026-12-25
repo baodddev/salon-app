@@ -3,6 +3,7 @@ import { InjectDataSource } from '@nestjs/typeorm';
 import { randomUUID } from 'node:crypto';
 import { DataSource, EntityManager, In, Not, Raw } from 'typeorm';
 import { ServiceMaterial } from '../inventory/inventory.entities';
+import { materialQuantityForHair } from '../inventory/hair-bom';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
 import { CommissionCalculator } from './commission.calculator';
 import { PromotionEngine } from './promotion.engine';
@@ -474,7 +475,7 @@ export class BillingService {
             role: r.role, baseAmount: line.lineTotal(), formula: r.formula, amount: r.amount, earnedAt: now,
           }));
         }
-        await this.consumeMaterials(m, item.service.id, item.service.name, inv);
+        await this.consumeMaterials(m, item.service.id, item.service.name, inv, s);
       }
     }
     // Kho: trừ sản phẩm bán lẻ (BR-09)
@@ -505,7 +506,7 @@ export class BillingService {
    * Trừ vật tư theo định mức của dịch vụ đã làm (FR-18). Dịch vụ đã thực hiện nên không chặn thanh toán khi kho thiếu:
    * trừ đến hết tồn và ghi nhật ký phần thiếu để chủ salon kiểm kê.
    */
-  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice) {
+  private async consumeMaterials(m: EntityManager, serviceId: number, serviceName: string, invoice: Invoice, session?: ServiceSession | null) {
     const mats = await m.find(ServiceMaterial, { where: { service: { id: serviceId } } });
     for (const mat of mats) {
       // Định mức khai báo theo một dòng sản phẩm; chi nhánh khác thì trừ dòng cùng mã SKU của chi nhánh đó (SL-07).
@@ -516,13 +517,19 @@ export class BillingService {
       await m.query('SELECT id FROM products WHERE id = $1 FOR UPDATE', [target.id]);
       const p = await m.findOneByOrFail(Product, { id: target.id });
       const reference = invoice.code;
-      const use = this.rules.allowNegativeStock ? mat.quantity : Math.min(mat.quantity, Math.max(0, p.stock));
+      const requiredQty = materialQuantityForHair(
+        mat.quantity,
+        mat.scalesWithHair ?? false,
+        session?.hairLength,
+        session?.hairThickness,
+      );
+      const use = this.rules.allowNegativeStock ? requiredQty : Math.min(requiredQty, Math.max(0, p.stock));
       if (use > 0) {
         p.stock -= use;
         await m.save(p);
-        await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.USAGE, quantity: -use, stockAfter: p.stock, unitCost: 0, reference, note: `Định mức "${serviceName}"` }));
+        await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.USAGE, quantity: -use, stockAfter: p.stock, unitCost: 0, reference, note: `Định mức "${serviceName}"${mat.scalesWithHair ? ` (${session?.hairLength ?? 'MEDIUM'}/${session?.hairThickness ?? 'NORMAL'})` : ''}` }));
       }
-      if (use < mat.quantity) await this.audit.log(null, 'MATERIAL_SHORT', 'Product', p.id, `Thiếu "${p.name}" cho "${serviceName}" (${reference}): cần ${mat.quantity}, trừ ${use}`, null, null, m);
+      if (use < requiredQty) await this.audit.log(null, 'MATERIAL_SHORT', 'Product', p.id, `Thiếu "${p.name}" cho "${serviceName}" (${reference}): cần ${requiredQty}, trừ ${use}`, null, null, m);
     }
   }
 

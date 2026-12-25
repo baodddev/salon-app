@@ -28,6 +28,8 @@ export class ServiceDto {
   @IsOptional() @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
   @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) assistantMinutes?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0) @Max(600) processingStartMin?: number;
+  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0) @Max(600) processingDurationMin?: number;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
   @IsOptional() @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
   @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
@@ -41,6 +43,7 @@ export class UpdateServiceDto extends PartialType(OmitType(ServiceDto, ['code'] 
 export class MaterialLineDto {
   @IsInt({ message: '$property phải là số nguyên' }) productId: number;
   @IsInt({ message: '$property phải là số nguyên' }) @Min(1, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) quantity: number;
+  @IsOptional() @IsBoolean() scalesWithHair?: boolean;
 }
 
 export class SetMaterialsDto {
@@ -111,7 +114,7 @@ export class CatalogService {
       const products = await m.findBy(Product, { id: In(dto.materials.map((l) => l.productId)) });
       if (products.length !== dto.materials.length) throw new NotFoundException('Có vật tư không tồn tại');
       await m.delete(ServiceMaterial, { service: { id: serviceId } });
-      for (const l of dto.materials) await m.save(m.create(ServiceMaterial, { service, product: products.find((p) => p.id === l.productId)!, quantity: l.quantity }));
+      for (const l of dto.materials) await m.save(m.create(ServiceMaterial, { service, product: products.find((p) => p.id === l.productId)!, quantity: l.quantity, scalesWithHair: l.scalesWithHair ?? false }));
       await this.audit.log(user, 'SERVICE_MATERIALS', 'Service', serviceId, `Định mức vật tư "${service.name}": ${dto.materials.map((l) => `${products.find((p) => p.id === l.productId)!.name} ×${l.quantity}`).join(', ') || 'không có'}`, null, dto.materials, m);
       return m.find(ServiceMaterial, { where: { service: { id: serviceId } }, order: { id: 'ASC' } });
     });

@@ -4,6 +4,7 @@ import { CustomerChatConversation, CustomerChatMessage } from './assistant/custo
 import { PasswordResetRequest, UserAccount } from './auth/user-account.entity';
 import { Branch } from './branches/branch.entity';
 import { Customer } from './customers/customer.entity';
+import { HairFormulaRecord } from './customers/hair-formula.entity';
 import { AttendancePin, AttendancePolicy, AttendanceRecord } from './payroll/attendance.entities';
 import { Employee, LeaveRequest, PayrollAdjustment, WorkShift } from './employees/employee.entities';
 import { SalonService } from './catalog/service.entity';
@@ -19,7 +20,7 @@ import {
 
 /** Toàn bộ lớp miền được ánh xạ xuống CSDL quan hệ. */
 export const ENTITIES = [
-  UserAccount, PasswordResetRequest, Customer, Employee, WorkShift, SalonService,
+  UserAccount, PasswordResetRequest, Customer, HairFormulaRecord, Employee, WorkShift, SalonService,
   Appointment, AppointmentItem, ServiceSession, ServiceSessionItem, ServiceAssignment,
   Invoice, InvoiceItem, Payment, Promotion, CommissionLine,
   Product, InventoryTransaction, ServiceMaterial, LeaveRequest, PayrollAdjustment, ClosedDay, WalkInQueueEntry,

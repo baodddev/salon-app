@@ -1,7 +1,7 @@
 import { Column, Entity, Index, ManyToOne, OneToMany, OneToOne, JoinColumn } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { BusinessRuleError } from '../common/business.error';
-import { AssignmentRole, CommissionMode, SessionItemStatus, SessionStatus } from '../common/enums';
+import { AssignmentRole, CommissionMode, HairLength, HairThickness, SessionItemStatus, SessionStatus } from '../common/enums';
 import { Appointment } from '../appointments/appointment.entities';
 import { Branch } from '../branches/branch.entity';
 import { Customer } from '../customers/customer.entity';
@@ -50,6 +50,23 @@ export class ServiceSession extends BaseEntity {
 
   @Column({ type: 'varchar', length: 20, nullable: true })
   chair: string | null;
+
+  /** Thông số tóc tại phiên này để tính định mức hóa chất động. */
+  @Column({ type: 'enum', enum: HairLength, default: HairLength.MEDIUM })
+  hairLength: HairLength;
+
+  @Column({ type: 'enum', enum: HairThickness, default: HairThickness.NORMAL })
+  hairThickness: HairThickness;
+
+  /** Đánh dấu phiên bảo hành / sửa lại (0đ, vẫn chiếm thợ/ghế và trừ vật tư). */
+  @Column({ default: false })
+  isWarrantyRework: boolean;
+
+  @Column({ type: 'int', nullable: true })
+  warrantyOriginalSessionId: number | null;
+
+  @Column({ type: 'text', nullable: true })
+  warrantyReason: string | null;
 
   @OneToMany(() => ServiceSessionItem, (i) => i.session, { cascade: true, eager: true })
   items: ServiceSessionItem[];

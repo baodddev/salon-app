@@ -142,6 +142,13 @@ export class AppointmentItem extends BaseEntity {
   @Column({ type: 'timestamptz', nullable: true })
   assistantEndAt: Date | null;
 
+  /** Khoảng chờ ngấm thuốc mà thợ chính được giải phóng để xen kẽ khách khác. */
+  @Column({ type: 'timestamptz', nullable: true })
+  processingStartAt: Date | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  processingEndAt: Date | null;
+
   /** Giá báo khi đặt (tham khảo, hóa đơn sẽ chốt giá riêng). */
   @Column(moneyColumn)
   quotedPrice: number;
