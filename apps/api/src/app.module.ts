@@ -25,6 +25,7 @@ import { OperationsModule } from './operations/operations.module';
 import { PayrollModule } from './payroll/payroll.module';
 import { RealtimeModule } from './realtime/realtime.module';
 import { AssistantModule } from './assistant/assistant.module';
+import { CustomerAssistantModule } from './assistant/customer/customer-assistant.module';
 import { TabletModule } from './tablet/tablet.module';
 
 @Module({
@@ -58,6 +59,7 @@ import { TabletModule } from './tablet/tablet.module';
     PayrollModule,
     RealtimeModule,
     AssistantModule,
+    CustomerAssistantModule,
     TabletModule,
   ],
   providers: [
