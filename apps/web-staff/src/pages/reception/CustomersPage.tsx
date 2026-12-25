@@ -7,6 +7,7 @@ import type { Appointment, Consultation, Customer } from '../../lib/types';
 import { ConsultationTable } from '../ConsultationsPage';
 import { Modal } from '../../components/Overlay';
 import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, StatusBadge } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 interface Detail {
   customer: Customer;
@@ -139,7 +140,7 @@ function CustomerDetail({ id, onSaved }: { id: number; onSaved: () => void }) {
               <input className="input" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
             </Field>
             <Field label="Ngày sinh">
-              <input className="input" type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} />
+              <DatePicker allowClear placeholder="Chọn ngày sinh" value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} />
             </Field>
           </div>
           <Field label="Ghi chú tóc / công thức màu (chỉ nội bộ)">
@@ -238,7 +239,7 @@ function CreateCustomer({ onClose, onDone }: { onClose: () => void; onDone: (c: 
       <form id="new-cus" className="stack" onSubmit={submit}>
         <Field label="Họ tên"><input className="input" required value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} /></Field>
         <Field label="Số điện thoại"><input className="input" required inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-        <Field label="Ngày sinh (không bắt buộc)"><input className="input" type="date" value={form.birthDate} onChange={(e) => setForm({ ...form, birthDate: e.target.value })} /></Field>
+        <Field label="Ngày sinh (không bắt buộc)"><DatePicker allowClear placeholder="Chọn ngày sinh" value={form.birthDate} onChange={(v) => setForm({ ...form, birthDate: v })} /></Field>
         <Field label="Ghi chú tóc"><textarea className="input" rows={2} value={form.hairNotes} onChange={(e) => setForm({ ...form, hairNotes: e.target.value })} /></Field>
         <ErrorAlert error={act.error} />
       </form>

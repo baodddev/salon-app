@@ -28,6 +28,8 @@ export class ReminderMailer {
       host: cfg.host,
       port: cfg.port,
       secure: cfg.secure,
+      connectionTimeout: 10_000,
+      socketTimeout: 10_000,
       auth: cfg.user ? { user: cfg.user, pass: cfg.pass ?? '' } : undefined,
     }) : null);
   }

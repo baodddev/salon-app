@@ -41,7 +41,7 @@ export function AttendancePage() {
   }
 
   return (
-    <div className="page stack">
+    <div className="page stack narrow-page">
       <PageHead title="Chấm công tại quầy" sub={branch?.name} />
       {profile.loading && <Loading />}
       <ErrorAlert error={profile.error ?? (!profile.loading && !ready ? 'Quầy chưa thuộc chi nhánh đang hoạt động.' : null)} />

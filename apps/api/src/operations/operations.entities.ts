@@ -1,4 +1,4 @@
-import { Column, Entity, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { ComplaintStatus, ConsultationResult, EquipmentStatus } from '../common/enums';
 import { Branch } from '../branches/branch.entity';
@@ -12,6 +12,10 @@ import { UserAccount } from '../auth/user-account.entity';
 export class Complaint extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
+
+  /** Chi nhánh xử lý khiếu nại (SL-08). */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
 
   @ManyToOne(() => Customer, { nullable: true, eager: true })
   customer: Customer | null;
@@ -94,6 +98,7 @@ export class Equipment extends BaseEntity {
 }
 
 @Entity('maintenance_records')
+@Check('CHK_maintenance_nonneg', `cost >= 0`)
 export class MaintenanceRecord extends BaseEntity {
   @ManyToOne(() => Equipment, (e) => e.maintenance, { onDelete: 'CASCADE' })
   equipment: Equipment;
@@ -110,6 +115,7 @@ export class MaintenanceRecord extends BaseEntity {
 
 /** Chi phí vận hành (mục 3.11, BR-16). */
 @Entity('expenses')
+@Check('CHK_expenses_nonneg', `amount >= 0`)
 export class ExpenseRecord extends BaseEntity {
   @Column({ type: 'date' })
   date: string;
@@ -134,7 +140,12 @@ export class ExpenseRecord extends BaseEntity {
 
 /** Phiên tư vấn trước khi chốt dịch vụ (mục 3.1.1). */
 @Entity('consultations')
+@Check('CHK_consultations_budget', `budget IS NULL OR budget >= 0`)
 export class Consultation extends BaseEntity {
+  /** Chi nhánh của phiên tư vấn (SL-08). */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
+
   @ManyToOne(() => Customer, { nullable: true, eager: true })
   customer: Customer | null;
 

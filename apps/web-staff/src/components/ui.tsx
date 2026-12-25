@@ -1,4 +1,4 @@
-import { ReactNode } from 'react';
+import { ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { LabelMap } from '../lib/labels';
 
 /** Nhãn trạng thái: màu luôn đi kèm chữ. */
@@ -27,8 +27,13 @@ export function OkAlert({ message }: { message: string | null | undefined }) {
 
 export function Loading({ label = 'Đang tải…' }: { label?: string }) {
   return (
-    <div className="muted small" role="status" aria-live="polite">
-      {label}
+    <div className="loading-state" role="status" aria-live="polite">
+      <div className="skeleton-row" aria-hidden="true">
+        <span className="skeleton skeleton-kpi" />
+        <span className="skeleton skeleton-kpi" />
+        <span className="skeleton skeleton-kpi" />
+      </div>
+      <div className="muted small">{label}</div>
     </div>
   );
 }
@@ -85,12 +90,74 @@ export function Kpi({ label, value, sub, tone }: { label: string; value: ReactNo
   );
 }
 
-/** Nhóm nút chọn một (radio dạng nút). */
+/** Nhóm nút chọn một (radio dạng nút) có nền trượt mượt (sliding pill indicator). */
 export function Segmented<T extends string>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const btnRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const mountedRef = useRef(false);
+  const [pill, setPill] = useState<{ left: number; width: number; top: number; height: number; animate: boolean } | null>(null);
+
+  useLayoutEffect(() => {
+    const measure = (animate: boolean) => {
+      const btn = btnRefs.current[value];
+      const group = groupRef.current;
+      if (!btn || !group) return;
+      setPill({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth,
+        top: btn.offsetTop,
+        height: btn.offsetHeight,
+        animate,
+      });
+    };
+    measure(mountedRef.current);
+    mountedRef.current = true;
+    const group = groupRef.current;
+    if (!group || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure(mountedRef.current));
+    ro.observe(group);
+    return () => ro.disconnect();
+  }, [value, options]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const btn = btnRefs.current[value];
+      if (!btn) return;
+      setPill({
+        left: btn.offsetLeft,
+        width: btn.offsetWidth,
+        top: btn.offsetTop,
+        height: btn.offsetHeight,
+        animate: false,
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [value]);
+
   return (
-    <div className="segmented" role="radiogroup" aria-label={label}>
+    <div ref={groupRef} className={`segmented${pill ? ' has-indicator' : ''}`} role="radiogroup" aria-label={label}>
+      {pill && (
+        <span
+          className={`seg-indicator${pill.animate ? ' is-anim' : ''}`}
+          aria-hidden="true"
+          style={{
+            width: `${pill.width}px`,
+            height: `${pill.height}px`,
+            transform: `translate3d(${pill.left}px, ${pill.top}px, 0)`,
+          }}
+        />
+      )}
       {options.map((o) => (
-        <button key={o.value} type="button" role="radio" aria-checked={value === o.value} className="seg" onClick={() => onChange(o.value)}>
+        <button
+          key={o.value}
+          ref={(el) => { btnRefs.current[o.value] = el; }}
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          className="seg"
+          onClick={() => onChange(o.value)}
+        >
           {o.label}
         </button>
       ))}

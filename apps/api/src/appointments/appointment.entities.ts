@@ -1,4 +1,4 @@
-import { Column, Entity, Index, ManyToOne, OneToMany, Unique } from 'typeorm';
+import { Check, Column, Entity, Index, ManyToOne, OneToMany, Unique } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { AppointmentSource, AppointmentStatus, DepositStatus, QueueStatus } from '../common/enums';
 import { Branch } from '../branches/branch.entity';
@@ -21,6 +21,7 @@ const TRANSITIONS: Record<AppointmentStatus, AppointmentStatus[]> = {
 
 /** Lịch hẹn (Appointment). */
 @Entity('appointments')
+@Check('CHK_appointments_range', `"endAt" > "startAt"`)
 export class Appointment extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
@@ -68,6 +69,10 @@ export class Appointment extends BaseEntity {
   @Column({ type: 'text', nullable: true })
   stylistChangeNote: string | null;
 
+  /** Thời điểm lịch mất cọc (chuyển sang FORFEITED), không đổi khi bản ghi sửa sau này. */
+  @Column({ type: 'timestamptz', nullable: true })
+  forfeitedAt: Date | null;
+
   /** Thời điểm đã gửi nhắc lịch tự động (FR-25). */
   @Column({ type: 'timestamptz', nullable: true })
   remindedAt: Date | null;
@@ -110,6 +115,7 @@ export class Appointment extends BaseEntity {
 
 /** Chi tiết lịch hẹn: một dịch vụ với thợ chính và (nếu cần) thợ phụ. */
 @Entity('appointment_items')
+@Check('CHK_appointment_items_range', `"endAt" > "startAt"`)
 export class AppointmentItem extends BaseEntity {
   @ManyToOne(() => Appointment, (a) => a.items, { onDelete: 'CASCADE' })
   appointment: Appointment;
@@ -158,6 +164,10 @@ export class ClosedDay extends BaseEntity {
 /** Hàng chờ khách walk-in khi chưa có thợ rảnh (§7.3). */
 @Entity('walk_in_queue')
 export class WalkInQueueEntry extends BaseEntity {
+  /** Chi nhánh của hàng chờ walk-in (SL-02, SL-08). */
+  @ManyToOne(() => Branch, { nullable: true, eager: true })
+  branch: Branch | null;
+
   @Column({ length: 120 })
   name: string;
 

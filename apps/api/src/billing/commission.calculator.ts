@@ -38,6 +38,20 @@ const pct = (x: number) => `${Math.round(x * 1000) / 10}%`;
  */
 export class CommissionCalculator {
   static compute(cfg: CommissionServiceConfig, people: CommissionParticipant[]): CommissionResult[] {
+    const seenIds = new Set<number>();
+    for (const p of people) {
+      if (seenIds.has(p.employeeId)) throw new BusinessRuleError('BR-19', 'Một nhân viên không được phân công lặp trên cùng một dịch vụ');
+      seenIds.add(p.employeeId);
+      if (p.personalRate != null && (!Number.isFinite(p.personalRate) || p.personalRate < 0 || p.personalRate > 1)) {
+        throw new BusinessRuleError('BR-19', 'Tỷ lệ hoa hồng cá nhân phải nằm trong [0, 1]');
+      }
+      if (p.shareOverride != null && (!Number.isFinite(p.shareOverride) || p.shareOverride < 0 || p.shareOverride > 1)) {
+        throw new BusinessRuleError('BR-19', 'Tỷ lệ chia hoa hồng phải nằm trong [0, 1]');
+      }
+      if (p.fixedFeeOverride != null && (!Number.isFinite(p.fixedFeeOverride) || p.fixedFeeOverride < 0)) {
+        throw new BusinessRuleError('BR-19', 'Định mức cố định không được âm');
+      }
+    }
     const results = this.computeByService(cfg, people);
     return results.map((r, i) => {
       const rate = people.find((p) => p.employeeId === r.employeeId && p.role === r.role)?.personalRate;
@@ -46,7 +60,10 @@ export class CommissionCalculator {
   }
 
   private static computeByService(cfg: CommissionServiceConfig, people: CommissionParticipant[]): CommissionResult[] {
-    if (cfg.price < 0) throw new BusinessRuleError('BR-06', 'Giá không được âm');
+    if (!Number.isFinite(cfg.price) || cfg.price < 0) throw new BusinessRuleError('BR-06', 'Giá không được âm');
+    if (!Number.isFinite(cfg.rate) || cfg.rate < 0 || cfg.rate > 1) throw new BusinessRuleError('BR-19', 'Tỷ lệ quỹ hoa hồng phải nằm trong [0, 1]');
+    if (!Number.isFinite(cfg.leadShare) || cfg.leadShare < 0 || cfg.leadShare > 1) throw new BusinessRuleError('BR-19', 'Tỷ lệ thợ chính phải nằm trong [0, 1]');
+    if (!Number.isFinite(cfg.assistantFixedFee) || cfg.assistantFixedFee < 0) throw new BusinessRuleError('BR-19', 'Định mức thợ phụ không được âm');
     const leads = people.filter((p) => p.role === AssignmentRole.LEAD_STYLIST);
     const assistants = people.filter((p) => p.role === AssignmentRole.ASSISTANT);
     if (leads.length === 0) throw new BusinessRuleError('BR-19', `Dịch vụ "${cfg.serviceName}" chưa có thợ chính`);

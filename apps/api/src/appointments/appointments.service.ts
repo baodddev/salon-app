@@ -17,9 +17,10 @@ import { freeChairs } from '../sessions/chairs';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
 import {
   AppointmentSource, AppointmentStatus, AssignmentRole, BLOCKING_STATUSES, DepositStatus,
-  EmployeePosition, EmployeeStatus, EQUIPMENT_KINDS, EquipmentStatus, QueueStatus, Role, SessionItemStatus, SessionStatus, ShiftStatus,
+  DESK_ROLES, EmployeePosition, EmployeeStatus, EQUIPMENT_KINDS, EquipmentStatus, QueueStatus, Role, SessionItemStatus, SessionStatus, ShiftStatus,
 } from '../common/enums';
 import { AuthUser } from '../common/auth.decorators';
+import { assertBranch } from '../common/branch-scope';
 import { BusinessRuleError } from '../common/business.error';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -54,6 +55,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger('NhacLich');
   private readonly mailer: ReminderMailer;
   private reminderTimer?: NodeJS.Timeout;
+  private tickInFlight = false;
 
   constructor(
     @InjectDataSource() private readonly ds: DataSource,
@@ -76,8 +78,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   onModuleInit() {
     const tick = () => {
-      this.sendReminders().catch((e) => this.logger.error(e));
-      this.expireUnpaidDeposits().catch((e) => this.logger.error(e));
+      if (this.tickInFlight) return;
+      this.tickInFlight = true;
+      Promise.allSettled([this.sendReminders(), this.expireUnpaidDeposits()])
+        .then((rs) => rs.forEach((r) => r.status === 'rejected' && this.logger.error(r.reason)))
+        .finally(() => { this.tickInFlight = false; });
     };
     this.reminderTimer = setInterval(tick, 5 * 60_000);
     this.reminderTimer.unref();
@@ -274,7 +279,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
         customer = await this.findOrCreateCustomer(m, input.customer.fullName, input.customer.phone);
         source = user ? AppointmentSource.RECEPTION : AppointmentSource.ONLINE_GUEST;
       }
-      const isStaff = !!user && user.role !== Role.CUSTOMER;
+      const isStaff = !!user && DESK_ROLES.includes(user.role);
       if (!isStaff) {
         const open = await m.count(Appointment, {
           where: { customer: { id: customer.id }, status: In([AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE]), startAt: MoreThan(this.now()) },
@@ -321,7 +326,12 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       // Lễ tân đặt hộ thì xác nhận ngay, trừ khi còn chờ cọc (xác nhận sau khi nhận cọc).
       if (isStaff && appt.depositStatus !== DepositStatus.REQUIRED) appt.status = AppointmentStatus.CONFIRMED;
       const saved = await m.save(appt);
-      return this.reload(saved.id, m);
+      const full = await this.reload(saved.id, m);
+      // Khách vãng lai chưa đăng nhập: ẩn thông tin PII của hồ sơ khách cũ nếu trùng SĐT.
+      if (source === AppointmentSource.ONLINE_GUEST && full.customer) {
+        full.customer = { id: full.customer.id, fullName: input.customer!.fullName, phone: input.customer!.phone } as Customer;
+      }
+      return full;
     });
     void this.deskEvents.publish('appointment.created', appointment);
     return appointment;
@@ -376,13 +386,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async refreshLate() {
     const now = this.now();
-    const due = await this.ds.manager.find(Appointment, {
-      where: { status: In([AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED]), startAt: Between(addMinutes(now, -24 * 60), now) },
-    });
-    for (const a of due) {
-      a.transitionTo(AppointmentStatus.LATE);
-      await this.ds.manager.save(Appointment, a);
-    }
+    await this.ds.query(
+      `UPDATE appointments SET status = 'LATE', "updatedAt" = now()
+       WHERE status IN ('BOOKED', 'CONFIRMED') AND "startAt" <= $1`,
+      [now],
+    );
   }
 
   listForCustomer(customerId: number) {
@@ -398,6 +406,7 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async confirm(id: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
       const a = await this.reload(id, m);
       if (a.depositStatus === DepositStatus.REQUIRED) throw new BusinessRuleError('DEPOSIT', 'Lịch này cần đặt cọc trước khi xác nhận');
       a.transitionTo(AppointmentStatus.CONFIRMED);
@@ -408,27 +417,35 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async markDepositPaid(id: number, user: AuthUser) {
-    const a = await this.reload(id);
-    if (a.depositStatus !== DepositStatus.REQUIRED) throw new BusinessRuleError('DEPOSIT', 'Lịch này không chờ đặt cọc');
-    if (![AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE].includes(a.status)) {
-      throw new BusinessRuleError('DEPOSIT', `Không nhận cọc cho lịch ${a.status}`);
-    }
-    a.depositStatus = DepositStatus.PAID;
-    if (a.source === AppointmentSource.RECEPTION && a.status === AppointmentStatus.BOOKED) a.transitionTo(AppointmentStatus.CONFIRMED);
-    await this.ds.manager.save(a);
-    await this.audit.log(user, 'DEPOSIT_PAID', 'Appointment', id, `Nhận cọc ${a.depositAmount} cho ${a.code}`);
-    return a;
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
+      const a = await this.reload(id, m);
+      if (a.depositStatus !== DepositStatus.REQUIRED) throw new BusinessRuleError('DEPOSIT', 'Lịch này không chờ đặt cọc');
+      if (![AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE].includes(a.status)) {
+        throw new BusinessRuleError('DEPOSIT', `Không nhận cọc cho lịch ${a.status}`);
+      }
+      a.depositStatus = DepositStatus.PAID;
+      if (a.source === AppointmentSource.RECEPTION && a.status === AppointmentStatus.BOOKED) a.transitionTo(AppointmentStatus.CONFIRMED);
+      await m.save(a);
+      await this.audit.log(user, 'DEPOSIT_PAID', 'Appointment', id, `Nhận cọc ${a.depositAmount} cho ${a.code}`, null, null, m);
+      return a;
+    });
   }
 
   /** Cọc đã thu: hoàn nếu hủy trước mốc khóa (BR-18), ngược lại mất cọc; lễ tân có thể quyết định khác qua `refundDeposit`. */
   async cancel(id: number, reason: string | undefined, user: AuthUser, refundDeposit?: boolean) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
       const a = await this.getOwned(id, user, m);
+      if ([AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_SERVICE].includes(a.status)) {
+        throw new BusinessRuleError('LIFECYCLE', 'Lịch đã check-in — hãy hủy tại phiên phục vụ');
+      }
       this.assertCustomerCanModify(a, user);
       if (user.role !== Role.CUSTOMER && !reason) throw new BusinessRuleError('BR-18', 'Lễ tân hủy lịch cần ghi lý do');
       a.transitionTo(AppointmentStatus.CANCELLED, reason ?? 'Khách tự hủy trực tuyến');
       const early = a.hoursUntilStart(this.now()) >= this.rules.cancelLockHours;
       const settled = a.settleDeposit(user.role === Role.CUSTOMER ? early : refundDeposit ?? early);
+      if (settled === DepositStatus.FORFEITED) a.forfeitedAt = this.now();
       await m.save(a);
       await this.audit.log(user, 'APPOINTMENT_CANCEL', 'Appointment', id, `Hủy lịch ${a.code}: ${a.statusReason}${settled ? ` — cọc ${a.depositAmount}: ${settled === DepositStatus.REFUNDED ? 'hoàn lại khách' : 'không hoàn'}` : ''}`, null, null, m);
       return a;
@@ -437,19 +454,31 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   async reschedule(id: number, input: { date: string; time: string; stylistId?: number | null; reason?: string }, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      const peek = await m.findOne(Appointment, { where: { id }, select: { id: true, startAt: true } });
+      if (!peek) throw new NotFoundException('Không tìm thấy lịch hẹn');
+      // Khóa cả ngày cũ lẫn ngày mới theo thứ tự tăng dần để chống deadlock với rearrangeForLeave / reschedule ngược chiều.
+      const dates = [...new Set([vnDateString(peek.startAt), input.date])].sort();
+      for (const d of dates) await this.lockDay(m, d);
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
       const a = await this.getOwned(id, user, m);
       this.assertCustomerCanModify(a, user);
       if (![AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE].includes(a.status)) {
         throw new BusinessRuleError('LIFECYCLE', 'Chỉ đổi giờ được lịch chưa check-in');
       }
-      await this.lockDay(m, input.date);
       const serviceIds = a.items.map((i) => i.service.id);
-      const { engine } = await this.buildEngine({ date: input.date, serviceIds, stylistId: input.stylistId ?? null, branchId: a.branch?.id ?? null }, m, a.id);
+      const { engine, branch } = await this.buildEngine({ date: input.date, serviceIds, stylistId: input.stylistId ?? null, branchId: a.branch?.id ?? null }, m, a.id);
+      this.branches.assertOpen(branch);
       const r = engine.check(input.time);
       if (!r.available) throw new BusinessRuleError(r.rule ?? 'BOOKING', r.reason ?? 'Khung giờ không khả dụng');
       this.applyPlan(a, r.plan!);
       a.stylistChangeNote = null;
-      if (user.role === Role.CUSTOMER) a.status = AppointmentStatus.BOOKED;
+      if (user.role === Role.CUSTOMER) {
+        a.status = AppointmentStatus.BOOKED;
+        if (a.hoursUntilStart(this.now()) < this.rules.cancelLockHours && a.depositStatus === DepositStatus.NOT_REQUIRED) {
+          a.depositStatus = DepositStatus.REQUIRED;
+          a.depositAmount = this.depositAmount(a.totalQuoted());
+        }
+      }
       await m.save(a);
       await this.audit.log(user, 'APPOINTMENT_RESCHEDULE', 'Appointment', id, `Đổi lịch ${a.code} sang ${input.date} ${input.time}${input.reason ? ' — ' + input.reason : ''}`, null, null, m);
       return this.reload(a.id, m);
@@ -499,6 +528,8 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     const why = `${employee.fullName} nghỉ ${from}–${to}${reason ? ` (${reason})` : ''}`;
     const results: { code: string; customer: string; outcome: 'KEPT_TIME' | 'MOVED' | 'UNRESOLVED'; note: string }[] = [];
     for (const a of all.filter(hit)) {
+      a.items?.sort((x, y) => x.startAt.getTime() - y.startAt.getTime());
+      if (!a.items?.length) continue;
       const time = vnTimeString(a.startAt);
       const serviceIds = a.items.map((i) => i.service.id);
       const oldLead = a.items[0].leadStylist;
@@ -573,10 +604,13 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
   }
 
   async markLate(id: number) {
-    const a = await this.reload(id);
-    if (this.now() < a.startAt) throw new BusinessRuleError('BR-20', 'Chưa tới giờ hẹn');
-    a.transitionTo(AppointmentStatus.LATE);
-    return this.ds.manager.save(a);
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
+      const a = await this.reload(id, m);
+      if (this.now() < a.startAt) throw new BusinessRuleError('BR-20', 'Chưa tới giờ hẹn');
+      a.transitionTo(AppointmentStatus.LATE);
+      return m.save(a);
+    });
   }
 
   /**
@@ -585,14 +619,19 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
    */
   async noShow(id: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
       const a = await this.reload(id, m);
       const graceEnd = addMinutes(a.startAt, this.rules.graceMinutes);
       if (this.now() < graceEnd) {
         throw new BusinessRuleError('BR-20', `Chưa hết ${this.rules.graceMinutes} phút ân hạn (đến ${vnTimeString(graceEnd)})`);
       }
       a.transitionTo(AppointmentStatus.NO_SHOW, 'Quá thời gian ân hạn, không liên lạc được');
-      if (a.depositStatus === DepositStatus.PAID) a.depositStatus = DepositStatus.FORFEITED;
+      if (a.depositStatus === DepositStatus.PAID) {
+        a.depositStatus = DepositStatus.FORFEITED;
+        a.forfeitedAt = this.now();
+      }
       await m.save(a);
+      await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [a.customer.id]);
       const customer = await m.findOneByOrFail(Customer, { id: a.customer.id });
       customer.registerNoShow();
       await m.save(customer);
@@ -758,13 +797,15 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
    * kiểm tra thợ còn trong ca, không chồng lịch khác (BR-01, BR-02) và còn thiết bị dùng được (BR-14),
    * rồi kéo dài `endAt`.
    */
-  async extendForService(m: EntityManager, appointmentId: number, service: SalonService, leadId: number, assistantId: number | null, now = this.now()) {
+  async extendForService(m: EntityManager, appointmentId: number, service: SalonService, leadId: number, assistantIds: number[], now = this.now()) {
     const a = await this.reload(appointmentId, m);
     const date = vnDateString(a.startAt);
     await this.lockDay(m, date);
     const start = a.endAt > now ? a.endAt : now;
     const end = addMinutes(start, service.durationMinutes);
-    const assistantEnd = assistantId ? addMinutes(start, service.assistantMinutes || service.durationMinutes) : null;
+    const assistantEnd = assistantIds.length
+      ? addMinutes(start, service.assistantMinutes > 0 ? Math.min(service.assistantMinutes, service.durationMinutes) : service.durationMinutes)
+      : null;
     const { engine } = await this.buildEngine({ date, serviceIds: [service.id], stylistId: leadId, branchId: a.branch?.id ?? null }, m, a.id, addMinutes(start, -1));
     const window = `${vnTimeString(start)}–${vnTimeString(end)}`;
     // BR-14: thiếu máy thì báo tên thiết bị, không giữ giờ thợ (SL-12).
@@ -773,12 +814,14 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
     if (vnDateString(end) !== date || !engine.staffFree(leadId, start, end)) {
       throw new BusinessRuleError('BR-01', `Thợ chính không rảnh hoặc ngoài ca trong ${window} (đang bận lịch khác hoặc hết ca) — chọn thợ khác hoặc dời lịch sau`);
     }
-    if (assistantId && !engine.staffFree(assistantId, start, assistantEnd!)) {
-      throw new BusinessRuleError('BR-17', `Thợ phụ không rảnh hoặc ngoài ca trong ${window}`);
+    for (const aid of assistantIds) {
+      if (!engine.staffFree(aid, start, assistantEnd!)) {
+        throw new BusinessRuleError('BR-17', `Thợ phụ không rảnh hoặc ngoài ca trong ${window}`);
+      }
     }
     const item = await m.save(m.create(AppointmentItem, {
-      appointment: a, service, leadStylist: { id: leadId } as Employee, assistant: assistantId ? ({ id: assistantId } as Employee) : null,
-      startAt: start, endAt: end, assistantStartAt: assistantId ? start : null, assistantEndAt: assistantEnd, quotedPrice: service.basePrice,
+      appointment: a, service, leadStylist: { id: leadId } as Employee, assistant: assistantIds[0] ? ({ id: assistantIds[0] } as Employee) : null,
+      startAt: start, endAt: end, assistantStartAt: assistantIds.length ? start : null, assistantEndAt: assistantEnd, quotedPrice: service.basePrice,
     }));
     if (end > a.endAt) await m.update(Appointment, a.id, { endAt: end });
     return item;
@@ -799,7 +842,11 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
    */
   async overrun(id: number, minutes: number, apply: boolean, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM appointments WHERE id = $1 FOR UPDATE', [id]);
       const a = await this.reload(id, m);
+      if (user.role === Role.STYLIST && !a.items.some((i) => i.leadStylist.id === user.employeeId || i.assistant?.id === user.employeeId)) {
+        throw new ForbiddenException('Bạn không tham gia lịch hẹn này');
+      }
       if (![AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_SERVICE].includes(a.status)) throw new BusinessRuleError('LIFECYCLE', 'Chỉ kéo dài được ca đang phục vụ');
       const date = vnDateString(a.startAt);
       await this.lockDay(m, date);
@@ -811,16 +858,21 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
       });
       const impacted = new Map<number, Appointment>();
       for (const h of hits) if (staff.has(h.leadStylist.id) || (h.assistant && staff.has(h.assistant.id))) impacted.set(h.appointment.id, h.appointment);
-      const afterMin = minutesOf(vnTimeString(newEnd));
       const list = [];
       for (const ap of impacted.values()) {
-        const { engine } = await this.buildEngine({ date, serviceIds: ap.items.map((i) => i.service.id), stylistId: null, branchId: ap.branch?.id ?? null }, m, ap.id);
-        const slot = engine.slots().find((s) => s.available && minutesOf(s.time) >= afterMin);
+        const apDate = vnDateString(ap.startAt);
+        const { engine } = await this.buildEngine({ date: apDate, serviceIds: ap.items.map((i) => i.service.id), stylistId: null, branchId: ap.branch?.id ?? null }, m, ap.id);
+        const slot = engine.slots().find((s) => s.available && vnDateTime(apDate, s.time) >= newEnd);
         list.push({ id: ap.id, code: ap.code, customer: ap.customer.fullName, phone: ap.customer.phone, startAt: ap.startAt, suggestedTime: slot?.time ?? null });
       }
       if (apply) {
         const last = [...a.items].sort((x, y) => y.endAt.getTime() - x.endAt.getTime())[0];
-        await m.update(AppointmentItem, last.id, { endAt: addMinutes(last.endAt, minutes) });
+        if (!last) throw new BusinessRuleError('LIFECYCLE', 'Lịch chưa có dịch vụ nào');
+        const nextItemEnd = addMinutes(last.endAt, minutes);
+        await m.update(AppointmentItem, last.id, {
+          endAt: nextItemEnd,
+          ...(last.assistantEndAt && last.service.assistantMinutes === 0 ? { assistantEndAt: nextItemEnd } : {}),
+        });
         await m.update(Appointment, a.id, { endAt: newEnd });
         await this.audit.log(user, 'APPOINTMENT_OVERRUN', 'Appointment', a.id, `Ca ${a.code} kéo dài thêm ${minutes} phút (đến ${vnTimeString(newEnd)}), ảnh hưởng ${list.length} lịch`, null, null, m);
       }
@@ -830,35 +882,64 @@ export class AppointmentsService implements OnModuleInit, OnModuleDestroy {
 
   // ---------------------------------------------------------------- Hàng chờ walk-in (§7.3)
 
-  queueList() {
-    return this.ds.manager.find(WalkInQueueEntry, { where: { status: QueueStatus.WAITING }, order: { createdAt: 'ASC' } });
+  queueList(branchId?: number | null) {
+    return this.ds.manager.find(WalkInQueueEntry, {
+      where: { status: QueueStatus.WAITING, ...(branchId ? { branch: { id: branchId } } : {}) },
+      order: { createdAt: 'ASC' },
+    });
   }
 
-  async queueAdd(dto: { name: string; phone?: string; serviceIds: number[]; stylistId?: number | null; note?: string }, user: AuthUser) {
+  async queueAdd(dto: { name: string; phone?: string; serviceIds: number[]; stylistId?: number | null; branchId?: number | null; note?: string }, user: AuthUser) {
+    const branch = await this.branches.resolve(dto.branchId, user.employeeId);
     await this.loadServices(dto.serviceIds, this.ds.manager);
     const e = await this.ds.manager.save(WalkInQueueEntry, this.ds.manager.create(WalkInQueueEntry, {
-      name: dto.name, phone: dto.phone ?? null, serviceIds: dto.serviceIds, stylistId: dto.stylistId ?? null, note: dto.note ?? null,
+      branch, name: dto.name.trim(), phone: dto.phone ?? null, serviceIds: dto.serviceIds, stylistId: dto.stylistId ?? null, note: dto.note ?? null,
     }));
-    await this.audit.log(user, 'QUEUE_ADD', 'WalkInQueueEntry', e.id, `Xếp hàng chờ: ${e.name}`);
+    await this.audit.log(user, 'QUEUE_ADD', 'WalkInQueueEntry', e.id, `Xếp hàng chờ (${branch.code}): ${e.name}`);
     return e;
   }
 
-  /** Gọi khách vào: thử tiếp nhận ngay như walk-in; chưa có thợ rảnh thì giữ nguyên trong hàng và báo lý do. */
+  /** Gọi khách vào: khóa/chiếm nguyên tử để tránh bấm 2 lần tạo 2 phiên; lỗi khả dụng thì trả lại WAITING. */
   async queueCall(id: number, user: AuthUser) {
-    const e = await this.ds.manager.findOneBy(WalkInQueueEntry, { id });
-    if (!e || e.status !== QueueStatus.WAITING) throw new NotFoundException('Khách không còn trong hàng chờ');
-    const session = await this.walkIn(
-      { serviceIds: e.serviceIds, stylistId: e.stylistId, branchId: user.branchId, customer: e.phone ? { fullName: e.name, phone: e.phone } : undefined, walkInName: e.name },
-      user,
+    const [claimed]: { id: number; name: string; phone: string | null; serviceIds: string; stylistId: number | null; branchId: number | null }[] = await this.ds.query(
+      `UPDATE walk_in_queue SET status = 'SERVED', "updatedAt" = now()
+       WHERE id = $1 AND status = 'WAITING'
+       RETURNING id, name, phone, "serviceIds", "stylistId", "branchId"`,
+      [id],
     );
-    await this.ds.manager.update(WalkInQueueEntry, e.id, { status: QueueStatus.SERVED, sessionId: session.id });
-    return session;
+    if (!claimed) throw new NotFoundException('Khách không còn trong hàng chờ');
+    try {
+      assertBranch(user, claimed.branchId);
+      const serviceIds: number[] = Array.isArray(claimed.serviceIds)
+        ? claimed.serviceIds.map(Number)
+        : String(claimed.serviceIds).split(',').filter(Boolean).map(Number);
+      const session = await this.walkIn(
+        {
+          serviceIds,
+          stylistId: claimed.stylistId,
+          branchId: claimed.branchId ?? user.branchId,
+          customer: claimed.phone ? { fullName: claimed.name, phone: claimed.phone } : undefined,
+          walkInName: claimed.name,
+        },
+        user,
+      );
+      await this.ds.manager.update(WalkInQueueEntry, claimed.id, { sessionId: session.id });
+      return session;
+    } catch (err) {
+      await this.ds.manager.update(WalkInQueueEntry, claimed.id, { status: QueueStatus.WAITING });
+      throw err;
+    }
   }
 
   async queueCancel(id: number, user: AuthUser) {
     const e = await this.ds.manager.findOneBy(WalkInQueueEntry, { id });
     if (!e || e.status !== QueueStatus.WAITING) throw new NotFoundException('Khách không còn trong hàng chờ');
-    await this.ds.manager.update(WalkInQueueEntry, e.id, { status: QueueStatus.CANCELLED });
+    assertBranch(user, e.branch?.id);
+    const [updated] = await this.ds.query(
+      `UPDATE walk_in_queue SET status = 'CANCELLED', "updatedAt" = now() WHERE id = $1 AND status = 'WAITING' RETURNING id`,
+      [id],
+    );
+    if (!updated) throw new NotFoundException('Khách không còn trong hàng chờ');
     await this.audit.log(user, 'QUEUE_CANCEL', 'WalkInQueueEntry', e.id, `Bỏ khỏi hàng chờ: ${e.name}`);
   }
 }

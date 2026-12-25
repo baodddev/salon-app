@@ -1,4 +1,4 @@
-import { Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
+import { Check, Column, Entity, Index, ManyToOne, OneToMany } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { BusinessRuleError } from '../common/business.error';
 import { AssignmentRole, InvoiceItemType, InvoiceStatus, PaymentMethod, PaymentStatus, PromotionType } from '../common/enums';
@@ -9,6 +9,8 @@ import { ServiceSession } from '../sessions/session.entities';
 
 /** Hóa đơn. Tổng tiền và giá từng dòng được chốt tại thời điểm lập (BR-07). */
 @Entity('invoices')
+@Index('UQ_invoices_active_session', ['session'], { unique: true, where: `"status" <> 'CANCELLED' AND "sessionId" IS NOT NULL` })
+@Check('CHK_invoices_nonneg', `subtotal >= 0 AND "discountTotal" >= 0 AND total >= 0 AND "pointsRedeemed" >= 0 AND "pointsEarned" >= 0`)
 export class Invoice extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;
@@ -48,6 +50,10 @@ export class Invoice extends BaseEntity {
   /** Điểm tích lũy khách đã đổi trên hóa đơn này (SL-16); hủy hóa đơn thì hoàn lại điểm. */
   @Column({ default: 0 })
   pointsRedeemed: number;
+
+  /** Điểm tích lũy thực tế đã cộng khi hóa đơn này PAID; dùng khi hủy để thu hồi chính xác. */
+  @Column({ default: 0 })
+  pointsEarned: number;
 
   /** Dòng điều chỉnh sinh ra từ lần đổi điểm — xóa dòng này thì hoàn lại điểm tương ứng. */
   @Column({ type: 'int', nullable: true })
@@ -103,6 +109,7 @@ export class Invoice extends BaseEntity {
 
 /** Dòng hóa đơn: lưu tên, đơn giá thực tế, giảm giá của dòng. */
 @Entity('invoice_items')
+@Check('CHK_invoice_items_valid', `quantity > 0 AND discount >= 0`)
 export class InvoiceItem extends BaseEntity {
   @ManyToOne(() => Invoice, (i) => i.items, { onDelete: 'CASCADE' })
   invoice: Invoice;
@@ -133,6 +140,7 @@ export class InvoiceItem extends BaseEntity {
 
 /** Giao dịch thanh toán. `reference` duy nhất để chống ghi nhận trùng (BR-15). */
 @Entity('payments')
+@Check('CHK_payments_sign', `method = 'REFUND' OR amount > 0`)
 export class Payment extends BaseEntity {
   @ManyToOne(() => Invoice, (i) => i.payments, { onDelete: 'CASCADE' })
   invoice: Invoice;
@@ -159,6 +167,7 @@ export class Payment extends BaseEntity {
 
 /** Chương trình khuyến mãi (mục 3.5). */
 @Entity('promotions')
+@Check('CHK_promotions_valid', `value >= 0 AND (type <> 'PERCENT' OR value <= 100)`)
 export class Promotion extends BaseEntity {
   @Column({ length: 120 })
   name: string;

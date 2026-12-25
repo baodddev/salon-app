@@ -17,7 +17,7 @@ import { vnDateString } from '../common/time';
 
 /**
  * Dữ liệu mẫu theo báo cáo lần 1 (bảng 1, 2, 4, 5). Chạy: npm run seed
- * Tài khoản demo (mật khẩu 123456): owner, letan, ST-001..ST-004, TP-001..TP-002, khách 0901234567
+ * Tài khoản demo (mật khẩu 123456): owner, dev, letan, ST-001..ST-004, TP-001..TP-002, khách 0901234567
  */
 async function main() {
   const ds = new DataSource({ ...dbOptions(process.env), synchronize: true, dropSchema: process.argv.includes('--reset') });
@@ -64,9 +64,10 @@ async function main() {
 
   // --- Nhân viên
   const emp = (code: string, fullName: string, position: EmployeePosition, level: string | null, skills: SalonService[], bio: string | null = null, branch: Branch = cn1) =>
-    m.create(Employee, { code, fullName, position, level, skills, bio, branch, baseSalary: position === EmployeePosition.OWNER ? 0 : ({ 'MASTER STYLIST': 6000000, 'SENIOR STYLIST': 5000000, 'LỄ TÂN': 6000000, 'THỢ PHỤ': 4000000 } as Record<string, number>)[level ?? ''] ?? 4500000, phone: '09' + Math.floor(10000000 + Math.random() * 89999999) });
+    m.create(Employee, { code, fullName, position, level, skills, bio, branch, baseSalary: position === EmployeePosition.OWNER || position === EmployeePosition.DEV ? 0 : ({ 'MASTER STYLIST': 6000000, 'SENIOR STYLIST': 5000000, 'LỄ TÂN': 6000000, 'THỢ PHỤ': 4000000 } as Record<string, number>)[level ?? ''] ?? 4500000, phone: '09' + Math.floor(10000000 + Math.random() * 89999999) });
   const owner = emp('NV-001', 'Ngọc Hân', EmployeePosition.OWNER, 'CHỦ SALON', []);
   const reception = emp('NV-002', 'Thanh Mai', EmployeePosition.RECEPTIONIST, 'LỄ TÂN', []);
+  const devEmp = emp('DEV-001', 'Quản trị hệ thống', EmployeePosition.DEV, 'DEV', []);
   const stylists = [
     emp('ST-001', 'Minh Anh', EmployeePosition.STYLIST, 'MASTER STYLIST', services, 'Chuyên màu nhuộm, balayage và tẩy.'),
     emp('ST-002', 'Quốc Thịnh', EmployeePosition.STYLIST, 'SENIOR STYLIST', byCat('CẮT', 'TẠO KIỂU', 'GỘI SẤY', 'HAIR SPA'), 'Cắt nam, fade và tạo kiểu.'),
@@ -77,18 +78,19 @@ async function main() {
     emp('TP-001', 'Bảo Ngọc', EmployeePosition.ASSISTANT, 'THỢ PHỤ', byCat('GỘI SẤY')),
     emp('TP-002', 'Tuấn Kiệt', EmployeePosition.ASSISTANT, 'THỢ PHỤ', byCat('GỘI SẤY'), null, cn2),
   ];
-  const all = await m.save([owner, reception, ...stylists, ...assistants]);
+  const all = await m.save([owner, reception, devEmp, ...stylists, ...assistants]);
   await m.save(all.map((e) =>
     m.create(UserAccount, {
-      username: e === owner ? 'owner' : e === reception ? 'letan' : e.code,
+      username: e === owner ? 'owner' : e === reception ? 'letan' : e === devEmp ? 'dev' : e.code,
       passwordHash: hash,
-      role: { OWNER: Role.OWNER, BRANCH_MANAGER: Role.BRANCH_MANAGER, RECEPTIONIST: Role.RECEPTIONIST, STYLIST: Role.STYLIST, ASSISTANT: Role.ASSISTANT }[e.position],
+      role: { OWNER: Role.OWNER, DEV: Role.DEV, BRANCH_MANAGER: Role.BRANCH_MANAGER, RECEPTIONIST: Role.RECEPTIONIST, STYLIST: Role.STYLIST, ASSISTANT: Role.ASSISTANT }[e.position],
       employee: e,
     }),
   ));
   await m.save(m.create(CodeSequence, { prefix: 'ST', value: 4 }));
   await m.save(m.create(CodeSequence, { prefix: 'TP', value: 2 }));
   await m.save(m.create(CodeSequence, { prefix: 'NV', value: 2 }));
+  await m.save(m.create(CodeSequence, { prefix: 'DEV', value: 1 }));
   await m.save(m.create(CodeSequence, { prefix: 'CN', value: 2 }));
 
   // --- Ca làm việc 14 ngày tới: ca sáng 08–17, ca chiều 11–20

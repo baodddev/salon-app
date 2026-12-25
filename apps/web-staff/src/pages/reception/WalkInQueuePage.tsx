@@ -111,24 +111,26 @@ export function WalkInQueuePage() {
       <div className="row"><Link to="/phuc-vu">Đang phục vụ</Link></div>
       {queue.loading && !queue.data && <Loading />}
       {queue.data?.length === 0 && <Empty>Chưa có khách đang chờ.</Empty>}
-      {queue.data?.map((entry) => {
-        const createdAt = Date.parse(entry.createdAt);
-        const wait = Number.isFinite(createdAt) ? `${Math.max(0, Math.floor((now - createdAt) / 60_000))} phút` : '—';
-        const serviceNames = entry.serviceIds.map((id) => services.data?.find((service) => service.id === id)?.name ?? `Dịch vụ #${id}`);
-        const stylist = entry.stylistId === null ? 'Không yêu cầu' :
-          employees.data?.find((employee) => employee.id === entry.stylistId)?.fullName ?? `Thợ #${entry.stylistId}`;
-        return (
-          <article key={entry.id} className="card stack" aria-label={entry.name}>
-            <div className="spread"><strong>{entry.name}</strong><span>Đã chờ {wait}</span></div>
-            {entry.phone && <span>{entry.phone}</span>}
-            <span>{serviceNames.join(', ')} · Thợ mong muốn: {stylist}</span>
-            <div className="row">
-              <button type="button" className="btn btn-gold btn-sm" disabled={act.busy} onClick={() => call(entry)}>Gọi vào</button>
-              <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => { act.reset(); setCancelEntry(entry); }}>Bỏ khỏi hàng</button>
-            </div>
-          </article>
-        );
-      })}
+      {!!queue.data?.length && <div className="grid" style={{ ['--min' as string]: '20rem' }}>
+        {queue.data.map((entry) => {
+          const createdAt = Date.parse(entry.createdAt);
+          const wait = Number.isFinite(createdAt) ? `${Math.max(0, Math.floor((now - createdAt) / 60_000))} phút` : '—';
+          const serviceNames = entry.serviceIds.map((id) => services.data?.find((service) => service.id === id)?.name ?? `Dịch vụ #${id}`);
+          const stylist = entry.stylistId === null ? 'Không yêu cầu' :
+            employees.data?.find((employee) => employee.id === entry.stylistId)?.fullName ?? `Thợ #${entry.stylistId}`;
+          return (
+            <article key={entry.id} className="card stack" aria-label={entry.name}>
+              <div className="spread"><strong>{entry.name}</strong><span>Đã chờ {wait}</span></div>
+              {entry.phone && <span>{entry.phone}</span>}
+              <span>{serviceNames.join(', ')} · Thợ mong muốn: {stylist}</span>
+              <div className="row">
+                <button type="button" className="btn btn-gold btn-sm" disabled={act.busy} onClick={() => call(entry)}>Gọi vào</button>
+                <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => { act.reset(); setCancelEntry(entry); }}>Bỏ khỏi hàng</button>
+              </div>
+            </article>
+          );
+        })}
+      </div>}
       {cancelEntry && (
         <Modal title={`Bỏ ${cancelEntry.name} khỏi hàng chờ?`} onClose={() => { if (!act.busy) setCancelEntry(null); }} footer={
           <button type="button" className="btn btn-danger" disabled={act.busy} onClick={() => cancel(cancelEntry)}>Xác nhận bỏ khỏi hàng</button>

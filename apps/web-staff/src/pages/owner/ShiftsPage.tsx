@@ -7,6 +7,7 @@ import { useEmployees } from '../../lib/data';
 import type { Employee, LeaveRequest, Shift } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Loading, OkAlert, PageHead, Section } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 const WEEKDAYS = [
   { v: 1, l: 'T2' }, { v: 2, l: 'T3' }, { v: 3, l: 'T4' }, { v: 4, l: 'T5' }, { v: 5, l: 'T6' }, { v: 6, l: 'T7' }, { v: 0, l: 'CN' },
@@ -203,8 +204,8 @@ function BulkForm({ staff, onDone }: { staff: Employee[]; onDone: () => void }) 
           </div>
         </fieldset>
         <div className="form-grid">
-          <Field label="Từ ngày"><input className="input" type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="Đến ngày"><input className="input" type="date" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          <Field label="Từ ngày"><DatePicker value={from} max={to} rangeStart={from} rangeEnd={to} onChange={setFrom} /></Field>
+          <Field label="Đến ngày"><DatePicker value={to} min={from} rangeStart={from} rangeEnd={to} onChange={setTo} /></Field>
           <Field label="Giờ bắt đầu"><input className="input" type="time" step={900} value={start} onChange={(e) => setStart(e.target.value)} /></Field>
           <Field label="Giờ kết thúc"><input className="input" type="time" step={900} value={end} onChange={(e) => setEnd(e.target.value)} /></Field>
         </div>

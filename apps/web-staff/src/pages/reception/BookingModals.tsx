@@ -9,6 +9,7 @@ import { ErrorAlert, Loading } from '../../components/ui';
 import { SlotPicker } from '../../components/SlotPicker';
 import { ServicePicker } from '../../components/ServicePicker';
 import { Contact, CustomerPicker } from '../../components/CustomerPicker';
+import { DatePicker } from '../../components/DatePicker';
 
 function StylistSelect({ value, onChange, label = 'Stylist', branchId }: { value: number | null; onChange: (v: number | null) => void; label?: string; branchId?: number }) {
   const emps = useLoad(() => api<Employee[]>('/employees', { query: { branchId } }), [branchId]);
@@ -80,7 +81,7 @@ export function BookingModal({ defaultDate, branchId, onClose, onDone }: { defau
           <StylistSelect branchId={branchId} value={stylistId} onChange={(v) => { setStylistId(v); setTime(null); }} />
           <label className="field">
             <span>Ngày hẹn</span>
-            <input className="input" type="date" min={todayVN()} value={date} onChange={(e) => { setDate(e.target.value); setTime(null); }} />
+            <DatePicker min={todayVN()} value={date} onChange={(v) => { setDate(v); setTime(null); }} />
           </label>
         </div>
         <h3 className="step-title">4 · Giờ trống</h3>

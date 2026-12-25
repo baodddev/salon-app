@@ -323,7 +323,7 @@ export function DeskTabletPage() {
 
   const clock = formatClock(now);
   const freeChairCount = chairs.data?.length ?? 0;
-  const activeSessionCount = sessions.data?.length ?? 0;
+  const activeSessionCount = (sessions.data ?? []).filter((s) => s.status === 'IN_SERVICE' || s.status === 'OPEN').length;
   const queueList = queue.data ?? [];
 
   return (

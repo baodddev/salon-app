@@ -44,9 +44,11 @@ import { MyShifts } from './pages/stylist/MyShifts';
 import { QuickScanCheckinPage } from './pages/stylist/QuickScanCheckinPage';
 import { MyCommission } from './pages/stylist/MyCommission';
 
-const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 const DESK: Role[] = ['OWNER', 'RECEPTIONIST'];
 const OWNER: Role[] = ['OWNER'];
+const SYSTEM: Role[] = ['OWNER', 'DEV'];
+const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST'];
 const CRAFT: Role[] = ['STYLIST', 'ASSISTANT'];
 const PAID: Role[] = ['RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 const CONSULT: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST'];
@@ -84,12 +86,12 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/tu-van', roles: CONSULT, el: <ConsultationsPage />, title: 'Tư vấn' },
   { path: '/khieu-nai', roles: DESK, el: <ComplaintsPage />, title: 'Khiếu nại' },
   { path: '/kho', roles: DESK, el: <InventoryPage />, title: 'Kho' },
-  { path: '/yeu-cau-mat-khau', roles: DESK, el: <PasswordRequestsPage />, title: 'Yêu cầu mật khẩu' },
+  { path: '/yeu-cau-mat-khau', roles: SYSTEM_DESK, el: <PasswordRequestsPage />, title: 'Yêu cầu mật khẩu' },
   { path: '/tong-quan', roles: OWNER, el: <Dashboard />, title: 'Tổng quan' },
   { path: '/nhan-vien', roles: OWNER, el: <EmployeesPage />, title: 'Nhân viên' },
   { path: '/chi-nhanh', roles: OWNER, el: <BranchesPage />, title: 'Chi nhánh' },
   { path: '/nhan-vien/tao-moi', roles: OWNER, el: <NewEmployeePage />, title: 'Thêm nhân viên' },
-  { path: '/tai-khoan', roles: OWNER, el: <AccountsPage />, title: 'Tài khoản nhân viên' },
+  { path: '/tai-khoan', roles: SYSTEM, el: <AccountsPage />, title: 'Tài khoản nhân viên' },
   { path: '/ca-lam', roles: OWNER, el: <ShiftsPage />, title: 'Ca làm việc' },
   { path: '/dich-vu', roles: OWNER, el: <ServicesPage />, title: 'Dịch vụ & giá' },
   { path: '/hoa-hong', roles: OWNER, el: <CommissionsPage />, title: 'Hoa hồng' },
@@ -97,7 +99,7 @@ const ROUTES: { path: string; roles: Role[]; el: ReactElement; title: string }[]
   { path: '/khuyen-mai', roles: OWNER, el: <PromotionsPage />, title: 'Khuyến mãi' },
   { path: '/thiet-bi', roles: OWNER, el: <EquipmentPage />, title: 'Thiết bị' },
   { path: '/chi-phi', roles: OWNER, el: <ExpensesPage />, title: 'Chi phí vận hành' },
-  { path: '/nhat-ky', roles: OWNER, el: <AuditPage />, title: 'Nhật ký thao tác' },
+  { path: '/nhat-ky', roles: SYSTEM, el: <AuditPage />, title: 'Nhật ký thao tác' },
   { path: '/ngay-cua-toi', roles: CRAFT, el: <MyDay />, title: 'Ngày của tôi' },
   { path: '/ca-cua-toi', roles: CRAFT, el: <MyShifts />, title: 'Ca làm việc' },
   { path: '/cham-cong-nhanh', roles: PAID, el: <QuickScanCheckinPage />, title: 'Quét QR chấm công' },

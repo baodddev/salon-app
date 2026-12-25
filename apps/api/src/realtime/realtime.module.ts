@@ -9,7 +9,7 @@ import { vnDateString } from '../common/time';
 type Kind = 'appointment.created' | 'appointment.checked_in' | 'session.completed';
 type AppointmentRef = { id: number; startAt: Date; branch: { id: number } };
 type SessionRef = { id: number; appointment?: AppointmentRef | null; branch: { id: number }; createdAt: Date; startedAt?: Date | null };
-type DeskAccount = { id: number; role: 'OWNER' | 'RECEPTIONIST' | 'BRANCH_MANAGER'; branchId: number | null };
+type DeskAccount = { id: number; role: 'OWNER' | 'RECEPTIONIST' | 'BRANCH_MANAGER'; branchId: number | null; tokenVersion: number };
 
 @Injectable()
 export class DeskEvents {
@@ -23,10 +23,11 @@ export class DeskEvents {
   async allowed(ids: number[]): Promise<Map<number, DeskAccount>> {
     if (!ids.length) return new Map();
     const rows: DeskAccount[] = await this.ds.query(
-      `SELECT a.id, a.role, e."branchId" FROM user_accounts a JOIN employees e ON e.id = a."employeeId"
+      `SELECT a.id, a.role, e."branchId", COALESCE(a."tokenVersion", 0) AS "tokenVersion"
+       FROM user_accounts a LEFT JOIN employees e ON e.id = a."employeeId"
        WHERE a.id = ANY($1::int[]) AND a.active AND NOT a."mustChangePassword"
-       AND a.role IN ('OWNER','RECEPTIONIST','BRANCH_MANAGER') AND e.status <> 'INACTIVE'
-       AND (a.role = 'OWNER' OR e."branchId" IS NOT NULL)`, [ids],
+       AND a.role IN ('OWNER','RECEPTIONIST','BRANCH_MANAGER')
+       AND (a.role = 'OWNER' OR (e.id IS NOT NULL AND e.status <> 'INACTIVE' AND e."branchId" IS NOT NULL))`, [ids],
     );
     return new Map(rows.map((row) => [row.id, row]));
   }
@@ -47,7 +48,7 @@ export class DeskEvents {
       };
       for (const socket of sockets) {
         const account = allowed.get(socket.data.accountId);
-        if (!account || socket.data.expires <= Date.now()) socket.disconnect(true);
+        if (!account || socket.data.expires <= Date.now() || (socket.data.tokenVersion ?? 0) !== account.tokenVersion) socket.disconnect(true);
         else if (account.role === 'OWNER' || account.branchId === branchId) socket.emit('desk.changed', event);
       }
     } catch (error) {
@@ -61,7 +62,7 @@ export class DeskEvents {
   transports: ['websocket'],
   allowRequest: (request, callback) => {
     const origin = request.headers.origin;
-    const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5174,http://127.0.0.1:5174').split(',');
+    const origins = (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174,http://127.0.0.1:5174').split(',').map((s) => s.trim());
     let permitted = false;
     try {
       permitted = !!origin && (origins.includes(origin) || new URL(origin).host === request.headers.host);
@@ -76,12 +77,13 @@ export class DeskGateway implements OnGatewayInit {
     this.events.attach(server);
     server.use(async (socket, next) => {
       try {
-        const claims = await this.jwt.verifyAsync<{ accountId: number; exp: number }>(socket.handshake.auth.token);
-        if (!Number.isInteger(claims.accountId) || !claims.exp
-          || !(await this.events.allowed([claims.accountId])).has(claims.accountId)) {
+        const claims = await this.jwt.verifyAsync<{ accountId: number; exp: number; tokenVersion?: number }>(socket.handshake.auth.token);
+        const acc = Number.isInteger(claims.accountId) ? (await this.events.allowed([claims.accountId])).get(claims.accountId) : undefined;
+        if (!acc || !claims.exp || (claims.tokenVersion ?? 0) !== acc.tokenVersion) {
           return next(new Error('Phiên lễ tân không hợp lệ'));
         }
         socket.data.accountId = claims.accountId;
+        socket.data.tokenVersion = acc.tokenVersion;
         socket.data.expires = claims.exp * 1000;
         next();
       } catch {

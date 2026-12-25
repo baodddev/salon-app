@@ -1,6 +1,7 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
-import { Between, DataSource, EntityManager, In, Not } from 'typeorm';
+import { randomUUID } from 'node:crypto';
+import { DataSource, EntityManager, In, Not, Raw } from 'typeorm';
 import { ServiceMaterial } from '../inventory/inventory.entities';
 import { CommissionLine, Invoice, InvoiceItem, Payment, Promotion } from './billing.entities';
 import { CommissionCalculator } from './commission.calculator';
@@ -20,10 +21,11 @@ import {
 } from '../common/enums';
 import { SalonService } from '../catalog/service.entity';
 import { AuthUser } from '../common/auth.decorators';
+import { assertBranch } from '../common/branch-scope';
 import { BusinessRuleError } from '../common/business.error';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
-import { vnDateString, vnDayRange } from '../common/time';
+import { isValidVnDate, vnDateString, vnDayRange } from '../common/time';
 
 export interface PaymentInput {
   method: PaymentMethod;
@@ -54,19 +56,21 @@ export class BillingService {
   list(date?: string, status?: InvoiceStatus, branchId?: number | null) {
     const where: any = branchId ? { branch: { id: branchId } } : {};
     if (date) {
+      if (!isValidVnDate(date)) throw new BadRequestException('Ngày không hợp lệ (YYYY-MM-DD)');
       const { from, to } = vnDayRange(date);
-      where.createdAt = Between(from, to);
+      where.createdAt = Raw((col) => `${col} >= :from AND ${col} < :to`, { from, to });
     }
     if (status) where.status = status;
     return this.ds.manager.find(Invoice, { where, order: { createdAt: 'DESC' }, take: 200 });
   }
 
   /**
-   * Lập hóa đơn từ phiên phục vụ (FR-13): chỉ lấy dịch vụ đã thực hiện (BR-11),
-   * chốt đơn giá thực tế (BR-07, FR-14) và áp dụng khuyến mãi tốt nhất (mục 3.5).
+   * Lập hóa đơn từ phiên phục vụ (FR-13): khóa phiên trước khi kiểm tra để không tạo 2 hóa đơn hoạt động,
+   * chốt đơn giá thực tế (BR-07, FR-14), khóa gói trả trước và áp dụng khuyến mãi tốt nhất (mục 3.5).
    */
   async createFromSession(sessionId: number, user: AuthUser) {
     return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM service_sessions WHERE id = $1 FOR UPDATE', [sessionId]);
       const session = await m.findOne(ServiceSession, { where: { id: sessionId } });
       if (!session) throw new NotFoundException('Không tìm thấy phiên phục vụ');
       const existing = await m.findOne(Invoice, { where: { session: { id: sessionId }, status: Not(InvoiceStatus.CANCELLED) } });
@@ -84,33 +88,42 @@ export class BillingService {
           m.create(InvoiceItem, { type: InvoiceItemType.SERVICE, refId: i.id, description: i.service.name, unitPrice: i.agreedPrice, quantity: 1, discount: 0 }),
         ),
       });
-      // Dịch vụ đã có gói trả trước thì không áp khuyến mãi (tránh giảm hai lần); gói trừ sau khi hóa đơn có id dòng.
-      const covered = await this.prepaid.planUse(m, session.customer?.id ?? null, done.map((i) => i.service.id));
+      // Dịch vụ đã có gói trả trước (khóa FOR UPDATE theo thứ tự id) thì không áp khuyến mãi (tránh giảm hai lần).
+      const covered = await this.prepaid.planUse(m, session.customer?.id ?? null, done.map((i) => i.service.id), !!session.customer?.isAnonymous);
       await this.applyPromotion(inv, m, new Set(covered.keys()));
       const saved = await m.save(inv);
-      for (const [idx, pkg] of covered) await this.prepaid.consume(m, saved, saved.items[idx], pkg);
+      const usedIdx = new Set<number>();
+      for (const [idx, pkg] of covered) {
+        if (await this.prepaid.consume(m, saved, saved.items[idx], pkg)) usedIdx.add(idx);
+      }
+      // Nếu có gói không trừ được (vừa hết hạn/vô hiệu), tính lại khuyến mãi để khách không mất ưu đãi.
+      if (usedIdx.size < covered.size) await this.applyPromotion(saved, m, usedIdx);
       if (covered.size) await m.save(saved);
-      await this.creditDeposit(saved, session, m);
+      await this.reconcileDeposit(saved, session, m);
       return this.get(saved.id, m);
     });
   }
 
   /**
-   * Tiền cọc đã thu trừ vào hóa đơn bằng một Payment DEPOSIT (nếu không khách trả hai lần).
-   * Cọc lớn hơn hóa đơn thì chỉ trừ đến hết hóa đơn; phần dư ghi vào nhật ký để hoàn cho khách.
+   * Tiền cọc đã thu trừ vào hóa đơn bằng một Payment DEPOSIT (không để khách trả hai lần).
+   * Tự cộng bù khi tổng hóa đơn tăng thêm (ví dụ thêm sản phẩm sau khi lập hóa đơn).
    */
-  private async creditDeposit(inv: Invoice, session: ServiceSession, m: EntityManager) {
-    const a = session.appointment;
+  private async reconcileDeposit(inv: Invoice, session: ServiceSession | null, m: EntityManager) {
+    const a = session?.appointment;
     if (!a || a.depositStatus !== DepositStatus.PAID || a.depositAmount <= 0) return;
-    const credit = Math.min(a.depositAmount, inv.total);
-    if (credit > 0) {
+    const existing = (await m.find(Payment, { where: { invoice: { id: inv.id }, method: PaymentMethod.DEPOSIT, status: PaymentStatus.SUCCEEDED } }))
+      .reduce((s, p) => s + p.amount, 0);
+    const target = Math.min(a.depositAmount, inv.total);
+    const delta = target - existing;
+    if (delta > 0) {
       await m.save(m.create(Payment, {
-        invoice: inv, method: PaymentMethod.DEPOSIT, amount: credit, reference: `DEP-${a.code}-${inv.code}`,
+        invoice: inv, method: PaymentMethod.DEPOSIT, amount: delta,
+        reference: existing === 0 ? `DEP-${a.code}-${inv.code}` : `DEP-${a.code}-${inv.code}-${randomUUID().slice(0, 8)}`,
         status: PaymentStatus.SUCCEEDED, confirmedAt: new Date(), recordedBy: null,
       }));
     }
-    if (credit < a.depositAmount) {
-      await this.audit.log(null, 'DEPOSIT_EXCESS', 'Invoice', inv.id, `Cọc ${a.depositAmount} của ${a.code} lớn hơn hóa đơn ${inv.code} (${inv.total}) — cần hoàn ${a.depositAmount - credit} cho khách`, null, null, m);
+    if (existing === 0 && target < a.depositAmount) {
+      await this.audit.log(null, 'DEPOSIT_EXCESS', 'Invoice', inv.id, `Cọc ${a.depositAmount} của ${a.code} lớn hơn hóa đơn ${inv.code} (${inv.total}) — cần hoàn ${a.depositAmount - target} cho khách`, null, null, m);
     }
   }
 
@@ -146,6 +159,7 @@ export class BillingService {
       else inv.items.push(m.create(InvoiceItem, { type: InvoiceItemType.PRODUCT, refId: p.id, description: p.name, unitPrice: p.price, quantity, discount: 0 }));
       inv.recalculate();
       await m.save(inv);
+      await this.reconcileDeposit(inv, inv.session, m);
       await this.audit.log(user, 'INVOICE_ITEM_ADD', 'Invoice', invoiceId, `Thêm ${quantity} "${p.name}" vào ${inv.code}`, null, null, m);
       return this.get(invoiceId, m);
     });
@@ -160,6 +174,17 @@ export class BillingService {
       const item = inv.items.find((i) => i.id === itemId);
       if (!item) throw new NotFoundException('Không có dòng này');
       if (item.type === InvoiceItemType.SERVICE) throw new BusinessRuleError('FR-09', 'Bỏ dịch vụ ở phiên phục vụ, không xóa trực tiếp trên hóa đơn');
+      const remainingItems = inv.items.filter((i) => i.id !== itemId);
+      const nextSub = remainingItems.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+      const nextDisc = remainingItems.reduce((s, i) => s + i.discount, 0);
+      const nextTotal = Math.max(0, nextSub - nextDisc);
+      const paid = inv.paidAmount();
+      if (nextSub < 0) {
+        throw new BusinessRuleError('BR-06', 'Không thể bỏ dòng này vì các khoản giảm giá/đổi điểm/voucher còn lại vượt quá tổng hóa đơn');
+      }
+      if (nextTotal < paid) {
+        throw new BusinessRuleError('BR-06', `Tổng sau khi bỏ dòng (${nextTotal.toLocaleString('vi-VN')} ₫) thấp hơn số đã thu (${paid.toLocaleString('vi-VN')} ₫)`);
+      }
       // Xóa dòng đổi điểm thì phải trả lại điểm cho khách, nếu không khách mất điểm mà không được giảm giá (SL-16).
       if (item.type === InvoiceItemType.ADJUSTMENT && inv.pointsAdjustmentItemId === item.id) {
         await this.loyalty.refundRedeemed(m, inv);
@@ -168,11 +193,14 @@ export class BillingService {
       }
       await this.prepaid.release(m, item);
       await m.delete(InvoiceItem, { id: itemId });
-      inv.items = inv.items.filter((i) => i.id !== itemId);
+      inv.items = remainingItems;
       inv.recalculate();
+      if (item.type === InvoiceItemType.PACKAGE_USE) {
+        await this.applyPromotion(inv, m);
+      }
       await m.save(inv);
       await this.audit.log(user, 'INVOICE_ITEM_REMOVE', 'Invoice', invoiceId, `Bỏ "${item.description}" khỏi ${inv.code}`, null, null, m);
-      return this.get(invoiceId, m);
+      return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
     });
   }
 
@@ -222,7 +250,7 @@ export class BillingService {
     const now = new Date();
     await this.prepaid.voidOnCancel(m, inv);
     const lines = await m.find(CommissionLine, { where: { invoice: { id: inv.id } } });
-    for (const l of lines.filter((x) => x.amount > 0)) {
+    for (const l of lines.filter((x) => x.amount > 0 || x.baseAmount > 0)) {
       await m.save(m.create(CommissionLine, {
         employee: { id: l.employee.id } as any, invoice: inv, invoiceItemId: l.invoiceItemId, serviceName: l.serviceName,
         role: l.role, baseAmount: -l.baseAmount, formula: `Đảo do hủy hóa đơn ${inv.code}`, amount: -l.amount, earnedAt: now,
@@ -265,6 +293,7 @@ export class BillingService {
       const item = inv.addAdjustment(dto.description, dto.amount);
       await m.save(inv);
       await this.audit.log(user, 'INVOICE_ADJUST', 'Invoice', invoiceId, `${dto.amount < 0 ? 'Giảm' : 'Phụ thu'} ${Math.abs(dto.amount)} trên ${inv.code}: ${item.description}`, { total: before }, { total: inv.total }, m);
+      if (dto.amount > 0) await this.reconcileDeposit(inv, inv.session, m);
       // Hóa đơn đang chờ thu mà giảm giá đúng bằng số đã thu thì hoàn tất luôn.
       return inv.status === InvoiceStatus.PENDING ? this.finalizeIfPaid(invoiceId, m) : this.get(invoiceId, m);
     });
@@ -280,7 +309,7 @@ export class BillingService {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (!inv.isEditable()) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã chốt hoặc đã hủy');
-      if (!inv.customer) throw new BusinessRuleError('LOYALTY', 'Hóa đơn không gắn khách hàng nên không đổi điểm được');
+      if (!inv.customer || inv.customer.isAnonymous) throw new BusinessRuleError('LOYALTY', 'Hóa đơn cần gắn khách hàng thành viên để đổi điểm');
       if (inv.pointsAdjustmentItemId) throw new BusinessRuleError('LOYALTY', 'Hóa đơn đã đổi điểm — xóa dòng đổi điểm nếu muốn đổi số điểm khác');
       // Khóa hồ sơ khách: số dư điểm dùng chung mọi chi nhánh nên phải tuần tự hóa mọi lần đổi.
       await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [inv.customer.id]);
@@ -300,8 +329,8 @@ export class BillingService {
         `Đổi ${plan.points} điểm giảm ${plan.discount} ₫ trên ${inv.code} (còn ${c.loyaltyPoints} điểm)`,
         { points: c.loyaltyPoints + plan.points, total: inv.total + plan.discount }, { points: c.loyaltyPoints, total: inv.total }, m,
       );
-      // Đổi điểm có thể làm tổng về 0: chốt thanh toán luôn (finalizeIfPaid tự bỏ qua khi còn phải thu).
-      const invoice = await this.finalizeIfPaid(invoiceId, m);
+      // Chỉ tự chốt thanh toán khi hóa đơn đã submit (PENDING); hóa đơn DRAFT giữ nguyên để lễ tân tiếp tục chỉnh sửa.
+      const invoice = inv.status === InvoiceStatus.PENDING ? await this.finalizeIfPaid(invoiceId, m) : await this.get(invoiceId, m);
       return { invoice, loyalty: await this.loyalty.ofCustomer(c.id, m), redeemed: plan };
     });
   }
@@ -333,7 +362,10 @@ export class BillingService {
     const a = await this.ds.manager.findOneBy(Appointment, { code });
     const bankBin = process.env.VIETQR_BANK_BIN?.trim();
     const accountNo = process.env.VIETQR_ACCOUNT_NO?.trim();
-    if (!a || a.depositStatus !== DepositStatus.REQUIRED || !bankBin || !accountNo) throw new NotFoundException('Không có QR đặt cọc cho lịch này');
+    const active = !!a && [AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE].includes(a.status);
+    if (!active || a!.depositStatus !== DepositStatus.REQUIRED || a!.depositAmount <= 0 || !bankBin || !accountNo) {
+      throw new NotFoundException('Không có QR đặt cọc cho lịch này');
+    }
     const content = a.code;
     return {
       payload: vietQrPayload({ bankBin, accountNo, amount: a.depositAmount, content }),
@@ -349,9 +381,14 @@ export class BillingService {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (inv.status === InvoiceStatus.CANCELLED) throw new BusinessRuleError('BR-10', 'Không thể thanh toán hóa đơn đã hủy');
-      const reference = input.reference?.trim() || `${input.method}-${inv.code}-${Date.now()}`;
-      const dup = await m.findOne(Payment, { where: { reference } });
-      if (dup) return { invoice: inv, payment: dup, duplicate: true };
+      const reference = input.reference?.trim() || `${input.method}-${inv.code}-${randomUUID().slice(0, 12)}`;
+      const dup = await m.findOne(Payment, { where: { reference }, relations: { invoice: true } });
+      if (dup) {
+        if (dup.invoice?.id !== inv.id || dup.amount !== input.amount || dup.method !== input.method) {
+          throw new BusinessRuleError('BR-15', 'Mã giao dịch đã được sử dụng cho một giao dịch khác');
+        }
+        return { invoice: inv, payment: dup, duplicate: true };
+      }
       if (inv.status === InvoiceStatus.PAID) throw new BusinessRuleError('BR-15', 'Hóa đơn đã thanh toán đủ');
       const remaining = inv.total - inv.paidAmount();
       if (input.amount > remaining) throw new BusinessRuleError('BR-06', `Số tiền vượt phần còn phải thu (${remaining.toLocaleString('vi-VN')} ₫)`);
@@ -383,6 +420,7 @@ export class BillingService {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const p = await m.findOneByOrFail(Payment, { id: paymentId });
       const inv = await this.get(invoiceId, m);
+      assertBranch(user, inv.branch?.id);
       if (p.status !== PaymentStatus.PROCESSING && p.status !== PaymentStatus.INITIATED) return { payment: p, invoice: inv };
       if (success && ![InvoiceStatus.DRAFT, InvoiceStatus.PENDING].includes(inv.status)) {
         throw new BusinessRuleError('BR-15', `Hóa đơn ${inv.code} đã ${inv.status === InvoiceStatus.PAID ? 'thanh toán đủ' : 'hủy'} — không ghi nhận thêm. Đánh dấu giao dịch thất bại và hoàn tiền cho khách nếu đã nhận.`);
@@ -450,7 +488,7 @@ export class BillingService {
       await m.save(m.create(InventoryTransaction, { product: p, type: InventoryTxType.SALE, quantity: -line.quantity, stockAfter: p.stock, unitCost: 0, reference: inv.code }));
     }
     // Khách hàng
-    if (inv.customer) {
+    if (inv.customer && !inv.customer.isAnonymous) {
       // Khóa hồ sơ khách trước khi đọc rồi ghi: không ghi đè điểm mà giao dịch khác vừa thay đổi.
       await this.loyalty.lockCustomer(m, inv.customer.id);
       const c = await m.findOneByOrFail(Customer, { id: inv.customer.id });
@@ -492,8 +530,12 @@ export class BillingService {
   // ---------------------------------------------------------------- Hoa hồng
 
   async commissionsOf(employeeId: number, from: string, to: string) {
+    if (!isValidVnDate(from) || !isValidVnDate(to)) throw new BadRequestException('Khoảng ngày không hợp lệ (YYYY-MM-DD)');
     const lines = await this.ds.manager.find(CommissionLine, {
-      where: { employee: { id: employeeId }, earnedAt: Between(vnDayRange(from).from, vnDayRange(to).to) },
+      where: {
+        employee: { id: employeeId },
+        earnedAt: Raw((col) => `${col} >= :from AND ${col} < :to`, { from: vnDayRange(from).from, to: vnDayRange(to).to }),
+      },
       relations: { invoice: true },
       order: { earnedAt: 'DESC' },
     });
@@ -511,8 +553,13 @@ export class BillingService {
 
   async savePromotion(data: Partial<Promotion>, user: AuthUser, id?: number) {
     const repo = this.ds.getRepository(Promotion);
-    const p = id ? await repo.findOneByOrFail({ id }) : repo.create();
+    const p = id ? await repo.findOneBy({ id }) : repo.create();
+    if (!p) throw new NotFoundException('Không tìm thấy khuyến mãi');
     Object.assign(p, data);
+    if (p.startDate === '') p.startDate = null;
+    if (p.endDate === '') p.endDate = null;
+    if (p.startDate && !isValidVnDate(p.startDate)) throw new BusinessRuleError('PROMO', 'Ngày bắt đầu không hợp lệ (YYYY-MM-DD)');
+    if (p.endDate && !isValidVnDate(p.endDate)) throw new BusinessRuleError('PROMO', 'Ngày kết thúc không hợp lệ (YYYY-MM-DD)');
     if (p.value < 0) throw new BusinessRuleError('BR-06', 'Giá trị khuyến mãi không được âm');
     if (p.type === PromotionType.PERCENT && p.value > 100) throw new BusinessRuleError('BR-06', 'Khuyến mãi theo % không vượt quá 100');
     if (p.startDate && p.endDate && p.startDate > p.endDate) throw new BusinessRuleError('PROMO', 'Ngày bắt đầu phải trước hoặc bằng ngày kết thúc');

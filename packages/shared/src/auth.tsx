@@ -1,7 +1,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useState } from 'react';
 import { api, getToken, setToken } from './api';
 
-export type Role = 'OWNER' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT' | 'CUSTOMER';
+export type Role = 'OWNER' | 'DEV' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT' | 'CUSTOMER';
 export interface User {
   accountId: number;
   role: Role;

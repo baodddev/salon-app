@@ -34,10 +34,12 @@ export interface VisibleNavGroup {
 
 const DESK: Role[] = ['OWNER', 'RECEPTIONIST'];
 const OWNER: Role[] = ['OWNER'];
+const SYSTEM: Role[] = ['OWNER', 'DEV'];
+const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST'];
 const CRAFT: Role[] = ['STYLIST', 'ASSISTANT'];
 const PAID: Role[] = ['RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 const CONSULT: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST'];
-const ALL_STAFF: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
 
 /** Nhóm menu thanh bên theo nghiệp vụ; các mục con hiện thành tab ngang trong trang. */
 export const NAV_GROUPS: NavGroup[] = [
@@ -121,9 +123,9 @@ export const NAV_GROUPS: NavGroup[] = [
     label: 'Hệ thống',
     icon: 'system',
     items: [
-      { to: '/tai-khoan', label: 'Tài khoản nhân viên', roles: OWNER },
-      { to: '/yeu-cau-mat-khau', label: 'Yêu cầu mật khẩu', roles: DESK },
-      { to: '/nhat-ky', label: 'Nhật ký thao tác', roles: OWNER },
+      { to: '/tai-khoan', label: 'Tài khoản nhân viên', roles: SYSTEM },
+      { to: '/yeu-cau-mat-khau', label: 'Yêu cầu mật khẩu', roles: SYSTEM_DESK },
+      { to: '/nhat-ky', label: 'Nhật ký thao tác', roles: SYSTEM },
     ],
   },
   {
@@ -176,6 +178,7 @@ export function userInitials(name: string): string {
 
 export function homeOf(role: Role): string {
   if (role === 'OWNER') return '/tong-quan';
+  if (role === 'DEV') return '/tai-khoan';
   if (role === 'RECEPTIONIST') return '/lich-hom-nay';
   return '/ngay-cua-toi';
 }

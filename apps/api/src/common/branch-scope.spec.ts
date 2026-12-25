@@ -21,6 +21,10 @@ describe('branchScope', () => {
     expect(branchScope(user(role), '1')).toBe(1);
     expect(() => branchScope(user(role), '2')).toThrow(ForbiddenException);
     expect(() => assertBranch(user(role), 2)).toThrow(ForbiddenException);
-    expect(() => assertBranch(user(role), null)).not.toThrow();
+    expect(() => assertBranch(user(role), null)).toThrow(ForbiddenException);
+    expect(() => branchScope(user(role, null))).toThrow(ForbiddenException);
+  });
+  it('chủ salon không bị chặn bởi assertBranch(null)', () => {
+    expect(() => assertBranch(user(Role.OWNER, null), null)).not.toThrow();
   });
 });

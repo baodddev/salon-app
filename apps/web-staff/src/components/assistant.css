@@ -463,11 +463,10 @@
 
 .ai-chips {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   padding: 8px 12px 0;
-  overflow-x: auto;
   flex: none;
-  scrollbar-width: none;
 }
 
 .ai-chips::-webkit-scrollbar {

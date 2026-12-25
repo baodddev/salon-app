@@ -9,6 +9,7 @@ import { Drawer } from '../../components/Overlay';
 import { ErrorAlert, OkAlert, StatusBadge } from '../../components/ui';
 import { SlotPicker } from '../../components/SlotPicker';
 import { StylistSelect } from './BookingModals';
+import { DatePicker } from '../../components/DatePicker';
 
 interface NoShowResult {
   appointment: Appointment;
@@ -217,7 +218,7 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged, branchI
             <div className="form-grid">
               <label className="field">
                 <span>Ngày mới</span>
-                <input className="input" type="date" min={todayVN()} value={rDate} onChange={(e) => { setRDate(e.target.value); setRTime(null); }} />
+                <DatePicker min={todayVN()} value={rDate} onChange={(v) => { setRDate(v); setRTime(null); }} />
               </label>
               <StylistSelect value={rStylist} onChange={(v) => { setRStylist(v); setRTime(null); }} />
             </div>

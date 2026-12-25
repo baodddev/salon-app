@@ -58,10 +58,19 @@ export function MyDay() {
           {appts.data && visible.length === 0 && <p className="muted small">Hôm nay chưa có lịch hẹn nào của bạn.</p>}
           <ol className="lane">
             {visible.map((a) => {
-              const mine = a.items.filter((i) => i.leadStylist.id === me || i.assistant?.id === me);
+              const mine = a.items
+                .filter((i) => i.leadStylist.id === me || i.assistant?.id === me)
+                .slice()
+                .sort((x, y) => Date.parse(x.startAt) - Date.parse(y.startAt));
               const asLead = mine.some((i) => i.leadStylist.id === me);
-              const start = asLead ? mine[0].startAt : mine[0]?.assistantStartAt ?? a.startAt;
-              const end = asLead ? mine[mine.length - 1].endAt : mine[mine.length - 1]?.assistantEndAt ?? a.endAt;
+              const starts = mine
+                .map((i) => (asLead ? i.startAt : i.assistantStartAt ?? i.startAt))
+                .sort((x, y) => Date.parse(x) - Date.parse(y));
+              const ends = mine
+                .map((i) => (asLead ? i.endAt : i.assistantEndAt ?? i.endAt))
+                .sort((x, y) => Date.parse(x) - Date.parse(y));
+              const start = starts[0] ?? a.startAt;
+              const end = ends[ends.length - 1] ?? a.endAt;
               const st = APPOINTMENT_STATUS[a.status];
               return (
                 <li key={a.id} className={`lane-item${a.status === 'CHECKED_IN' || a.status === 'IN_SERVICE' ? ' current' : ''}`}>

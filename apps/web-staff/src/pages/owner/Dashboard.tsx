@@ -8,6 +8,7 @@ import { exportXlsx, rangeTag } from '../../lib/xlsx';
 import { useStaffBranch } from '../../layout/StaffLayout';
 import type { BranchComparison, CustomerAnalysis, Summary } from '../../lib/types';
 import { Empty, ErrorAlert, Kpi, Loading, PageHead, Section, Segmented, StatusBadge } from '../../components/ui';
+import { DateRangeBar, lastMonthRange } from '../../components/DatePicker';
 
 type Preset = 'today' | 'month' | 'custom';
 
@@ -71,9 +72,9 @@ export function Dashboard() {
         title="Tổng quan kinh doanh"
         actions={
           <>
-          <label className="row" style={{ gap: 8 }}>
-            <span className="small">Chi nhánh</span>
-            <select className="input" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
+          <label className="row" style={{ gap: 8, flexWrap: 'nowrap' }}>
+            <span className="small muted" style={{ whiteSpace: 'nowrap' }}>Chi nhánh</span>
+            <select className="input" style={{ width: 'auto', minWidth: 176, height: 38 }} value={branchId} onChange={(e) => setBranchId(e.target.value)}>
               <option value="">Toàn hệ thống</option>
               {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
             </select>
@@ -93,28 +94,40 @@ export function Dashboard() {
         }
       />
       {preset === 'custom' && (
-        <div className="row">
-          <label className="row" style={{ gap: 8 }}>
-            <span className="small">Từ</span>
-            <input className="input date-input" type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} />
-          </label>
-          <label className="row" style={{ gap: 8 }}>
-            <span className="small">Đến</span>
-            <input className="input date-input" type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} />
-          </label>
-        </div>
+        <DateRangeBar
+          from={from}
+          to={to}
+          onChange={(next) => {
+            setFrom(next.from);
+            setTo(next.to);
+          }}
+          presets={[
+            { label: '7 ngày', from: addDays(today, -6), to: today },
+            { label: '30 ngày', from: addDays(today, -29), to: today },
+            { label: 'Tháng trước', ...lastMonthRange(today) },
+          ]}
+        />
       )}
       <ErrorAlert error={sum.error} />
       {sum.loading && !s && <Loading />}
       {s && (
         <>
           <div className="kpi-grid">
-            <Kpi label="Doanh thu" value={vnd(s.revenue)} sub={s.discounts ? `Đã giảm giá ${vnd(s.discounts)}` : 'Hóa đơn đã thanh toán'} tone="gold" />
+            <Kpi label="Doanh thu" value={vnd(s.revenue)} sub="Hóa đơn đã thanh toán" tone="gold" />
             <Kpi label="Số hóa đơn" value={s.invoices} sub={s.invoices ? `TB ${vnd(Math.round(s.revenue / s.invoices))}/hóa đơn` : 'Chưa có hóa đơn'} />
             <Kpi label="Lượt lịch / walk-in" value={`${s.appointments.booked} / ${s.appointments.walkIn}`} sub={`${s.appointments.completed} hoàn thành · ${s.appointments.pending} chờ xác nhận`} />
             <Kpi label="Hủy / vắng mặt" value={`${s.appointments.cancelled} / ${s.appointments.noShow}`} sub={`Trên ${s.appointments.total} lịch`} tone={s.appointments.noShow ? 'bad' : undefined} />
-            <Kpi label="Chi phí" value={vnd(s.expenses)} sub="Chi phí vận hành đã ghi" />
-            <Kpi label="Lợi nhuận ước tính" value={vnd(s.profitEstimate)} sub="Doanh thu − chi phí (chưa gồm hoa hồng)" tone={s.profitEstimate < 0 ? 'bad' : undefined} />
+            <Kpi
+              label="Chi phí"
+              value={vnd(s.expenses)}
+              sub={`Vận hành · HH ${vnd(s.commissions)} · Nhập ${vnd(s.purchases)} · Lương CB ${vnd(s.salaries)}`}
+            />
+            <Kpi
+              label="Lợi nhuận ước tính"
+              value={vnd(s.profitEstimate)}
+              sub={s.forfeitedDeposits ? `Gồm cọc giữ ${vnd(s.forfeitedDeposits)} − toàn bộ chi phí` : 'DT − vận hành − HH − nhập kho − lương CB'}
+              tone={s.profitEstimate < 0 ? 'bad' : undefined}
+            />
           </div>
 
           <div className="two-col wide-left">
@@ -170,45 +183,47 @@ export function Dashboard() {
           <BranchCompare data={compare.data} error={compare.error} />
           <CustomerPanel data={customers.data} error={customers.error} />
 
-          <div className="grid" style={{ ['--min' as string]: '300px' }}>
-            <Section title="Khung giờ đông khách">
-              <BusyHours s={s} />
-            </Section>
-            <Section title="Cảnh báo tồn kho" actions={<Link to="/kho">Nhập kho</Link>}>
-              {s.lowStock.length === 0 ? (
-                <p className="muted small">Không có mặt hàng nào dưới mức tối thiểu.</p>
-              ) : (
+          <div className="insights-wrap">
+            <div className="insights-grid">
+              <Section title="Khung giờ đông khách">
+                <BusyHours s={s} />
+              </Section>
+              <Section title="Cảnh báo tồn kho" actions={<Link to="/kho">Nhập kho</Link>}>
+                {s.lowStock.length === 0 ? (
+                  <p className="muted small">Không có mặt hàng nào dưới mức tối thiểu.</p>
+                ) : (
+                  <ul className="plain-list stack" style={{ gap: 10 }}>
+                    {s.lowStock.map((p) => (
+                      <li key={p.id} className="spread" style={{ flexWrap: 'nowrap' }}>
+                        <span className="stack" style={{ gap: 0, minWidth: 0 }}>
+                          <span className="ellipsis">{p.name}</span>
+                          <span className="muted small">Còn {p.stock} {p.unit} · tối thiểu {p.minStock}</span>
+                        </span>
+                        <span className="badge warn">Sắp hết</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Section>
+              <Section title="Khiếu nại & thiết bị">
                 <ul className="plain-list stack" style={{ gap: 10 }}>
-                  {s.lowStock.map((p) => (
-                    <li key={p.id} className="spread" style={{ flexWrap: 'nowrap' }}>
-                      <span className="stack" style={{ gap: 0 }}>
-                        <span>{p.name}</span>
-                        <span className="muted small">Còn {p.stock} {p.unit} · tối thiểu {p.minStock}</span>
-                      </span>
-                      <span className="badge warn">Sắp hết</span>
+                  {s.complaints.map((c) => (
+                    <li key={c.status} className="spread">
+                      <StatusBadge map={COMPLAINT_STATUS} value={c.status} />
+                      <span className="num">{c.count} khiếu nại</span>
                     </li>
                   ))}
+                  {s.complaints.length === 0 && <li className="muted small">Chưa có khiếu nại.</li>}
+                  {s.equipmentIssues.map((e) => (
+                    <li key={e.id} className="spread" style={{ flexWrap: 'nowrap' }}>
+                      <span className="ellipsis">{e.code} · {e.name}</span>
+                      <StatusBadge map={EQUIPMENT_STATUS} value={e.status} />
+                    </li>
+                  ))}
+                  {s.equipmentIssues.length === 0 && <li className="muted small">Thiết bị đều hoạt động bình thường.</li>}
                 </ul>
-              )}
-            </Section>
-            <Section title="Khiếu nại & thiết bị">
-              <ul className="plain-list stack" style={{ gap: 10 }}>
-                {s.complaints.map((c) => (
-                  <li key={c.status} className="spread">
-                    <StatusBadge map={COMPLAINT_STATUS} value={c.status} />
-                    <span className="num">{c.count} khiếu nại</span>
-                  </li>
-                ))}
-                {s.complaints.length === 0 && <li className="muted small">Chưa có khiếu nại.</li>}
-                {s.equipmentIssues.map((e) => (
-                  <li key={e.id} className="spread" style={{ flexWrap: 'nowrap' }}>
-                    <span>{e.code} · {e.name}</span>
-                    <StatusBadge map={EQUIPMENT_STATUS} value={e.status} />
-                  </li>
-                ))}
-                {s.equipmentIssues.length === 0 && <li className="muted small">Thiết bị đều hoạt động bình thường.</li>}
-              </ul>
-            </Section>
+              </Section>
+            </div>
           </div>
           <Section title={`Lịch hủy / vắng mặt · ${label}`}>
             {!cancels.data?.length ? (

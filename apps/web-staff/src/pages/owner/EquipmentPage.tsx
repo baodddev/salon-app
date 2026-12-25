@@ -6,6 +6,7 @@ import { useAction, useLoad } from '../../lib/util';
 import type { Equipment } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Kpi, Loading, PageHead, StatusBadge } from '../../components/ui';
+import { DatePicker } from '../../components/DatePicker';
 
 export function EquipmentPage() {
   const list = useLoad(() => api<Equipment[]>('/equipment'));
@@ -87,7 +88,7 @@ function EquipForm({ eq, onClose, onDone }: { eq: Equipment | null; onClose: () 
             </select>
           </Field>
           <Field label="Vị trí"><input className="input" value={f.location} onChange={(e) => setF({ ...f, location: e.target.value })} /></Field>
-          <Field label="Ngày mua"><input className="input" type="date" value={f.purchaseDate} onChange={(e) => setF({ ...f, purchaseDate: e.target.value })} /></Field>
+          <Field label="Ngày mua"><DatePicker allowClear value={f.purchaseDate} onChange={(v) => setF({ ...f, purchaseDate: v })} /></Field>
           <Field label="Giá trị (₫)"><input className="input" type="number" min={0} step={1000} value={f.cost} onChange={(e) => setF({ ...f, cost: Number(e.target.value) })} /></Field>
           <Field label="Trạng thái">
             <select className="input" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Equipment['status'] })}>
@@ -113,7 +114,7 @@ function MaintForm({ eq, onClose, onDone }: { eq: Equipment; onClose: () => void
     <Modal title={`Ghi bảo trì ${eq.code} · ${eq.name}`} onClose={onClose} footer={<><button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button><button type="submit" form="mt-form" className="btn btn-gold" disabled={act.busy}>Lưu</button></>}>
       <form id="mt-form" className="stack" onSubmit={submit}>
         <div className="form-grid">
-          <Field label="Ngày"><input className="input" type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /></Field>
+          <Field label="Ngày"><DatePicker value={f.date} onChange={(v) => setF({ ...f, date: v })} /></Field>
           <Field label="Chi phí (₫)"><input className="input" type="number" min={0} step={1000} value={f.cost} onChange={(e) => setF({ ...f, cost: Number(e.target.value) })} /></Field>
         </div>
         <Field label="Nội dung"><textarea className="input" rows={2} value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} /></Field>

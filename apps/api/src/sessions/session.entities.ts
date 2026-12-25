@@ -1,4 +1,4 @@
-import { Column, Entity, ManyToOne, OneToMany, OneToOne, JoinColumn } from 'typeorm';
+import { Column, Entity, Index, ManyToOne, OneToMany, OneToOne, JoinColumn } from 'typeorm';
 import { BaseEntity, moneyColumn } from '../common/base.entity';
 import { AssignmentRole, CommissionMode, SessionItemStatus, SessionStatus } from '../common/enums';
 import { Appointment } from '../appointments/appointment.entities';
@@ -9,6 +9,7 @@ import { SalonService } from '../catalog/service.entity';
 
 /** Phiên phục vụ (ServiceSession): tạo khi check-in hoặc tiếp nhận walk-in. */
 @Entity('service_sessions')
+@Index('UQ_service_sessions_active_chair', ['branch', 'chair'], { unique: true, where: `"chair" IS NOT NULL AND "status" IN ('OPEN', 'IN_SERVICE')` })
 export class ServiceSession extends BaseEntity {
   @Column({ unique: true, length: 20 })
   code: string;

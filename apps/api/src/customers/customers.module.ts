@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { IsEmail, IsInt, IsOptional, IsString, Matches } from 'class-validator';
@@ -8,7 +8,12 @@ import { Appointment } from '../appointments/appointment.entities';
 import { Invoice } from '../billing/billing.entities';
 import { UserAccount } from '../auth/user-account.entity';
 import { AuthUser, CurrentUser, Roles } from '../common/auth.decorators';
-import { AppointmentStatus, InvoiceStatus, Role } from '../common/enums';
+import { forgetAccount } from '../common/auth.guard';
+import { isValidVnDate, VN_DATE_RE } from '../common/time';
+import { LoyaltyEngine } from '../loyalty/loyalty.engine';
+import { CustomerPackage } from '../billing/prepaid.entities';
+import { ServiceSession } from '../sessions/session.entities';
+import { AppointmentStatus, InvoiceStatus, Role, SessionStatus } from '../common/enums';
 import { AuditService, CodeService } from '../common/shared.services';
 import { BusinessRuleError } from '../common/business.error';
 import { PHONE_MSG, PHONE_RE } from '../common/validation';
@@ -17,7 +22,7 @@ export class CustomerDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) fullName: string;
   @Matches(PHONE_RE, { message: PHONE_MSG }) phone: string;
   @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  @IsOptional() @Matches(VN_DATE_RE, { message: 'birthDate phải có định dạng YYYY-MM-DD' }) birthDate?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
 
@@ -25,7 +30,7 @@ export class UpdateCustomerDto {
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
   @IsOptional() @Matches(PHONE_RE, { message: PHONE_MSG }) phone?: string;
   @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  @IsOptional() @Matches(VN_DATE_RE, { message: 'birthDate phải có định dạng YYYY-MM-DD' }) birthDate?: string;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) hairNotes?: string;
 }
 
@@ -37,7 +42,7 @@ export class MergeDto {
 export class UpdateMeDto {
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) fullName?: string;
   @IsOptional() @IsEmail({}, { message: 'Email không hợp lệ' }) email?: string;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) birthDate?: string;
+  @IsOptional() @Matches(VN_DATE_RE, { message: 'birthDate phải có định dạng YYYY-MM-DD' }) birthDate?: string;
 }
 
 @Injectable()
@@ -128,6 +133,7 @@ export class CustomersService {
       const c = await m.findOne(Customer, { where: { id } });
       if (!c) throw new NotFoundException('Không tìm thấy khách hàng');
       if (c.isAnonymous || c.anonymizedAt) throw new BusinessRuleError('IDENTITY', 'Không sửa được hồ sơ vãng lai hoặc hồ sơ đã ẩn danh');
+      if (dto.birthDate && !isValidVnDate(dto.birthDate)) throw new BadRequestException('Ngày sinh không hợp lệ');
       const oldPhone = c.phone;
       Object.assign(c, dto);
       if (c.phone !== oldPhone) {
@@ -145,10 +151,13 @@ export class CustomersService {
     });
   }
 
-  /** Gộp hồ sơ trùng: chuyển toàn bộ lịch sử của `sourceId` sang `targetId` rồi xóa hồ sơ nguồn. */
+  /** Gộp hồ sơ trùng: khóa hai hồ sơ theo thứ tự id tăng dần chống mất cập nhật điểm/chi tiêu. */
   async merge(sourceId: number, targetId: number, u: AuthUser) {
     if (sourceId === targetId) throw new BusinessRuleError('INPUT', 'Không gộp hồ sơ vào chính nó');
     return this.ds.transaction(async (m) => {
+      for (const cid of [sourceId, targetId].sort((a, b) => a - b)) {
+        await m.query('SELECT id FROM customers WHERE id = $1 FOR UPDATE', [cid]);
+      }
       const [src, dst] = await Promise.all([m.findOneBy(Customer, { id: sourceId }), m.findOneBy(Customer, { id: targetId })]);
       if (!src || !dst) throw new NotFoundException('Không tìm thấy khách hàng');
       if (src.isAnonymous || dst.isAnonymous || src.anonymizedAt || dst.anonymizedAt) throw new BusinessRuleError('IDENTITY', 'Không gộp hồ sơ vãng lai hoặc hồ sơ đã ẩn danh');
@@ -158,10 +167,10 @@ export class CustomersService {
         await m.query(`UPDATE ${t} SET "customerId" = $1 WHERE "customerId" = $2`, [targetId, sourceId]);
       }
       if (srcAcc) {
-        // Tài khoản đi theo hồ sơ giữ lại; tên đăng nhập = SĐT của hồ sơ đó.
         srcAcc.customer = dst;
         srcAcc.username = dst.phone;
         await m.save(srcAcc);
+        forgetAccount(srcAcc.id);
       }
       await m.delete(Customer, sourceId);
       dst.noShowCount += src.noShowCount;
@@ -170,7 +179,10 @@ export class CustomersService {
       dst.isMember = dst.isMember || src.isMember;
       dst.memberSince = [dst.memberSince, src.memberSince].filter((d): d is Date => !!d).sort((a, b) => a.getTime() - b.getTime())[0] ?? null;
       dst.firstVisitPromoUsed = dst.firstVisitPromoUsed || src.firstVisitPromoUsed;
-      dst.loyaltyPoints += src.loyaltyPoints;
+      const netDelta = src.loyaltyPoints - (src.loyaltyDebt ?? 0);
+      const merged = LoyaltyEngine.applyLedgerDelta(dst.loyaltyPoints, dst.loyaltyDebt ?? 0, netDelta);
+      dst.loyaltyPoints = merged.points;
+      dst.loyaltyDebt = merged.debt;
       dst.totalSpend += src.totalSpend;
       dst.birthDate = dst.birthDate ?? src.birthDate;
       if (src.hairNotes && src.hairNotes !== dst.hairNotes) dst.hairNotes = [dst.hairNotes, src.hairNotes].filter(Boolean).join('\n---\n');
@@ -190,6 +202,12 @@ export class CustomersService {
         where: { customer: { id }, status: In([AppointmentStatus.BOOKED, AppointmentStatus.CONFIRMED, AppointmentStatus.LATE, AppointmentStatus.CHECKED_IN, AppointmentStatus.IN_SERVICE]) },
       });
       if (open) throw new BusinessRuleError('IDENTITY', 'Khách còn lịch hẹn đang mở — hủy hoặc hoàn tất trước khi ẩn danh');
+      const unpaidInv = await m.count(Invoice, { where: { customer: { id }, status: In([InvoiceStatus.DRAFT, InvoiceStatus.PENDING]) } });
+      if (unpaidInv) throw new BusinessRuleError('IDENTITY', 'Khách còn hóa đơn chưa thanh toán — xử lý trước khi ẩn danh');
+      const openSess = await m.count(ServiceSession, { where: { customer: { id }, status: In([SessionStatus.OPEN, SessionStatus.IN_SERVICE, SessionStatus.AWAITING_PAYMENT]) } });
+      if (openSess) throw new BusinessRuleError('IDENTITY', 'Khách còn phiên phục vụ đang mở — xử lý trước khi ẩn danh');
+      const activePkg = await m.count(CustomerPackage, { where: { customer: { id }, active: true } });
+      if (activePkg) throw new BusinessRuleError('IDENTITY', 'Khách còn gói dịch vụ trả trước đang hoạt động — xử lý trước khi ẩn danh');
       const before = { code: c.code, fullName: c.fullName, phone: c.phone };
       Object.assign(c, { fullName: 'Khách đã ẩn danh', phone: `DEL-${c.code}`, email: null, birthDate: null, hairNotes: null, isMember: false, anonymizedAt: new Date() });
       await m.save(c);
@@ -197,7 +215,9 @@ export class CustomersService {
       if (acc) {
         acc.active = false;
         acc.username = `deleted-${c.code}`;
+        acc.tokenVersion = (acc.tokenVersion ?? 0) + 1;
         await m.save(acc);
+        forgetAccount(acc.id);
       }
       await this.audit.log(u, 'CUSTOMER_ANONYMIZE', 'Customer', id, `Ẩn danh khách ${before.code}`, before, null, m);
       return c;
@@ -210,7 +230,7 @@ export class CustomersService {
       const c = await m.findOne(Customer, { where: { id } });
       if (!c) throw new NotFoundException('Không tìm thấy khách hàng');
       if (c.isAnonymous) throw new BusinessRuleError('IDENTITY', 'Không xóa hồ sơ vãng lai dùng chung');
-      for (const t of ['appointments', 'service_sessions', 'invoices', 'complaints', 'consultations']) {
+      for (const t of ['appointments', 'service_sessions', 'invoices', 'complaints', 'consultations', 'customer_packages']) {
         const [{ n }] = await m.query(`SELECT count(*)::int n FROM ${t} WHERE "customerId" = $1`, [id]);
         if (n) throw new ConflictException('Khách đã có lịch sử giao dịch — dùng chức năng ẩn danh thay vì xóa');
       }

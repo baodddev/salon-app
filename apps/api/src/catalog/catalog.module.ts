@@ -2,13 +2,14 @@ import { Body, ConflictException, Controller, Delete, Get, Injectable, Module, N
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayUnique, IsArray, IsBoolean, IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min, ValidateNested } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
 import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { ClosedDay } from '../appointments/appointment.entities';
 import { BranchesService } from '../branches/branches.module';
 import { Product, ServiceMaterial } from '../inventory/inventory.entities';
 import { BusinessRulesConfig } from '../common/business-rules.config';
-import { vnDateString, vnDayRange } from '../common/time';
+import { isValidVnDate, VN_DATE_RE, vnDateString, vnDayRange } from '../common/time';
+import { BranchStatus } from '../branches/branch.entity';
 import { SalonService } from './service.entity';
 import { Employee } from '../employees/employee.entities';
 import { AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
@@ -36,21 +37,21 @@ export class ServiceDto {
 }
 
 export class UpdateServiceDto implements Partial<ServiceDto> {
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) name?: string;
-  @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) category?: string;
-  @IsOptional() @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) basePrice?: number;
-  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) durationMinutes?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(120, { message: '$property không được vượt quá $constraint1 ký tự' }) name?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(40, { message: '$property không được vượt quá $constraint1 ký tự' }) category?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsIn(['LONG', 'SHORT', 'ALL'], { message: '$property phải là một trong các giá trị cho phép' }) audience?: string;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: 'Giá không được âm (BR-06)' }) @Max(1_000_000_000) basePrice?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) priceFrom?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(5, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) durationMinutes?: number;
   @IsOptional() @IsString({ message: '$property phải là chuỗi ký tự' }) description?: string;
-  @IsOptional() @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
-  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantMinutes?: number;
-  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
-  @IsOptional() @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
-  @IsOptional() @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
-  @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) assistantFixedFee?: number;
-  @IsOptional() @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsEnum(ServiceStatus, { message: '$property phải là giá trị hợp lệ' }) status?: ServiceStatus;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) needsAssistant?: boolean;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(600) assistantMinutes?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) commissionRate?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsEnum(CommissionMode, { message: '$property phải là giá trị hợp lệ' }) commissionMode?: CommissionMode;
+  @ValidateIf((_, v) => v !== undefined) @IsNumber({}, { message: '$property phải là số' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1, { message: '$property phải nhỏ hơn hoặc bằng $constraint1' }) leadShare?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsInt({ message: '$property phải là số nguyên' }) @Min(0, { message: '$property phải lớn hơn hoặc bằng $constraint1' }) @Max(1_000_000_000) assistantFixedFee?: number;
+  @ValidateIf((_, v) => v !== undefined) @IsBoolean({ message: '$property phải là giá trị đúng hoặc sai' }) depositRequired?: boolean;
   @IsOptional() @IsIn(Object.keys(EQUIPMENT_KINDS), { message: '$property phải là một trong các giá trị cho phép' }) requiredEquipment?: string | null;
 }
 
@@ -66,10 +67,10 @@ export class SetMaterialsDto {
 }
 
 export class ClosedDayDto {
-  @IsDateString({}, { message: '$property phải là ngày hợp lệ theo chuẩn ISO' }) date: string;
+  @Matches(VN_DATE_RE, { message: '$property phải đúng định dạng YYYY-MM-DD' }) date: string;
   /** Chi nhánh nghỉ; bỏ trống = chi nhánh mặc định. */
   @IsOptional() @IsInt({ message: '$property phải là số nguyên' }) branchId?: number;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) reason: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: '$property không được để trống' }) @MaxLength(200) reason: string;
 }
 
 /** Trường nội bộ (hoa hồng) không trả cho khách và người chưa đăng nhập. */
@@ -122,7 +123,7 @@ export class CatalogService {
   /** Thay toàn bộ định mức của dịch vụ; kho tự trừ theo định mức khi hóa đơn thanh toán xong. */
   async setMaterials(serviceId: number, dto: SetMaterialsDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
-      const service = await m.findOneBy(SalonService, { id: serviceId });
+      const service = await m.findOne(SalonService, { where: { id: serviceId }, lock: { mode: 'pessimistic_write' } });
       if (!service) throw new NotFoundException('Không tìm thấy dịch vụ');
       const products = await m.findBy(Product, { id: In(dto.materials.map((l) => l.productId)) });
       if (products.length !== dto.materials.length) throw new NotFoundException('Có vật tư không tồn tại');
@@ -144,27 +145,32 @@ export class CatalogService {
 
   /** Đặt ngày đóng cửa của một chi nhánh; không tự hủy lịch đã đặt mà trả số lịch bị ảnh hưởng để lễ tân liên hệ khách. */
   async addClosedDay(dto: ClosedDayDto, user: AuthUser) {
-    const { branchId, ...rest } = dto;
-    const branch = await this.branches.resolve(branchId, user.employeeId);
-    if (await this.ds.manager.existsBy(ClosedDay, { date: dto.date, branch: { id: branch.id } })) {
-      throw new ConflictException('Ngày này đã được đặt là ngày nghỉ của chi nhánh');
-    }
-    const day = await this.ds.manager.save(ClosedDay, this.ds.manager.create(ClosedDay, { ...rest, branch }));
-    const { from, to } = vnDayRange(dto.date);
-    const affected = await this.ds.query(
-      `SELECT a.id, a.code, a."startAt" FROM appointments a WHERE a."startAt" >= $1 AND a."startAt" < $2 AND a."branchId" = $3 AND a.status = ANY($4) ORDER BY a."startAt"`,
-      [from, to, branch.id, BLOCKING_STATUSES.filter((x) => x !== AppointmentStatus.CHECKED_IN && x !== AppointmentStatus.IN_SERVICE)],
-    );
-    await this.audit.log(user, 'CLOSED_DAY_ADD', 'ClosedDay', day.id, `Đặt ngày nghỉ ${dto.date} tại ${branch.name}: ${dto.reason} (${affected.length} lịch đã đặt bị ảnh hưởng)`);
-    return { ...day, affectedAppointments: affected };
+    if (!isValidVnDate(dto.date)) throw new ConflictException('Ngày nghỉ không hợp lệ');
+    return this.ds.transaction(async (m) => {
+      const { branchId, ...rest } = dto;
+      const branch = await this.branches.resolve(branchId, user.employeeId, m);
+      if (await m.existsBy(ClosedDay, { date: dto.date, branch: { id: branch.id } })) {
+        throw new ConflictException('Ngày này đã được đặt là ngày nghỉ của chi nhánh');
+      }
+      const day = await m.save(ClosedDay, m.create(ClosedDay, { ...rest, branch }));
+      const { from, to } = vnDayRange(dto.date);
+      const affected = await m.query(
+        `SELECT a.id, a.code, a."startAt" FROM appointments a WHERE a."startAt" >= $1 AND a."startAt" < $2 AND a."branchId" = $3 AND a.status = ANY($4) ORDER BY a."startAt"`,
+        [from, to, branch.id, BLOCKING_STATUSES.filter((x) => x !== AppointmentStatus.CHECKED_IN && x !== AppointmentStatus.IN_SERVICE)],
+      );
+      await this.audit.log(user, 'CLOSED_DAY_ADD', 'ClosedDay', day.id, `Đặt ngày nghỉ ${dto.date} tại ${branch.name}: ${dto.reason} (${affected.length} lịch đã đặt bị ảnh hưởng)`, null, null, m);
+      return { ...day, affectedAppointments: affected };
+    });
   }
 
   async removeClosedDay(id: number, user: AuthUser) {
-    const day = await this.ds.manager.findOneBy(ClosedDay, { id });
-    if (!day) throw new NotFoundException('Không tìm thấy ngày nghỉ');
-    await this.ds.manager.delete(ClosedDay, id);
-    await this.audit.log(user, 'CLOSED_DAY_REMOVE', 'ClosedDay', id, `Bỏ ngày nghỉ ${day.date}`);
-    return { ok: true };
+    return this.ds.transaction(async (m) => {
+      const day = await m.findOneBy(ClosedDay, { id });
+      if (!day) throw new NotFoundException('Không tìm thấy ngày nghỉ');
+      await m.delete(ClosedDay, id);
+      await this.audit.log(user, 'CLOSED_DAY_REMOVE', 'ClosedDay', id, `Bỏ ngày nghỉ ${day.date}`, null, null, m);
+      return { ok: true };
+    });
   }
 
   /** Thông tin công khai của salon, lấy từ cấu hình nghiệp vụ để không lệch giá trị mặc định. */
@@ -178,30 +184,35 @@ export class CatalogService {
   }
 
   async create(dto: ServiceDto, user: AuthUser) {
-    const s = await this.services.save(this.services.create(dto));
-    await this.audit.log(user, 'SERVICE_CREATE', 'Service', s.id, `Thêm dịch vụ "${s.name}"`, null, s);
-    return s;
+    return this.ds.transaction(async (m) => {
+      const s = await m.save(SalonService, m.create(SalonService, dto));
+      await this.audit.log(user, 'SERVICE_CREATE', 'Service', s.id, `Thêm dịch vụ "${s.name}"`, null, s, m);
+      return s;
+    });
   }
 
   /** Cập nhật dịch vụ; đổi giá/hoa hồng được ghi audit, hóa đơn cũ không bị ảnh hưởng (BR-07, BR-08). */
   async update(id: number, dto: UpdateServiceDto, user: AuthUser) {
-    const s = await this.get(id);
-    const before = { ...s };
-    Object.assign(s, dto);
-    const saved = await this.services.save(s);
-    const changes: string[] = [];
-    if (dto.basePrice != null && dto.basePrice !== before.basePrice) changes.push(`giá ${before.basePrice} → ${dto.basePrice}`);
-    if (dto.commissionRate != null && dto.commissionRate !== before.commissionRate) changes.push(`quỹ hoa hồng ${before.commissionRate} → ${dto.commissionRate}`);
-    if (dto.leadShare != null && dto.leadShare !== before.leadShare) changes.push(`tỷ lệ thợ chính ${before.leadShare} → ${dto.leadShare}`);
-    if (dto.status && dto.status !== before.status) changes.push(`trạng thái ${before.status} → ${dto.status}`);
-    await this.audit.log(user, 'SERVICE_UPDATE', 'Service', id, `Cập nhật "${s.name}"${changes.length ? ': ' + changes.join(', ') : ''}`, before, saved);
-    return saved;
+    return this.ds.transaction(async (m) => {
+      const s = await m.findOne(SalonService, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!s) throw new NotFoundException('Không tìm thấy dịch vụ');
+      const before = { ...s };
+      Object.assign(s, dto);
+      const saved = await m.save(SalonService, s);
+      const changes: string[] = [];
+      if (dto.basePrice != null && dto.basePrice !== before.basePrice) changes.push(`giá ${before.basePrice} → ${dto.basePrice}`);
+      if (dto.commissionRate != null && dto.commissionRate !== before.commissionRate) changes.push(`quỹ hoa hồng ${before.commissionRate} → ${dto.commissionRate}`);
+      if (dto.leadShare != null && dto.leadShare !== before.leadShare) changes.push(`tỷ lệ thợ chính ${before.leadShare} → ${dto.leadShare}`);
+      if (dto.status && dto.status !== before.status) changes.push(`trạng thái ${before.status} → ${dto.status}`);
+      await this.audit.log(user, 'SERVICE_UPDATE', 'Service', id, `Cập nhật "${s.name}"${changes.length ? ': ' + changes.join(', ') : ''}`, before, saved, m);
+      return saved;
+    });
   }
 
   /** Stylist hiển thị công khai trên website khách hàng. */
   async publicStylists() {
     const list = await this.employees.find({
-      where: { position: In([EmployeePosition.STYLIST]), status: EmployeeStatus.ACTIVE, publicProfile: true },
+      where: { position: In([EmployeePosition.STYLIST]), status: EmployeeStatus.ACTIVE, publicProfile: true, branch: { status: BranchStatus.ACTIVE } },
       relations: { skills: true },
       order: { id: 'ASC' },
     });
@@ -211,7 +222,7 @@ export class CatalogService {
       level: e.level,
       bio: e.bio,
       branchId: e.branch?.id ?? null,
-      skills: e.skills.map((s) => ({ id: s.id, name: s.name, category: s.category })),
+      skills: e.skills.filter((s) => s.status === ServiceStatus.ACTIVE).map((s) => ({ id: s.id, name: s.name, category: s.category })),
     }));
   }
 }
@@ -242,8 +253,8 @@ export class CatalogController {
   }
 
   @Public() @Get('closed-days')
-  closedDays(@Query('branchId') branchId?: string) {
-    return this.catalog.listClosedDays(true, branchId ? Number(branchId) : null);
+  closedDays(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+    return this.catalog.listClosedDays(true, branchId ?? null);
   }
 
   @Roles(Role.OWNER) @Post('closed-days')

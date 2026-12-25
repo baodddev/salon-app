@@ -148,7 +148,7 @@ const APPT_STATUS_VI: Record<string, string> = {
   IN_SERVICE: 'Đang phục vụ',
   COMPLETED: 'Hoàn tất',
   CANCELLED: 'Đã hủy',
-  NO_SHOW: 'Khách bùng',
+  NO_SHOW: 'Vắng mặt',
 };
 
 @Injectable()
@@ -289,10 +289,11 @@ export class AssistantService {
         });
       }
       const top = items.slice(0, 8);
+      const scopeNote = scopedBranchId ? ' (chi nhánh đang chọn)' : ' (toàn hệ thống)';
       return done({
-        reply: `Có ${items.length} mặt hàng sắp hết hoặc dưới ngưỡng tồn tối thiểu.`,
+        reply: `Có ${items.length} mặt hàng sắp hết hoặc dưới ngưỡng tồn tối thiểu${scopeNote}.`,
         cards: [{
-          title: `Cảnh báo tồn kho (${items.length})`,
+          title: `Cảnh báo tồn kho (${items.length})${scopeNote}`,
           rows: top.map((p: any) => ({
             label: `${p.name}${p.sku ? ` · ${p.sku}` : ''}`,
             value: `Còn ${p.stock} ${p.unit} (tối thiểu ${p.minStock})`,
@@ -633,15 +634,17 @@ export class AssistantService {
     if (!user.employeeId) {
       return done({ reply: 'Tài khoản này chưa gắn hồ sơ thợ để xem lịch cá nhân.' });
     }
-    const list = await this.appointments.listForEmployee(user.employeeId, date);
+    const all = await this.appointments.listForEmployee(user.employeeId, date);
+    const list = all.filter((a) => a.status !== 'CANCELLED');
+    const cancelledCount = all.length - list.length;
     return done({
-      reply: `Ngày ${date} bạn có ${list.length} lịch hẹn.`,
+      reply: `Ngày ${date} bạn có ${list.length} lịch hẹn${cancelledCount ? ` (đã ẩn ${cancelledCount} lịch hủy)` : ''}.`,
       cards: list.length ? [{
         title: `Lịch của tôi · ${date}`,
         rows: list.map((a) => ({
           label: `${vnTimeString(a.startAt)} · ${a.customer.fullName}`,
           value: APPT_STATUS_VI[a.status] ?? a.status,
-          tone: a.status === 'IN_SERVICE' ? 'ok' : a.status === 'LATE' ? 'bad' : 'info',
+          tone: a.status === 'IN_SERVICE' ? 'ok' : a.status === 'LATE' || a.status === 'NO_SHOW' ? 'bad' : 'info',
         })),
       }] : undefined,
       links: [{ label: 'Mở Ngày của tôi', to: '/ngay-cua-toi' }],

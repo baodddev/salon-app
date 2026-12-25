@@ -16,5 +16,12 @@ export abstract class BaseEntity {
 export const moneyColumn = {
   type: 'bigint' as const,
   default: 0,
-  transformer: { to: (v: number) => v, from: (v: string | null) => (v == null ? 0 : Number(v)) },
+  transformer: {
+    to: (v: number) => {
+      if (v == null) return 0;
+      if (!Number.isFinite(v)) throw new Error(`Giá trị tiền không hợp lệ: ${v}`);
+      return Math.round(v);
+    },
+    from: (v: string | null) => (v == null ? 0 : Number(v)),
+  },
 };

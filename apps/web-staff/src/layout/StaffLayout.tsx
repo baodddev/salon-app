@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
@@ -174,6 +174,58 @@ interface ShellProps extends Props {
   onSelectBranch?: (id: string) => void;
 }
 
+function SubnavTabs({ label, items, pathname }: { label: string; items: { to: string; label: string }[]; pathname: string }) {
+  const navRef = useRef<HTMLElement>(null);
+  const linkRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const mountedRef = useRef(false);
+  const [bar, setBar] = useState<{ left: number; width: number; animate: boolean } | null>(null);
+
+  const activeTo = items.find((item) => pathname === item.to || pathname.startsWith(`${item.to}/`))?.to ?? items[0]?.to;
+
+  useLayoutEffect(() => {
+    const measure = (animate: boolean) => {
+      const el = activeTo ? linkRefs.current[activeTo] : null;
+      if (!el) {
+        setBar(null);
+        return;
+      }
+      setBar({ left: el.offsetLeft, width: el.offsetWidth, animate });
+    };
+    measure(mountedRef.current);
+    mountedRef.current = true;
+    const nav = navRef.current;
+    if (!nav || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => measure(mountedRef.current));
+    ro.observe(nav);
+    return () => ro.disconnect();
+  }, [activeTo, items]);
+
+  return (
+    <nav ref={navRef} className={`subnav${bar ? ' has-indicator' : ''}`} aria-label={label}>
+      {bar && (
+        <span
+          className={`subnav-indicator${bar.animate ? ' is-anim' : ''}`}
+          aria-hidden="true"
+          style={{
+            width: `${bar.width}px`,
+            transform: `translate3d(${bar.left}px, 0, 0)`,
+          }}
+        />
+      )}
+      {items.map((item) => (
+        <NavLink
+          key={item.to}
+          ref={(el) => { linkRefs.current[item.to] = el; }}
+          to={item.to}
+          className="subnav-tab"
+        >
+          {item.label}
+        </NavLink>
+      ))}
+    </nav>
+  );
+}
+
 function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSelectBranch }: ShellProps) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
@@ -322,13 +374,7 @@ function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSele
         </header>
 
         {showSubnav && (
-          <nav className="subnav" aria-label={`Mục trong ${activeGroup.label}`}>
-            {activeGroup.items.map((item) => (
-              <NavLink key={item.to} to={item.to} className="subnav-tab">
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+          <SubnavTabs label={`Mục trong ${activeGroup.label}`} items={activeGroup.items} pathname={pathname} />
         )}
 
         <main id="noi-dung" className="content" tabIndex={-1}>

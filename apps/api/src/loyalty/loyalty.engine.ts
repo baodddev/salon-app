@@ -47,4 +47,14 @@ export class LoyaltyEngine {
     }
     return { points: requested, discount };
   }
+
+  /**
+   * Áp dụng biến động điểm có sổ nợ (`loyaltyPoints >= 0`, `loyaltyDebt >= 0`, luôn bảo toàn `points - debt`):
+   * - Cộng/hoàn điểm (+): trừ nợ trước, phần dư mới vào số dư khả dụng.
+   * - Thu hồi điểm (-): trừ số dư trước, phần thiếu ghi vào nợ để lần cộng/hoàn sau bù lại (chống in điểm miễn phí).
+   */
+  static applyLedgerDelta(points: number, debt: number, delta: number): { points: number; debt: number } {
+    const net = points - debt + delta;
+    return net >= 0 ? { points: net, debt: 0 } : { points: 0, debt: -net };
+  }
 }

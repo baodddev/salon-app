@@ -500,6 +500,11 @@
 .kiosk-menu-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .kiosk-menu-head h2 { margin: 4px 0 0; font: 700 30px/1.2 'Plus Jakarta Sans', system-ui, sans-serif; }
 .kiosk-menu-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+@media (min-width: 1100px) {
+  .kiosk-menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+  .kiosk-menu-cat { padding: 16px 18px; }
+  .kiosk-svc-row { padding: 9px 0; }
+}
 .kiosk-menu-cat { border-radius: 20px; border: 1px solid var(--line-strong); background: var(--card); padding: 22px 24px; }
 .kiosk-cat-title { margin: 0 0 12px; padding-bottom: 10px; border-bottom: 1px solid var(--line); font: 700 13.5px/1.2 'Plus Jakarta Sans', system-ui, sans-serif; letter-spacing: 0.08em; color: var(--gold); }
 .kiosk-svc-row { display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 12px 0; border-bottom: 1px solid var(--line-faint); }

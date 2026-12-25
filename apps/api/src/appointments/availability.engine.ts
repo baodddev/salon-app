@@ -137,8 +137,10 @@ export class AvailabilityEngine {
   staffFree(id: number, start: Date, end: Date): boolean {
     const a = [...this.input.stylists, ...this.input.assistants].find((x) => x.id === id);
     if (!a || !a.active) return false;
-    const s0 = minutesOf(vnTimeString(start));
-    return this.inShift(a, s0, s0 + Math.round((end.getTime() - start.getTime()) / 60000)) && !a.busy.some((b) => overlaps(start, end, b.start, b.end));
+    const dayStart = vnDateTime(this.input.date, '00:00').getTime();
+    const s0 = Math.floor((start.getTime() - dayStart) / 60000);
+    const e0 = Math.ceil((end.getTime() - dayStart) / 60000);
+    return this.inShift(a, s0, e0) && !a.busy.some((b) => overlaps(start, end, b.start, b.end));
   }
 
   /** Từng stylist đủ chuyên môn có nhận được khung giờ này không (dùng khi khách muốn đổi thợ). */

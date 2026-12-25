@@ -1,7 +1,4 @@
-import {
-  Body, ConflictException, Controller, HttpStatus, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe,
-  Patch, Post, Query, UnauthorizedException,
-} from '@nestjs/common';
+import { BadRequestException, Body, ConflictException, Controller, HttpStatus, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query, UnauthorizedException } from '@nestjs/common';
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
@@ -17,6 +14,7 @@ import { RateLimit } from '../common/rate-limit';
 import { forgetAccount } from '../common/auth.guard';
 import { OtpStore } from './otp';
 import { GoogleVerifier } from './google';
+import { isValidVnDate } from '../common/time';
 import { PASSWORD_MSG, PASSWORD_RULE, PHONE_MSG, PHONE_RE } from '../common/validation';
 import { EmployeePosition, EmployeeStatus, Role } from '../common/enums';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -25,7 +23,7 @@ import { BusinessRuleError } from '../common/business.error';
 
 export class LoginDto {
   @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập tài khoản' }) username: string;
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu' }) password: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu' }) @MaxLength(128, { message: '$property không được vượt quá $constraint1 ký tự' }) password: string;
 }
 
 export class RegisterDto {
@@ -50,7 +48,7 @@ export class GoogleLinkDto {
 }
 
 export class ChangePasswordDto {
-  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu hiện tại' }) oldPassword: string;
+  @IsString({ message: '$property phải là chuỗi ký tự' }) @IsNotEmpty({ message: 'Nhập mật khẩu hiện tại' }) @MaxLength(128, { message: '$property không được vượt quá $constraint1 ký tự' }) oldPassword: string;
   @Matches(PASSWORD_RULE, { message: PASSWORD_MSG }) newPassword: string;
 }
 
@@ -83,6 +81,7 @@ export class HandleResetRequestDto {
 
 const POSITION_ROLE: Record<EmployeePosition, Role> = {
   [EmployeePosition.OWNER]: Role.OWNER,
+  [EmployeePosition.DEV]: Role.DEV,
   [EmployeePosition.BRANCH_MANAGER]: Role.BRANCH_MANAGER,
   [EmployeePosition.RECEPTIONIST]: Role.RECEPTIONIST,
   [EmployeePosition.STYLIST]: Role.STYLIST,
@@ -133,7 +132,7 @@ export class AuthService {
   private issue(acc: UserAccount) {
     const user = this.toAuthUser(acc);
     const { username, mustChangePassword, googleLinked, ...claims } = user;
-    return { accessToken: this.jwt.sign(claims), user };
+    return { accessToken: this.jwt.sign({ ...claims, tokenVersion: acc.tokenVersion ?? 0 }), user };
   }
 
   private withHash(where: string, params: Record<string, unknown>) {
@@ -179,6 +178,7 @@ export class AuthService {
       return this.registerCustomer({ fullName, phone: dto.phone, password: randomBytes(24).toString('hex'), otp: dto.otp }, g);
     }
     if (existing.role !== Role.CUSTOMER || existing.googleSub) throw new ConflictException('Số điện thoại này không thể liên kết với tài khoản Google');
+    if (!existing.active) throw new UnauthorizedException('Tài khoản đã bị khóa — liên hệ chủ salon');
     this.requireOtp(dto.phone, dto.otp);
     await this.accounts.update(existing.id, { googleSub: g.sub });
     return this.finishLogin(existing);
@@ -196,14 +196,17 @@ export class AuthService {
   /** Đăng ký thành viên (mục 3.4): dùng lại hồ sơ khách nếu SĐT đã có. */
   async registerCustomer(dto: RegisterDto, google?: { sub: string; email: string | null }) {
     return this.ds.transaction(async (m) => {
+      const fullName = dto.fullName.trim();
+      if (!fullName) throw new BadRequestException('Nhập họ tên');
+      if (dto.birthDate && !isValidVnDate(dto.birthDate)) throw new BadRequestException('Ngày sinh không hợp lệ (YYYY-MM-DD)');
       if (await m.findOne(UserAccount, { where: { username: dto.phone } })) {
         throw new ConflictException('Số điện thoại đã có tài khoản — hãy đăng nhập hoặc dùng "Quên mật khẩu"');
       }
       // Luôn xác minh chủ SĐT, kể cả số mới, để không ai đăng ký bằng số người khác rồi chiếm lịch sử sau này.
       this.requireOtp(dto.phone, dto.otp);
       let customer = await m.findOne(Customer, { where: { phone: dto.phone, isAnonymous: false } });
-      customer ??= m.create(Customer, { code: await this.codes.next('KH', m), fullName: dto.fullName, phone: dto.phone });
-      customer.fullName = dto.fullName.trim();
+      customer ??= m.create(Customer, { code: await this.codes.next('KH', m), fullName, phone: dto.phone });
+      customer.fullName = fullName;
       customer.email = customer.email ?? google?.email ?? null;
       customer.birthDate = dto.birthDate || customer.birthDate || null;
       customer.isMember = true;
@@ -226,8 +229,7 @@ export class AuthService {
     const result = this.otp.verify(phone, otp);
     if (result === 'wrong') throw new BusinessRuleError('OTP_INVALID', 'Mã OTP không đúng');
     if (result === 'expired') {
-      this.otp.send(phone);
-      throw new BusinessRuleError('OTP_INVALID', 'Mã OTP đã hết hạn. Chúng tôi vừa gửi mã mới tới số điện thoại này.');
+      throw new BusinessRuleError('OTP_INVALID', 'Mã OTP đã hết hạn hoặc vượt số lần thử. Vui lòng gửi yêu cầu mã mới.');
     }
   }
 
@@ -254,16 +256,24 @@ export class AuthService {
     const acc = await this.withHash('a.id = :id', { id: user.accountId }).getOneOrFail();
     if (!(await bcrypt.compare(dto.oldPassword, acc.passwordHash))) throw new UnauthorizedException('Mật khẩu hiện tại không đúng');
     if (dto.oldPassword === dto.newPassword) throw new ConflictException('Mật khẩu mới phải khác mật khẩu cũ');
-    await this.accounts.update(acc.id, { passwordHash: await AuthService.hash(dto.newPassword), mustChangePassword: false });
+    const nextVer = (acc.tokenVersion ?? 0) + 1;
+    await this.accounts.update(acc.id, { passwordHash: await AuthService.hash(dto.newPassword), mustChangePassword: false, tokenVersion: nextVer });
     forgetAccount(acc.id);
     acc.mustChangePassword = false;
+    acc.tokenVersion = nextVer;
     return this.issue(acc);
   }
 
   /** Khách quên mật khẩu: ghi nhận yêu cầu; luôn trả lời giống nhau để không lộ SĐT nào có tài khoản. */
   async forgotPassword(dto: ForgotPasswordDto) {
-    const pending = await this.resets.findOne({ where: { phone: dto.phone, status: 'PENDING' } });
-    if (!pending) await this.resets.save(this.resets.create({ phone: dto.phone, fullName: dto.fullName.trim(), note: dto.note ?? null }));
+    const fullName = dto.fullName.trim();
+    if (!fullName) throw new BadRequestException('Nhập họ tên');
+    await this.ds.query(
+      `INSERT INTO password_reset_requests (phone, "fullName", note, status)
+       VALUES ($1, $2, $3, 'PENDING')
+       ON CONFLICT (phone) WHERE status = 'PENDING' DO NOTHING`,
+      [dto.phone, fullName, dto.note ?? null],
+    );
     return { ok: true, message: 'Đã gửi yêu cầu. Lễ tân sẽ gọi lại số điện thoại này để xác minh và cấp mật khẩu tạm.' };
   }
 
@@ -283,45 +293,58 @@ export class AuthService {
 
   /** Tạo tài khoản đăng nhập cho nhân viên đã có hồ sơ. Trả mật khẩu tạm một lần duy nhất. */
   async createStaffAccount(dto: CreateAccountDto, user: AuthUser) {
-    const e = await this.ds.getRepository(Employee).findOneBy({ id: dto.employeeId });
-    if (!e) throw new NotFoundException('Không tìm thấy nhân viên');
-    if (await this.accounts.findOne({ where: { employee: { id: e.id } } })) throw new ConflictException('Nhân viên này đã có tài khoản');
-    const username = (dto.username ?? e.code).trim();
-    if (await this.accounts.createQueryBuilder('a').where('LOWER(a.username) = LOWER(:u)', { u: username }).getOne()) {
-      throw new ConflictException('Tên đăng nhập đã được dùng');
-    }
-    const password = dto.password ?? tempPassword();
-    const acc = await this.accounts.save(this.accounts.create({
-      username, passwordHash: await AuthService.hash(password), role: POSITION_ROLE[e.position], employee: e, mustChangePassword: true,
-    }));
-    await this.audit.log(user, 'ACCOUNT_CREATE', 'UserAccount', acc.id, `Tạo tài khoản "${username}" cho ${e.code} ${e.fullName}`);
-    return { account: { id: acc.id, username, role: acc.role }, temporaryPassword: password };
+    return this.ds.transaction(async (m) => {
+      const e = await m.findOneBy(Employee, { id: dto.employeeId });
+      if (!e) throw new NotFoundException('Không tìm thấy nhân viên');
+      if (e.status === EmployeeStatus.INACTIVE) throw new BusinessRuleError('ACCOUNT', 'Không tạo tài khoản cho nhân viên đã nghỉ việc');
+      if (await m.findOne(UserAccount, { where: { employee: { id: e.id } } })) throw new ConflictException('Nhân viên này đã có tài khoản');
+      const username = (dto.username ?? e.code).trim();
+      if (await m.createQueryBuilder(UserAccount, 'a').where('LOWER(a.username) = LOWER(:u)', { u: username }).getOne()) {
+        throw new ConflictException('Tên đăng nhập đã được dùng');
+      }
+      const password = dto.password ?? tempPassword();
+      const acc = await m.save(m.create(UserAccount, {
+        username, passwordHash: await AuthService.hash(password), role: POSITION_ROLE[e.position], employee: e, mustChangePassword: true,
+      }));
+      await this.audit.log(user, 'ACCOUNT_CREATE', 'UserAccount', acc.id, `Tạo tài khoản "${username}" cho ${e.code} ${e.fullName}`, null, null, m);
+      return { account: { id: acc.id, username, role: acc.role }, temporaryPassword: password };
+    });
   }
 
   async updateAccount(id: number, dto: UpdateAccountDto, user: AuthUser) {
-    const acc = await this.accounts.findOne({ where: { id } });
-    if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
-    if (acc.id === user.accountId && dto.active === false) throw new ForbiddenException('Không thể tự khóa tài khoản của mình');
-    if (dto.active != null) acc.active = dto.active;
-    await this.accounts.update(id, { active: acc.active });
-    forgetAccount(id);
-    await this.audit.log(user, acc.active ? 'ACCOUNT_UNLOCK' : 'ACCOUNT_LOCK', 'UserAccount', id, `${acc.active ? 'Mở khóa' : 'Khóa'} tài khoản "${acc.username}"`);
-    return { id, active: acc.active };
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM user_accounts WHERE id = $1 FOR UPDATE', [id]);
+      const acc = await m.findOne(UserAccount, { where: { id } });
+      if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
+      if (dto.active == null) return { id, active: acc.active };
+      if (acc.id === user.accountId && dto.active === false) throw new ForbiddenException('Không thể tự khóa tài khoản của mình');
+      acc.active = dto.active;
+      const nextVer = dto.active === false ? (acc.tokenVersion ?? 0) + 1 : acc.tokenVersion ?? 0;
+      await m.update(UserAccount, id, { active: acc.active, tokenVersion: nextVer });
+      forgetAccount(id);
+      await this.audit.log(user, acc.active ? 'ACCOUNT_UNLOCK' : 'ACCOUNT_LOCK', 'UserAccount', id, `${acc.active ? 'Mở khóa' : 'Khóa'} tài khoản "${acc.username}"`, null, null, m);
+      return { id, active: acc.active };
+    });
   }
 
   /**
    * Cấp lại mật khẩu. Chủ salon cấp cho mọi tài khoản; lễ tân chỉ cấp cho tài khoản khách.
    * Người dùng phải đổi mật khẩu ở lần đăng nhập kế tiếp.
    */
-  async resetPassword(id: number, dto: ResetPasswordDto, user: AuthUser) {
-    const acc = await this.accounts.findOne({ where: { id } });
-    if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
-    if (user.role !== Role.OWNER && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
-    const password = dto.newPassword ?? tempPassword();
-    await this.accounts.update(id, { passwordHash: await AuthService.hash(password), mustChangePassword: true });
-    forgetAccount(id);
-    await this.audit.log(user, 'PASSWORD_RESET', 'UserAccount', id, `Cấp lại mật khẩu cho "${acc.username}"`);
-    return { username: acc.username, temporaryPassword: password };
+  async resetPassword(id: number, dto: ResetPasswordDto, user: AuthUser, tx?: import('typeorm').EntityManager) {
+    const run = async (m: import('typeorm').EntityManager) => {
+      await m.query('SELECT id FROM user_accounts WHERE id = $1 FOR UPDATE', [id]);
+      const acc = await m.findOne(UserAccount, { where: { id } });
+      if (!acc) throw new NotFoundException('Không tìm thấy tài khoản');
+      if (!acc.active) throw new BusinessRuleError('ACCOUNT', 'Tài khoản đang bị khóa — mở khóa trước khi cấp lại mật khẩu');
+      if (user.role !== Role.OWNER && user.role !== Role.DEV && acc.role !== Role.CUSTOMER) throw new ForbiddenException('Lễ tân chỉ cấp lại mật khẩu cho khách');
+      const password = dto.newPassword ?? tempPassword();
+      await m.update(UserAccount, id, { passwordHash: await AuthService.hash(password), mustChangePassword: true, tokenVersion: (acc.tokenVersion ?? 0) + 1 });
+      forgetAccount(id);
+      await this.audit.log(user, 'PASSWORD_RESET', 'UserAccount', id, `Cấp lại mật khẩu cho "${acc.username}"`, null, null, m);
+      return { username: acc.username, temporaryPassword: password };
+    };
+    return tx ? run(tx) : this.ds.transaction(run);
   }
 
   // ---------------------------------------------------------------- Yêu cầu cấp lại mật khẩu khách (lễ tân)
@@ -336,20 +359,22 @@ export class AuthService {
   }
 
   async handleResetRequest(id: number, dto: HandleResetRequestDto, user: AuthUser) {
-    const r = await this.resets.findOneBy({ id });
-    if (!r) throw new NotFoundException('Không tìm thấy yêu cầu');
-    if (r.status !== 'PENDING') throw new ConflictException('Yêu cầu đã được xử lý');
-    let result: { username: string; temporaryPassword: string } | null = null;
-    if (dto.status === 'DONE') {
-      const acc = await this.accounts.findOne({ where: { username: r.phone, role: Role.CUSTOMER } });
-      if (!acc) throw new NotFoundException('Số điện thoại này chưa có tài khoản thành viên');
-      result = await this.resetPassword(acc.id, {}, user);
-    }
-    r.status = dto.status;
-    r.handledBy = user.name;
-    r.handledAt = new Date();
-    await this.resets.save(r);
-    return { request: r, ...(result ?? {}) };
+    return this.ds.transaction(async (m) => {
+      const r = await m.findOne(PasswordResetRequest, { where: { id }, lock: { mode: 'pessimistic_write' } });
+      if (!r) throw new NotFoundException('Không tìm thấy yêu cầu');
+      if (r.status !== 'PENDING') throw new ConflictException('Yêu cầu đã được xử lý');
+      let result: { username: string; temporaryPassword: string } | null = null;
+      if (dto.status === 'DONE') {
+        const acc = await m.findOne(UserAccount, { where: { username: r.phone, role: Role.CUSTOMER } });
+        if (!acc) throw new NotFoundException('Số điện thoại này chưa có tài khoản thành viên');
+        result = await this.resetPassword(acc.id, {}, user, m);
+      }
+      r.status = dto.status;
+      r.handledBy = user.name;
+      r.handledAt = new Date();
+      await m.save(r);
+      return { request: r, ...(result ?? {}) };
+    });
   }
 }
 
@@ -400,37 +425,37 @@ export class AuthController {
 export class AccountsController {
   constructor(private readonly auth: AuthService) {}
 
-  @Roles(Role.OWNER) @Get('accounts')
+  @Roles(Role.OWNER, Role.DEV) @Get('accounts')
   list() {
     return this.auth.listStaffAccounts();
   }
 
-  @Roles(Role.OWNER) @Post('accounts')
+  @Roles(Role.OWNER, Role.DEV) @Post('accounts')
   create(@Body() dto: CreateAccountDto, @CurrentUser() u: AuthUser) {
     return this.auth.createStaffAccount(dto, u);
   }
 
-  @Roles(Role.OWNER) @Patch('accounts/:id')
+  @Roles(Role.OWNER, Role.DEV) @Patch('accounts/:id')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateAccountDto, @CurrentUser() u: AuthUser) {
     return this.auth.updateAccount(id, dto, u);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('accounts/:id/reset-password')
+  @Roles(Role.OWNER, Role.DEV, Role.RECEPTIONIST) @Post('accounts/:id/reset-password')
   reset(@Param('id', ParseIntPipe) id: number, @Body() dto: ResetPasswordDto, @CurrentUser() u: AuthUser) {
     return this.auth.resetPassword(id, dto, u);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('customers/:id/account')
+  @Roles(Role.OWNER, Role.DEV, Role.RECEPTIONIST) @Post('customers/:id/account')
   linkCustomer(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
     return this.auth.createCustomerAccount(id, u);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('password-requests')
+  @Roles(Role.OWNER, Role.DEV, Role.RECEPTIONIST) @Get('password-requests')
   requests(@Query('status') status?: string) {
     return this.auth.listResetRequests(status);
   }
 
-  @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('password-requests/:id')
+  @Roles(Role.OWNER, Role.DEV, Role.RECEPTIONIST) @Post('password-requests/:id')
   handle(@Param('id', ParseIntPipe) id: number, @Body() dto: HandleResetRequestDto, @CurrentUser() u: AuthUser) {
     return this.auth.handleResetRequest(id, dto, u);
   }
