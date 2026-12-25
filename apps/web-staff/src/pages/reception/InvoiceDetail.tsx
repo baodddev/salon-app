@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useReducer, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
@@ -11,6 +11,7 @@ import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
 import { pushTabletState } from '../../lib/tabletControl';
+import { INITIAL_INVOICE_DETAIL_STATE, invoiceDetailReducer } from './invoice-detail-state';
 
 /** Số tiền khách đã trả thật (tiền mặt, chuyển khoản) trừ phần đã hoàn; cọc không tính (khớp InvoiceRules.cashPaid ở API). */
 function refundableAmount(payments: Payment[]): number {
@@ -45,24 +46,14 @@ export function InvoiceDetail() {
   const inv = useLoad(() => api<Invoice>(`/invoices/${id}`), [id]);
   const products = useProducts('RETAIL');
   const act = useAction();
-  const [productId, setProductId] = useState<number | null>(null);
-  const [qty, setQty] = useState(1);
-  const [method, setMethod] = useState<'CASH' | 'TRANSFER'>('CASH');
-  const [amount, setAmount] = useState('');
-  const [reference, setReference] = useState('');
-  const [seen, setSeen] = useState(false);
-  const [cancelOpen, setCancelOpen] = useState(false);
-  const [adjKind, setAdjKind] = useState<'DISCOUNT' | 'SURCHARGE'>('DISCOUNT');
-  const [adjDesc, setAdjDesc] = useState('');
-  const [adjAmount, setAdjAmount] = useState('');
+  const [form, dispatch] = useReducer(invoiceDetailReducer, INITIAL_INVOICE_DETAIL_STATE);
+  const { productId, qty, method, amount, reference, seen, cancelOpen, adjKind, adjDesc, adjAmount, packageId, voucherCode } = form;
   const packages = useLoad(() => api<ServicePackage[]>('/packages'), []);
-  const [packageId, setPackageId] = useState<number | null>(null);
-  const [voucherCode, setVoucherCode] = useState('');
 
   const invoice = inv.data;
   const paidAmount = (invoice?.payments ?? []).filter((p) => p.status === 'SUCCEEDED').reduce((t, p) => t + p.amount, 0);
   const remaining = Math.max(0, (invoice?.total ?? 0) - paidAmount);
-  useEffect(() => setAmount(String(remaining)), [remaining]);
+  useEffect(() => dispatch({ type: 'SET', patch: { amount: String(remaining) } }), [remaining]);
 
   if (inv.loading && !invoice) return <div className="page"><Loading /></div>;
   if (!invoice) return <div className="page"><ErrorAlert error={inv.error ?? 'Không tìm thấy hóa đơn'} /></div>;
@@ -83,8 +74,7 @@ export function InvoiceDetail() {
     e.preventDefault();
     if (!productId) return act.setError('Chọn sản phẩm');
     update(await act.run(() => api<Invoice>(`/invoices/${invoice!.id}/products`, { body: { productId, quantity: qty } }), 'Đã thêm sản phẩm'));
-    setProductId(null);
-    setQty(1);
+    dispatch({ type: 'RESET_PRODUCT' });
   }
 
   async function pay(e: FormEvent) {
@@ -108,8 +98,7 @@ export function InvoiceDetail() {
     );
     update(r);
     if (r) {
-      setReference('');
-      setSeen(false);
+      dispatch({ type: 'RESET_PAYMENT' });
     }
   }
 
@@ -125,8 +114,7 @@ export function InvoiceDetail() {
     );
     update(r);
     if (r) {
-      setAdjDesc('');
-      setAdjAmount('');
+      dispatch({ type: 'RESET_ADJUSTMENT' });
     }
   }
 
@@ -135,7 +123,7 @@ export function InvoiceDetail() {
     if (!packageId) return act.setError('Chọn gói dịch vụ');
     const r = await act.run(() => api<Invoice>(`/invoices/${invoice!.id}/packages`, { body: { packageId } }), 'Đã thêm gói vào hóa đơn. Khách nhận gói khi thanh toán đủ.');
     update(r);
-    if (r) setPackageId(null);
+    if (r) dispatch({ type: 'RESET_PACKAGE' });
   }
 
   async function applyVoucher(e: FormEvent) {
@@ -143,7 +131,7 @@ export function InvoiceDetail() {
     if (!voucherCode.trim()) return act.setError('Nhập mã voucher');
     const r = await act.run(() => api<Invoice>(`/invoices/${invoice!.id}/vouchers`, { body: { code: voucherCode.trim() } }), (x) => `Đã áp voucher. Tổng mới ${vnd(x.total)}.`);
     update(r);
-    if (r) setVoucherCode('');
+    if (r) dispatch({ type: 'RESET_VOUCHER' });
   }
 
   async function newInvoice() {
@@ -259,7 +247,7 @@ export function InvoiceDetail() {
             <form className="row add-product" onSubmit={addProduct} aria-label="Thêm sản phẩm bán lẻ">
               <label className="field grow">
                 <span>Thêm sản phẩm bán lẻ</span>
-                <select className="input" value={productId ?? ''} onChange={(e) => setProductId(e.target.value ? Number(e.target.value) : null)}>
+                <select className="input" value={productId ?? ''} onChange={(e) => dispatch({ type: 'SET', patch: { productId: e.target.value ? Number(e.target.value) : null } })}>
                   <option value="">— Chọn sản phẩm —</option>
                   {(products.data ?? []).filter((p) => p.active).map((p) => (
                     <option key={p.id} value={p.id} disabled={p.stock <= 0}>
@@ -270,7 +258,7 @@ export function InvoiceDetail() {
               </label>
               <label className="field qty">
                 <span>SL</span>
-                <input className="input" type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} />
+                <input className="input" type="number" min={1} value={qty} onChange={(e) => dispatch({ type: 'SET', patch: { qty: Math.max(1, Number(e.target.value)) } })} />
               </label>
               <button type="submit" className="btn btn-outline" disabled={act.busy}>Thêm</button>
             </form>
@@ -282,17 +270,17 @@ export function InvoiceDetail() {
               <Segmented<'DISCOUNT' | 'SURCHARGE'>
                 label="Loại điều chỉnh"
                 value={adjKind}
-                onChange={setAdjKind}
+                onChange={(v) => dispatch({ type: 'SET', patch: { adjKind: v } })}
                 options={[{ value: 'DISCOUNT', label: 'Giảm giá' }, { value: 'SURCHARGE', label: 'Phụ thu' }]}
               />
               <div className="row add-product">
                 <label className="field grow">
                   <span>Mô tả (được ghi nhật ký)</span>
-                  <input className="input" value={adjDesc} maxLength={200} onChange={(e) => setAdjDesc(e.target.value)} placeholder={adjKind === 'DISCOUNT' ? 'VD: Khách chờ lâu, giảm 50k' : 'VD: Tóc dài, phụ thu thuốc'} />
+                  <input className="input" value={adjDesc} maxLength={200} onChange={(e) => dispatch({ type: 'SET', patch: { adjDesc: e.target.value } })} placeholder={adjKind === 'DISCOUNT' ? 'VD: Khách chờ lâu, giảm 50k' : 'VD: Tóc dài, phụ thu thuốc'} />
                 </label>
                 <label className="field">
                   <span>Số tiền (₫)</span>
-                  <input className="input" type="number" min={1} step={1000} value={adjAmount} onChange={(e) => setAdjAmount(e.target.value)} />
+                  <input className="input" type="number" min={1} step={1000} value={adjAmount} onChange={(e) => dispatch({ type: 'SET', patch: { adjAmount: e.target.value } })} />
                 </label>
                 <button type="submit" className="btn btn-outline" disabled={act.busy}>{adjKind === 'DISCOUNT' ? 'Giảm giá' : 'Phụ thu'}</button>
               </div>
@@ -305,7 +293,7 @@ export function InvoiceDetail() {
               <form className="row add-product" onSubmit={sellPackage} aria-label="Bán gói dịch vụ">
                 <label className="field grow">
                   <span>Bán gói dịch vụ</span>
-                  <select className="input" value={packageId ?? ''} disabled={!invoice.customer} onChange={(e) => setPackageId(e.target.value ? Number(e.target.value) : null)}>
+                  <select className="input" value={packageId ?? ''} disabled={!invoice.customer} onChange={(e) => dispatch({ type: 'SET', patch: { packageId: e.target.value ? Number(e.target.value) : null } })}>
                     <option value="">{invoice.customer ? '— Chọn gói —' : 'Hóa đơn chưa gắn khách hàng'}</option>
                     {(packages.data ?? []).filter((p) => p.active).map((p) => (
                       <option key={p.id} value={p.id}>
@@ -319,7 +307,7 @@ export function InvoiceDetail() {
               <form className="row add-product" onSubmit={applyVoucher} aria-label="Áp voucher">
                 <label className="field grow">
                   <span>Mã voucher quà tặng</span>
-                  <input className="input" value={voucherCode} maxLength={20} onChange={(e) => setVoucherCode(e.target.value)} placeholder="VD: VC-ABCD2345" />
+                  <input className="input" value={voucherCode} maxLength={20} onChange={(e) => dispatch({ type: 'SET', patch: { voucherCode: e.target.value } })} placeholder="VD: VC-ABCD2345" />
                 </label>
                 <button type="submit" className="btn btn-outline" disabled={act.busy}>Áp voucher</button>
               </form>
@@ -377,21 +365,21 @@ export function InvoiceDetail() {
               <Segmented<'CASH' | 'TRANSFER'>
                 label="Phương thức thanh toán"
                 value={method}
-                onChange={setMethod}
+                onChange={(v) => dispatch({ type: 'SET', patch: { method: v } })}
                 options={[{ value: 'CASH', label: 'Tiền mặt' }, { value: 'TRANSFER', label: 'Chuyển khoản' }]}
               />
               <label className="field">
                 <span>Số tiền (₫)</span>
-                <input className="input" type="number" min={1} value={amount} onChange={(e) => setAmount(e.target.value)} />
+                <input className="input" type="number" min={1} value={amount} onChange={(e) => dispatch({ type: 'SET', patch: { amount: e.target.value } })} />
               </label>
               {method === 'TRANSFER' && (
                 <>
                   <label className="field">
                     <span>Mã giao dịch / nội dung chuyển khoản</span>
-                    <input className="input" value={reference} onChange={(e) => setReference(e.target.value)} placeholder="VD: FT2610221234" />
+                    <input className="input" value={reference} onChange={(e) => dispatch({ type: 'SET', patch: { reference: e.target.value } })} placeholder="VD: FT2610221234" />
                   </label>
                   <label className="check">
-                    <input type="checkbox" checked={seen} onChange={(e) => setSeen(e.target.checked)} />
+                    <input type="checkbox" checked={seen} onChange={(e) => dispatch({ type: 'SET', patch: { seen: e.target.checked } })} />
                     <span>Đã thấy tiền về tài khoản salon</span>
                   </label>
                   <p className="muted small" style={{ margin: 0 }}>
@@ -405,7 +393,7 @@ export function InvoiceDetail() {
             </form>
           )}
           {cancellable && (
-            <button type="button" className="btn btn-danger btn-sm" onClick={() => setCancelOpen(true)}>
+            <button type="button" className="btn btn-danger btn-sm" onClick={() => dispatch({ type: 'SET', patch: { cancelOpen: true } })}>
               Hủy hóa đơn
             </button>
           )}
@@ -413,7 +401,7 @@ export function InvoiceDetail() {
         </aside>
       </div>
 
-      {cancelOpen && <CancelInvoice invoice={invoice} onClose={() => setCancelOpen(false)} onDone={(r) => { inv.setData(r); setCancelOpen(false); }} />}
+      {cancelOpen && <CancelInvoice invoice={invoice} onClose={() => dispatch({ type: 'SET', patch: { cancelOpen: false } })} onDone={(r) => { inv.setData(r); dispatch({ type: 'SET', patch: { cancelOpen: false } }); }} />}
     </div>
   );
 }
