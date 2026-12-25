@@ -9,7 +9,7 @@ import {
   useSalonData,
 } from '../lib/salon-data';
 import { effectiveSlotAvailable } from '../lib/booking-machine';
-import type { Audience, Availability, Service, Stylist } from '../lib/types';
+import type { Audience, Availability, Branch, Service, Stylist } from '../lib/types';
 import { translateCatalog, useLanguage } from '../lib/language';
 
 const CATEGORY_LABEL: Record<string, string> = {
@@ -36,11 +36,14 @@ function initials(name: string) {
 }
 
 /** Khung giờ còn trống hôm nay, cập nhật trực tiếp từ API availability. */
-function TodaySlots({ services, branchId }: { services: Service[]; branchId?: number }) {
+function TodaySlots({ services, branches }: { services: Service[]; branches: Branch[] }) {
   const { language, t } = useLanguage();
   const vi = language === 'vi';
+  const [selectedBranchId, setSelectedBranchId] = useState<number | undefined>(() => branches[0]?.id);
   const [avail, setAvail] = useState<Availability | null>(null);
   const [failed, setFailed] = useState(false);
+
+  const activeBranchId = selectedBranchId ?? branches[0]?.id;
 
   const cut = useMemo(
     () =>
@@ -57,7 +60,7 @@ function TodaySlots({ services, branchId }: { services: Service[]; branchId?: nu
     setAvail(null);
     setFailed(false);
     api<Availability>('/appointments/availability', {
-      query: { date: today, serviceIds: cut.id, branchId },
+      query: { date: today, serviceIds: cut.id, branchId: activeBranchId },
     })
       .then((data) => {
         if (alive) setAvail(data);
@@ -68,7 +71,7 @@ function TodaySlots({ services, branchId }: { services: Service[]; branchId?: nu
     return () => {
       alive = false;
     };
-  }, [cut, today, branchId]);
+  }, [cut, today, activeBranchId]);
 
   const nowMs = Date.now();
   const free =
@@ -86,10 +89,29 @@ function TodaySlots({ services, branchId }: { services: Service[]; branchId?: nu
         )}
       </div>
 
-      {avail?.branch && (
-        <p className="text-xs muted">
-          {vi ? 'Chi nhánh' : 'Branch'}: {avail.branch.name}
-        </p>
+      {branches.length > 1 ? (
+        <div
+          role="group"
+          aria-label={vi ? 'Chọn chi nhánh xem giờ trống' : 'Choose branch for today slots'}
+          className="segmented segmented--surface segmented--sm"
+        >
+          {branches.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              aria-pressed={activeBranchId === b.id}
+              onClick={() => setSelectedBranchId(b.id)}
+            >
+              {b.name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        avail?.branch && (
+          <p className="text-xs muted">
+            {vi ? 'Chi nhánh' : 'Branch'}: {avail.branch.name}
+          </p>
+        )
       )}
 
       {loading ? (
@@ -108,7 +130,7 @@ function TodaySlots({ services, branchId }: { services: Service[]; branchId?: nu
               <Link
                 className="today-slot"
                 to={`/dat-lich?service=${cut.id}&date=${today}&time=${s.time}${
-                  avail?.branch?.id ? `&branch=${avail.branch.id}` : ''
+                  avail?.branch?.id ? `&branch=${avail.branch.id}` : activeBranchId ? `&branch=${activeBranchId}` : ''
                 }`}
               >
                 {s.time}
@@ -118,7 +140,8 @@ function TodaySlots({ services, branchId }: { services: Service[]; branchId?: nu
         </ul>
       ) : (
         <p className="muted text-sm">
-          {t('text214')} <Link to="/dat-lich">{t('text215')}</Link>.
+          {t('text214')}{' '}
+          <Link to={`/dat-lich${activeBranchId ? `?branch=${activeBranchId}` : ''}`}>{t('text215')}</Link>.
         </p>
       )}
 
@@ -245,7 +268,7 @@ export default function Home() {
             />
           </figure>
           {services.length > 0 ? (
-            <TodaySlots services={services} branchId={branches[0]?.id} />
+            <TodaySlots services={services} branches={branches} />
           ) : (
             <div className="today-panel">
               <h2>{t('text210')}</h2>
