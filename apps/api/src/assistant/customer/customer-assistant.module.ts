@@ -29,8 +29,8 @@ import { CustomerChatHistoryService } from './customer-chat-history.service';
   ],
   controllers: [CustomerAssistantController],
   providers: [
-    CustomerAssistantLimiter,
-    CustomerActionTokenService,
+    { provide: CustomerAssistantLimiter, useFactory: () => new CustomerAssistantLimiter() },
+    { provide: CustomerActionTokenService, useFactory: () => new CustomerActionTokenService() },
     CustomerAssistantService,
     CustomerChatHistoryService,
     CustomerStrictAuthGuard,
