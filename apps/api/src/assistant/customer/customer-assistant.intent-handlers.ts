@@ -4,6 +4,7 @@ import { scoreServicesForConsultation, parseCustomerMessage } from './customer-a
 import type { CustomerAssistantLimiter } from './customer-assistant.guard';
 import { generateCustomerReplyWithLlm } from './customer-assistant.llm';
 import type { PublicSalonContext } from './customer-assistant.rag';
+import type { CustomerHairMemorySummary } from './customer-hair-memory';
 import type {
   ChatLanguage,
   CustomerAssistantQueryDto,
@@ -20,6 +21,7 @@ export interface CustomerIntentContext {
   dto: CustomerAssistantQueryDto;
   rlKey: string;
   limiter: CustomerAssistantLimiter;
+  hairMemory?: CustomerHairMemorySummary | null;
   onStatus?: (phase: 'checking' | 'searching' | 'thinking' | 'drafting', label: string) => void;
   onDelta?: (text: string) => void;
   signal?: AbortSignal;
@@ -207,6 +209,7 @@ export class ConsultHandler implements CustomerIntentHandler {
     dto,
     rlKey,
     limiter,
+    hairMemory,
     onStatus,
     onDelta,
     signal,
@@ -218,13 +221,16 @@ export class ConsultHandler implements CustomerIntentHandler {
       entities.budget,
       entities.audienceHint,
     );
+    const enrichedMessage = hairMemory
+      ? `${sanitizedMessage}\n\n[${hairMemory.textForPrompt}]`
+      : sanitizedMessage;
     let llmText: string | null = null;
     if (isLlmConfigured() && !limiter.isLlmLocked(rlKey)) {
       const llmQuota = limiter.consumeLlm(rlKey);
       if (llmQuota.allowed) {
         onStatus?.('drafting', lang === 'en' ? 'Preparing personalized advice...' : 'Đang tư vấn dịch vụ phù hợp...');
         llmText = await generateCustomerReplyWithLlm({
-          message: sanitizedMessage,
+          message: enrichedMessage,
           history: dto.history,
           language: lang,
           ctx,
@@ -235,30 +241,35 @@ export class ConsultHandler implements CustomerIntentHandler {
     }
     const fallbackReply =
       lang === 'en'
-        ? `Based on your needs${entities.budget ? ` (budget ~${fmtVnd(entities.budget)})` : ''}, here are my top recommendations:`
-        : `Dựa theo nhu cầu của bạn${entities.budget ? ` (ngân sách khoảng ${fmtVnd(entities.budget)})` : ''}, mình gợi ý các dịch vụ phù hợp nhất:`;
+        ? `Based on your needs${entities.budget ? ` (budget ~${fmtVnd(entities.budget)})` : ''}${hairMemory ? ' and your past hair history' : ''}, here are my top recommendations:`
+        : `Dựa theo nhu cầu${entities.budget ? ` (ngân sách khoảng ${fmtVnd(entities.budget)})` : ''}${hairMemory ? ' và lịch sử làm tóc của bạn' : ''}, mình gợi ý các dịch vụ phù hợp nhất:`;
+
+    const cards = [
+      ...(hairMemory ? [hairMemory.card] : []),
+      ...(recommended.length
+        ? [
+            {
+              title: lang === 'en' ? 'Recommended Services' : 'Gợi ý dịch vụ phù hợp',
+              rows: recommended.map((s) => ({
+                label: s.name,
+                value: `${s.priceFrom ? (lang === 'en' ? 'From ' : 'Từ ') : ''}${fmtVnd(s.basePrice)} · ${s.durationMinutes} ${lang === 'en' ? 'min' : 'phút'}`,
+                tone: 'ok' as const,
+                actions: [
+                  {
+                    label: lang === 'en' ? 'Book this' : 'Đặt dịch vụ này',
+                    prompt: lang === 'en' ? `Book ${s.name}` : `Đặt lịch ${s.name}`,
+                  },
+                ],
+              })),
+            },
+          ]
+        : []),
+    ];
 
     return finish(
       {
         reply: llmText || fallbackReply,
-        cards: recommended.length
-          ? [
-              {
-                title: lang === 'en' ? 'Recommended Services' : 'Gợi ý dịch vụ phù hợp',
-                rows: recommended.map((s) => ({
-                  label: s.name,
-                  value: `${s.priceFrom ? (lang === 'en' ? 'From ' : 'Từ ') : ''}${fmtVnd(s.basePrice)} · ${s.durationMinutes} ${lang === 'en' ? 'min' : 'phút'}`,
-                  tone: 'ok',
-                  actions: [
-                    {
-                      label: lang === 'en' ? 'Book this' : 'Đặt dịch vụ này',
-                      prompt: lang === 'en' ? `Book ${s.name}` : `Đặt lịch ${s.name}`,
-                    },
-                  ],
-                })),
-              },
-            ]
-          : undefined,
+        cards: cards.length ? cards : undefined,
       },
       llmText ? 'llm' : 'fast',
     );

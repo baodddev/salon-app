@@ -7,6 +7,7 @@ import { branchScope } from '../common/branch-scope';
 import { Role } from '../common/enums';
 import { addMinutes, isValidVnDate, vnDateString, vnDayRange } from '../common/time';
 import { prorateMonthlySalary } from '../billing/accounting-helpers';
+import { detectStaffAnomalies, forecastStockDepletion } from '../assistant/salon-intelligence';
 
 const n = (v: unknown) => Number(v ?? 0);
 
@@ -208,6 +209,71 @@ export class ReportsService {
     const s = await this.summary(d, d, branchId);
     return { date: d, revenue: s.revenue, invoices: s.invoices, appointments: s.appointments, nextHour: addMinutes(new Date(), 60) };
   }
+
+  /** Dự báo ngày sắp hết thuốc/vật tư dựa trên tốc độ tiêu hao 30 ngày gần nhất. */
+  async stockForecast(branchId: number | null = null, windowDays = 30) {
+    const rows: any[] = await this.ds.query(
+      `SELECT p.id "productId", p.sku, p.name, p.unit, p.stock, p."minStock",
+              COALESCE((SELECT SUM(ABS(t.quantity)) FROM inventory_transactions t
+                        WHERE t."productId" = p.id AND t.type IN ('SALE', 'USAGE')
+                          AND t."createdAt" >= now() - make_interval(days => $2)), 0) AS "usedLast30Days"
+         FROM products p
+        WHERE p.active AND ($1::int IS NULL OR p."branchId" = $1)`,
+      [branchId, windowDays],
+    );
+    return forecastStockDepletion(
+      rows.map((r) => ({
+        productId: Number(r.productId),
+        sku: r.sku,
+        name: r.name,
+        unit: r.unit,
+        stock: Number(r.stock),
+        minStock: Number(r.minStock),
+        usedLast30Days: Number(r.usedLast30Days),
+      })),
+      windowDays,
+    );
+  }
+
+  /** Cảnh báo bất thường theo thợ (hủy lịch, no-show, khiếu nại, bảo hành sửa lại) trong 30 ngày. */
+  async anomalies(branchId: number | null = null) {
+    const rows: any[] = await this.ds.query(
+      `SELECT e.id "employeeId", e.code, e."fullName",
+              COUNT(DISTINCT a.id) AS "totalAppointments",
+              COUNT(DISTINCT a.id) FILTER (WHERE a.status = 'CANCELLED') AS "cancelledCount",
+              COUNT(DISTINCT a.id) FILTER (WHERE a.status = 'NO_SHOW') AS "noShowCount",
+              (SELECT COUNT(*) FROM complaints c
+                JOIN invoices inv ON inv.id = c."invoiceId"
+                JOIN service_sessions ss ON ss.id = inv."sessionId"
+                JOIN service_session_items ssi ON ssi."sessionId" = ss.id
+                JOIN service_assignments sa ON sa."itemId" = ssi.id
+                WHERE sa."employeeId" = e.id AND c."createdAt" >= now() - interval '30 days') AS "complaintCount",
+              (SELECT COUNT(DISTINCT ss2.id) FROM service_sessions ss2
+                JOIN service_session_items ssi2 ON ssi2."sessionId" = ss2.id
+                JOIN service_assignments sa2 ON sa2."itemId" = ssi2.id
+                WHERE sa2."employeeId" = e.id AND ss2."isWarrantyRework" = true
+                  AND ss2."createdAt" >= now() - interval '30 days') AS "warrantyReworkCount"
+         FROM employees e
+         LEFT JOIN appointment_items ai ON ai."leadStylistId" = e.id
+         LEFT JOIN appointments a ON a.id = ai."appointmentId" AND a."startAt" >= now() - interval '30 days'
+        WHERE e.status = 'ACTIVE' AND e.position = 'STYLIST'
+          AND ($1::int IS NULL OR e."branchId" = $1)
+        GROUP BY e.id`,
+      [branchId],
+    );
+    return detectStaffAnomalies(
+      rows.map((r) => ({
+        employeeId: Number(r.employeeId),
+        code: r.code,
+        fullName: r.fullName,
+        totalAppointments: Number(r.totalAppointments),
+        cancelledCount: Number(r.cancelledCount),
+        noShowCount: Number(r.noShowCount),
+        complaintCount: Number(r.complaintCount),
+        warrantyReworkCount: Number(r.warrantyReworkCount),
+      })),
+    );
+  }
 }
 
 @ApiTags('reports')
@@ -244,6 +310,16 @@ export class ReportsController {
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Get('today')
   today(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
     return this.svc.today(branchScope(u, branchId));
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('intelligence/stock-forecast')
+  stockForecast(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.stockForecast(branchScope(u, branchId));
+  }
+
+  @Roles(Role.OWNER, Role.BRANCH_MANAGER) @Get('intelligence/anomalies')
+  anomalies(@CurrentUser() u: AuthUser, @Query('branchId') branchId?: string) {
+    return this.svc.anomalies(branchScope(u, branchId));
   }
 }
 

@@ -39,6 +39,7 @@ import {
 import { buildPublicContext, PublicSalonContext } from './customer-assistant.rag';
 import { CustomerActionTokenService, isValidGuestSessionId } from './customer-assistant.token';
 import { CustomerIntentRegistry } from './customer-assistant.intent-handlers';
+import { buildHairMemorySummary, type CustomerHairMemorySummary } from './customer-hair-memory';
 import { CustomerChatHistoryService } from './customer-chat-history.service';
 import { DeskEvents } from '../../realtime/realtime.module';
 import {
@@ -382,6 +383,17 @@ export class CustomerAssistantService {
     const { intent, entities } = parsed;
 
     // --- THÔNG TIN CÔNG KHAI & TƯ VẤN (Command / Handler Registry) ---
+    let hairMemory: CustomerHairMemorySummary | null = null;
+    if (intent === 'CONSULT' && user?.role === Role.CUSTOMER && user.customerId) {
+      try {
+        const records = typeof this.customers.listHairFormulas === 'function'
+          ? await this.customers.listHairFormulas(user.customerId)
+          : [];
+        hairMemory = buildHairMemorySummary(records.slice(0, 3), lang);
+      } catch {
+        hairMemory = null;
+      }
+    }
     const handledIntent = await this.intentRegistry.dispatch(intent, {
       lang,
       ctx,
@@ -390,6 +402,7 @@ export class CustomerAssistantService {
       dto,
       rlKey,
       limiter: this.limiter,
+      hairMemory,
       onStatus: callbacks.onStatus,
       onDelta: callbacks.onDelta,
       signal: callbacks.signal,

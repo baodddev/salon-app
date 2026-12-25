@@ -65,6 +65,8 @@ export function quickActionsFor(role: Role): { label: string; command: string }[
     return [
       { label: 'Doanh thu hôm nay', command: '/doanh-thu' },
       { label: 'Hàng sắp hết', command: '/sap-het' },
+      { label: 'Dự báo hết thuốc', command: '/du-bao-kho' },
+      { label: 'Cảnh báo bất thường', command: '/bat-thuong' },
       { label: 'Duyệt nghỉ phép', command: '/don-nghi' },
       { label: 'Ghế trống', command: '/ghe-trong' },
     ];

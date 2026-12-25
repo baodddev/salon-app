@@ -152,6 +152,55 @@ export class AssistantService {
       });
     }
 
+    // --- DỰ BÁO HẾT THUỐC / VẬT TƯ ---
+    if (intent === 'STOCK_FORECAST') {
+      if (!isOwner && user.role !== Role.BRANCH_MANAGER) {
+        return done({ reply: 'Chức năng dự báo tiêu hao kho chỉ dành cho chủ salon và quản lý chi nhánh.' });
+      }
+      const forecast = await this.reports.stockForecast(scopedBranchId);
+      const urgent = forecast.filter((f) => f.risk !== 'OK').slice(0, 10);
+      return done({
+        reply: urgent.length
+          ? `Có ${urgent.length} mặt hàng có nguy cơ hết sớm dựa trên tốc độ tiêu hao 30 ngày gần nhất.`
+          : 'Tất cả vật tư hiện đủ dùng ít nhất 14 ngày theo tốc độ tiêu hao hiện tại.',
+        cards: urgent.length
+          ? [{
+              title: 'Dự báo tiêu hao vật tư (30 ngày)',
+              rows: urgent.map((f) => ({
+                label: f.name,
+                value: `${f.stock} ${f.unit} · ~${f.dailyBurn}/ngày${f.daysRemaining !== null ? ` (còn ~${f.daysRemaining} ngày)` : ''}`,
+                tone: f.risk === 'CRITICAL' ? 'bad' : 'warn',
+              })),
+            }]
+          : undefined,
+        links: [{ label: 'Mở Kho', to: '/kho' }],
+      });
+    }
+
+    // --- CẢNH BÁO BẤT THƯỜNG VẬN HÀNH ---
+    if (intent === 'ANOMALY_ALERTS') {
+      if (!isOwner && user.role !== Role.BRANCH_MANAGER) {
+        return done({ reply: 'Chức năng cảnh báo bất thường chỉ dành cho chủ salon và quản lý chi nhánh.' });
+      }
+      const alerts = await this.reports.anomalies(scopedBranchId);
+      return done({
+        reply: alerts.length
+          ? `Phát hiện ${alerts.length} nhân sự có chỉ số bất thường trong 30 ngày gần nhất.`
+          : 'Chưa ghi nhận bất thường nào về hủy lịch, vắng mặt, khiếu nại hoặc bảo hành.',
+        cards: alerts.length
+          ? [{
+              title: 'Cảnh báo bất thường (30 ngày)',
+              rows: alerts.map((a) => ({
+                label: `${a.fullName} (${a.code})`,
+                value: a.reasons.join(' · '),
+                tone: a.severity === 'HIGH' ? 'bad' : 'warn',
+              })),
+            }]
+          : undefined,
+        links: [{ label: 'Mở Báo cáo', to: '/tong-quan' }],
+      });
+    }
+
     // --- HÀNG SẮP HẾT ---
     if (intent === 'LOW_STOCK') {
       if (!isDesk) {

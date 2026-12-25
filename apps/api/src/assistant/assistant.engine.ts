@@ -6,6 +6,8 @@
 export type AssistantIntent =
   | 'REVENUE_TODAY'
   | 'LOW_STOCK'
+  | 'STOCK_FORECAST'
+  | 'ANOMALY_ALERTS'
   | 'FREE_CHAIRS'
   | 'PENDING_LEAVES'
   | 'TODAY_APPOINTMENTS'
@@ -303,6 +305,14 @@ export function parseCommand(raw: string, todayVn: string, services: ServiceOpti
   // Doanh thu / báo cáo
   if (/\b(doanh thu|bao cao|tong ket|ban duoc|so sanh chi nhanh|cn1|cn2)\b/.test(norm)) {
     return { intent: 'REVENUE_TODAY', confidence: 0.92, entities };
+  }
+
+  // Dự báo hết thuốc / vật tư & cảnh báo bất thường
+  if (norm.startsWith('/du-bao-kho') || /\b(du bao|khi nao het|toc do tieu hao|het thuoc)\b/.test(norm)) {
+    return { intent: 'STOCK_FORECAST', confidence: 0.94, entities };
+  }
+  if (norm.startsWith('/bat-thuong') || /\b(bat thuong|canh bao tho|huy dot bien|khieu nai nhieu|bao hanh nhieu)\b/.test(norm)) {
+    return { intent: 'ANOMALY_ALERTS', confidence: 0.94, entities };
   }
 
   // Hàng sắp hết / kho
