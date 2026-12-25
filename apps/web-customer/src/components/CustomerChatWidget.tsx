@@ -117,6 +117,7 @@ export default function CustomerChatWidget() {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const stickyRef = useRef(true);
   const prevAccountRef = useRef<number | null>(user?.accountId ?? null);
+  const loadedHistoryForRef = useRef<number | null>(null);
 
   const hotline = resolveSalonHotline(info, branches);
   const hidden = Boolean(user?.role === 'CUSTOMER' && user.mustChangePassword);
@@ -143,6 +144,7 @@ export default function CustomerChatWidget() {
     const nextAcc = user?.accountId ?? null;
     if (prevAccountRef.current !== nextAcc) {
       prevAccountRef.current = nextAcc;
+      loadedHistoryForRef.current = null;
       abortRef.current?.abort();
       setStreaming(false);
       setStatusLabel(null);
@@ -189,6 +191,38 @@ export default function CustomerChatWidget() {
         /* giữ mặc định nếu lỗi */
       });
   }, [open, hidden, language, user?.accountId]);
+
+  // Tải lại lịch sử hội thoại đã lưu (CHỈ cho khách hàng đã đăng nhập)
+  useEffect(() => {
+    const isCustomer = user?.role === 'CUSTOMER' && user.accountId != null;
+    if (!open || hidden || !isCustomer) return;
+    if (loadedHistoryForRef.current === user.accountId) return;
+    loadedHistoryForRef.current = user.accountId;
+
+    let active = true;
+    api<{ messages: { id: string; role: 'user' | 'assistant'; text: string; links?: { label: string; to: string }[] }[] }>(
+      '/customer-assistant/history',
+      { query: { limit: 30 } },
+    )
+      .then((res) => {
+        if (!active || !res.messages?.length) return;
+        setMessages((prev) => {
+          if (prev.length > 1 || (prev.length === 1 && prev[0].id !== 'welcome')) return prev;
+          return res.messages.map((m) => ({
+            id: m.id,
+            role: m.role,
+            text: m.text,
+            links: m.links,
+          }));
+        });
+      })
+      .catch(() => {
+        /* giữ welcome nếu chưa tải được lịch sử */
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, hidden, user?.role, user?.accountId]);
 
   const scrollToBottom = useCallback((smooth = false) => {
     const el = listRef.current;
@@ -446,14 +480,23 @@ export default function CustomerChatWidget() {
                 onClick={() => {
                   stopStreaming();
                   setDraft(null);
+                  if (user?.role === 'CUSTOMER' && user.accountId != null) {
+                    void api('/customer-assistant/history', { method: 'DELETE' }).catch(() => {
+                      /* bỏ qua lỗi xóa lịch sử */
+                    });
+                  }
                   setMessages([
                     {
-                      id: uid(),
+                      id: 'welcome',
                       role: 'assistant',
                       text:
                         language === 'en'
-                          ? 'Conversation cleared. How can I help you?'
-                          : 'Đã làm mới cuộc trò chuyện. Mình giúp gì cho bạn nhé?',
+                          ? user?.accountId
+                            ? `Welcome back${user?.name ? `, ${user.name}` : ''}! How can I help with your appointments today?`
+                            : 'Conversation cleared. How can I help you?'
+                          : user?.accountId
+                            ? `Chào mừng ${user?.name ?? 'bạn'} quay lại! Mình có thể hỗ trợ xem lịch, đổi/hủy lịch hoặc đặt lịch mới ạ.`
+                            : 'Đã làm mới cuộc trò chuyện. Mình giúp gì cho bạn nhé?',
                     },
                   ]);
                 }}
