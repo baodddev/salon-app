@@ -469,7 +469,7 @@ export class OperationsController {
   async myConsultations(@CurrentUser() u: AuthUser) {
     if (!u.customerId) return [];
     const list = await this.svc.listConsultations(u.customerId);
-    return list.map(({ customer, consultant, ...c }) => ({ ...c, consultant: { fullName: consultant?.fullName ?? '—' } }));
+    return list.map(({ customer: _customer, consultant, ...c }) => ({ ...c, consultant: { fullName: consultant?.fullName ?? '—' } }));
   }
 
   @Roles(...STAFF_ROLES, Role.CUSTOMER) @Get('notifications')

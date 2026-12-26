@@ -107,7 +107,6 @@ export class AvailabilityEngine {
     if (this.input.closedReason) return fail('CLOSED', `Salon nghỉ ngày này: ${this.input.closedReason}`);
     if (start <= now) return fail('PAST', 'Đã qua giờ này');
 
-    const end = addMinutes(start, this.totalDuration());
     const endMin = minutesOf(time) + this.totalDuration();
     if (minutesOf(time) < minutesOf(openTime) || endMin > minutesOf(closeTime)) {
       return fail('BR-03', 'Vượt quá giờ hoạt động của salon');

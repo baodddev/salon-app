@@ -17,7 +17,6 @@ import { normalizeVi, parseCommand, ServiceOption } from './assistant.engine';
 import { classifyWithLlm, isLlmConfigured } from './assistant.llm';
 import {
   APPT_STATUS_VI,
-  AssistantCard,
   AssistantCardRow,
   AssistantConfirmDto,
   AssistantQueryDto,

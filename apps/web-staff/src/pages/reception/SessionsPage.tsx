@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '@salon/shared/api';
 import { time, vnd } from '@salon/shared/format';
-import { ASSIGN_ROLE, HAIR_LENGTH_LABEL, HAIR_THICKNESS_LABEL, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
+import { HAIR_LENGTH_LABEL, HAIR_THICKNESS_LABEL, ITEM_STATUS, SESSION_STATUS } from '../../lib/labels';
 import { useDeskRealtime } from './useDeskRealtime';
 import { BranchStatus, useStaffBranch } from '../../layout/StaffLayout';
 import { customerName, useAction, useLoad } from '../../lib/util';

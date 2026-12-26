@@ -66,7 +66,7 @@ export function isValidVnDate(dateStr: string): boolean {
  */
 export function extractCustomerPhone(raw: string): string | null {
   const cleaned = stripInvisibleChars(raw);
-  const matches = cleaned.match(/(?<!\d)(?:\+?84|0)(?:[\s.\-]?\d){8,11}(?!\d)/g);
+  const matches = cleaned.match(/(?<!\d)(?:\+?84|0)(?:[\s.-]?\d){8,11}(?!\d)/g);
   if (!matches) return null;
   for (const candidate of matches) {
     let digits = candidate.replace(/\D/g, '');
