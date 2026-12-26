@@ -6,7 +6,7 @@ import { dateTime, INVOICE_STATUS, time, vnd } from '@salon/shared/format';
 import { PAYMENT_METHOD_LABEL, PAYMENT_STATUS } from '../../lib/labels';
 import { customerName, useAction, useLoad } from '../../lib/util';
 import { useProducts } from '../../lib/data';
-import type { Employee, Invoice, InvoiceItem, Payment, ServicePackage } from '../../lib/types';
+import type { Employee, Invoice, InvoiceItem, LoyaltySummary, Payment, ServicePackage } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Loading, OkAlert, PageHead, Segmented, StatusBadge } from '../../components/ui';
 import { assignmentText } from './SessionsPage';
@@ -21,11 +21,12 @@ function refundableAmount(payments: Payment[]): number {
 /** Số tiền có dấu: "−50.000 ₫" cho giảm, "50.000 ₫" cho tăng. */
 const signedVnd = (n: number) => (n < 0 ? `−${vnd(-n)}` : vnd(n));
 
-function itemNote(it: InvoiceItem): string {
+function itemNote(it: InvoiceItem, pointsAdjustmentItemId?: number | null): string {
   if (it.type === 'PRODUCT') return 'Sản phẩm bán lẻ';
   if (it.type === 'PACKAGE') return 'Gói dịch vụ · có hiệu lực khi thanh toán đủ';
   if (it.type === 'PACKAGE_USE') return 'Dùng gói trả trước · bỏ dòng để trả lại lần dùng';
   if (it.type === 'VOUCHER') return 'Voucher quà tặng · bỏ dòng để trả lại voucher';
+  if (it.type === 'ADJUSTMENT' && pointsAdjustmentItemId && it.id === pointsAdjustmentItemId) return 'Đổi điểm thành viên · bỏ dòng để hoàn lại điểm';
   if (it.type === 'ADJUSTMENT') return it.unitPrice < 0 ? 'Điều chỉnh · giảm giá' : 'Điều chỉnh · phụ thu';
   return 'Dịch vụ · giá đã chốt';
 }
@@ -47,13 +48,18 @@ export function InvoiceDetail() {
   const products = useProducts('RETAIL');
   const act = useAction();
   const [form, dispatch] = useReducer(invoiceDetailReducer, INITIAL_INVOICE_DETAIL_STATE);
-  const { productId, qty, method, amount, reference, seen, cancelOpen, adjKind, adjDesc, adjAmount, packageId, voucherCode } = form;
+  const { productId, qty, method, amount, reference, seen, cancelOpen, adjKind, adjDesc, adjAmount, packageId, voucherCode, redeemPoints } = form;
   const packages = useLoad(() => api<ServicePackage[]>('/packages'), []);
   const employees = useLoad(() => api<Employee[]>('/employees'), []);
   const [tipInput, setTipInput] = useState('');
   const [tipRecipientId, setTipRecipientId] = useState('');
 
   const invoice = inv.data;
+  const loyaltyCustomerId = invoice?.customer && !invoice.customer.isAnonymous ? invoice.customer.id : null;
+  const loyalty = useLoad(
+    () => (loyaltyCustomerId ? api<LoyaltySummary>(`/loyalty/customers/${loyaltyCustomerId}`) : Promise.resolve(null)),
+    [loyaltyCustomerId],
+  );
   useEffect(() => {
     if (invoice) {
       setTipInput(invoice.tipAmount ? String(invoice.tipAmount) : '');
@@ -143,6 +149,24 @@ export function InvoiceDetail() {
     if (r) dispatch({ type: 'RESET_VOUCHER' });
   }
 
+  async function submitRedeemPoints(e: FormEvent) {
+    e.preventDefault();
+    const pts = Number(redeemPoints);
+    if (!Number.isInteger(pts) || pts <= 0) return act.setError('Số điểm đổi phải là số nguyên dương');
+    const r = await act.run(
+      () => api<{ invoice: Invoice; loyalty: LoyaltySummary; redeemed: { points: number; discount: number } }>(
+        `/invoices/${invoice!.id}/redeem-points`,
+        { body: { points: pts } },
+      ),
+      (x) => `Đã đổi ${x.redeemed.points} điểm, giảm ${vnd(x.redeemed.discount)}. Tổng mới ${vnd(x.invoice.total)}.`,
+    );
+    if (r) {
+      inv.setData(r.invoice);
+      loyalty.setData(r.loyalty);
+      dispatch({ type: 'RESET_REDEEM' });
+    }
+  }
+
   async function newInvoice() {
     const r = await act.run(() => api<Invoice>(`/sessions/${invoice!.session!.id}/invoice`, { method: 'POST' }));
     if (r) navigate(`/hoa-don/${r.id}`);
@@ -222,7 +246,7 @@ export function InvoiceDetail() {
                       {it.quantity > 1 ? ` × ${it.quantity}` : ''}
                     </span>
                     <span className="muted small">
-                      {si ? assignmentText(si) : itemNote(it)}
+                      {si ? assignmentText(si) : itemNote(it, invoice.pointsAdjustmentItemId)}
                       {it.discount > 0 ? ` · giảm ${vnd(it.discount)}` : ''}
                     </span>
                   </div>
@@ -234,7 +258,21 @@ export function InvoiceDetail() {
                         className="btn btn-ghost btn-sm icon-btn"
                         aria-label={`Bỏ ${it.description}`}
                         disabled={act.busy}
-                        onClick={async () => update(await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), it.type === 'PRODUCT' ? 'Đã bỏ sản phẩm' : it.type === 'PACKAGE' ? 'Đã bỏ gói' : it.type === 'PACKAGE_USE' || it.type === 'VOUCHER' ? 'Đã bỏ dòng và trả lại gói/voucher' : 'Đã bỏ dòng điều chỉnh'))}
+                        onClick={async () => {
+                          const isPointsLine = !!invoice.pointsAdjustmentItemId && it.id === invoice.pointsAdjustmentItemId;
+                          const msg = it.type === 'PRODUCT'
+                            ? 'Đã bỏ sản phẩm'
+                            : it.type === 'PACKAGE'
+                              ? 'Đã bỏ gói'
+                              : it.type === 'PACKAGE_USE' || it.type === 'VOUCHER'
+                                ? 'Đã bỏ dòng và trả lại gói/voucher'
+                                : isPointsLine
+                                  ? 'Đã bỏ dòng đổi điểm và hoàn lại điểm cho khách'
+                                  : 'Đã bỏ dòng điều chỉnh';
+                          const r = await act.run(() => api<Invoice>(`/invoices/${invoice.id}/items/${it.id}/remove`, { method: 'POST' }), msg);
+                          update(r);
+                          if (r && isPointsLine) void loyalty.reload();
+                        }}
                       >
                         <span aria-hidden="true">✕</span>
                       </button>
@@ -364,6 +402,48 @@ export function InvoiceDetail() {
                 </label>
                 <button type="submit" className="btn btn-outline" disabled={act.busy}>Áp voucher</button>
               </form>
+              {loyaltyCustomerId && loyalty.data && (
+                invoice.pointsAdjustmentItemId ? (
+                  <div className="alert ok small">
+                    Đã đổi <strong>{invoice.pointsRedeemed ?? 0} điểm</strong> trên hóa đơn này (còn <strong>{loyalty.data.points} điểm</strong> · hạng {loyalty.data.tierLabel}). Bỏ dòng đổi điểm ở trên nếu muốn đổi số điểm khác.
+                  </div>
+                ) : (
+                  <form className="row add-product" onSubmit={submitRedeemPoints} aria-label="Đổi điểm thành viên">
+                    <label className="field grow">
+                      <span>
+                        Đổi điểm thành viên ({loyalty.data.points} điểm · hạng {loyalty.data.tierLabel} · 1 điểm = 1.000 ₫)
+                      </span>
+                      <input
+                        className="input"
+                        type="number"
+                        min={1}
+                        max={Math.max(1, Math.min(loyalty.data.points, Math.floor(invoice.total / 1000)))}
+                        value={redeemPoints}
+                        disabled={loyalty.data.points <= 0 || invoice.total < 1000}
+                        onChange={(e) => dispatch({ type: 'SET', patch: { redeemPoints: e.target.value } })}
+                        placeholder={loyalty.data.points > 0 ? `Tối đa ${Math.min(loyalty.data.points, Math.floor(invoice.total / 1000))} điểm` : 'Chưa có điểm khả dụng'}
+                      />
+                    </label>
+                    {loyalty.data.points > 0 && Math.floor(invoice.total / 1000) > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        disabled={act.busy}
+                        onClick={() => dispatch({ type: 'SET', patch: { redeemPoints: String(Math.min(loyalty.data!.points, Math.floor(invoice.total / 1000))) } })}
+                      >
+                        Tối đa
+                      </button>
+                    )}
+                    <button
+                      type="submit"
+                      className="btn btn-outline"
+                      disabled={act.busy || loyalty.data.points <= 0 || invoice.total < 1000}
+                    >
+                      Đổi điểm
+                    </button>
+                  </form>
+                )
+              )}
               <p className="muted small" style={{ margin: 0 }}>Khách có gói còn lần dùng cho dịch vụ nào thì hệ thống tự trừ khi lập hóa đơn. Voucher dùng một lần, phần mệnh giá thừa không bảo lưu.</p>
             </div>
           )}

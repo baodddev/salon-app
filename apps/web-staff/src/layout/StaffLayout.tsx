@@ -360,7 +360,7 @@ function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSele
           <div className="topbar-left">
             <span className="topbar-brand">Atelier</span>
             <span className="topbar-title">{topTitle}</span>
-            {branchContext && onSelectBranch && (
+            {branchContext && onSelectBranch && pathname !== '/chi-nhanh' && !pathname.startsWith('/chi-nhanh/') && (
               <BranchPill
                 owner={owner}
                 branches={branchContext.branches}
@@ -484,7 +484,7 @@ function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSele
       {!user.mustChangePassword && (
         branchContext?.selectedBranch
           ? <Notifier key={branchContext.selectedBranch.id} branchId={branchContext.selectedBranch.id} />
-          : user.role !== 'OWNER' && user.role !== 'RECEPTIONIST'
+          : user.role !== 'OWNER' && user.role !== 'BRANCH_MANAGER' && user.role !== 'RECEPTIONIST'
             ? <Notifier />
             : null
       )}
@@ -505,7 +505,7 @@ function BranchShell({ owner, accountId, theme, onToggleTheme }: Props & { owner
   const load = useLoad(async () => {
     if (owner) return api<Branch[]>('/branches/all');
     const { branch } = await api<{ branch: Branch | null }>('/employees/me');
-    if (!branch) throw new Error('Tài khoản lễ tân chưa được phân công chi nhánh.');
+    if (!branch) throw new Error('Tài khoản chưa được phân công chi nhánh.');
     return [branch];
   });
   const branches = load.data ?? [];
@@ -547,7 +547,7 @@ function BranchShell({ owner, accountId, theme, onToggleTheme }: Props & { owner
 export function StaffLayout({ theme, onToggleTheme }: Props) {
   const { user } = useAuth();
   if (!user) return null;
-  if (!user.mustChangePassword && (user.role === 'OWNER' || user.role === 'RECEPTIONIST')) {
+  if (!user.mustChangePassword && (user.role === 'OWNER' || user.role === 'BRANCH_MANAGER' || user.role === 'RECEPTIONIST')) {
     return (
       <BranchShell
         key={`${user.accountId}:${user.role}`}

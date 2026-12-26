@@ -47,14 +47,14 @@ import { MyShifts } from './pages/stylist/MyShifts';
 import { QuickScanCheckinPage } from './pages/stylist/QuickScanCheckinPage';
 import { MyCommission } from './pages/stylist/MyCommission';
 
-const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
-const DESK: Role[] = ['OWNER', 'RECEPTIONIST'];
+const ALL_STAFF: Role[] = ['OWNER', 'DEV', 'BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const DESK: Role[] = ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 const OWNER: Role[] = ['OWNER'];
 const SYSTEM: Role[] = ['OWNER', 'DEV'];
-const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'RECEPTIONIST'];
+const SYSTEM_DESK: Role[] = ['OWNER', 'DEV', 'BRANCH_MANAGER', 'RECEPTIONIST'];
 const CRAFT: Role[] = ['STYLIST', 'ASSISTANT'];
-const PAID: Role[] = ['RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
-const CONSULT: Role[] = ['OWNER', 'RECEPTIONIST', 'STYLIST'];
+const PAID: Role[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST', 'ASSISTANT'];
+const CONSULT: Role[] = ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'STYLIST'];
 
 /** Bảo vệ route: chưa đăng nhập → /dang-nhap; sai vai trò → 403 Forbidden. */
 function Guard({ roles, children }: { roles: Role[]; children: ReactElement }) {

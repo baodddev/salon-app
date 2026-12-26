@@ -15,6 +15,7 @@ export interface InvoiceDetailState {
   adjAmount: string;
   packageId: number | null;
   voucherCode: string;
+  redeemPoints: string;
 }
 
 export const INITIAL_INVOICE_DETAIL_STATE: InvoiceDetailState = {
@@ -30,6 +31,7 @@ export const INITIAL_INVOICE_DETAIL_STATE: InvoiceDetailState = {
   adjAmount: '',
   packageId: null,
   voucherCode: '',
+  redeemPoints: '',
 };
 
 export type InvoiceDetailAction =
@@ -38,7 +40,8 @@ export type InvoiceDetailAction =
   | { type: 'RESET_PAYMENT' }
   | { type: 'RESET_ADJUSTMENT' }
   | { type: 'RESET_PACKAGE' }
-  | { type: 'RESET_VOUCHER' };
+  | { type: 'RESET_VOUCHER' }
+  | { type: 'RESET_REDEEM' };
 
 export function invoiceDetailReducer(
   state: InvoiceDetailState,
@@ -57,5 +60,7 @@ export function invoiceDetailReducer(
       return { ...state, packageId: null };
     case 'RESET_VOUCHER':
       return { ...state, voucherCode: '' };
+    case 'RESET_REDEEM':
+      return { ...state, redeemPoints: '' };
   }
 }

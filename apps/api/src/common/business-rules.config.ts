@@ -53,8 +53,8 @@ export class BusinessRulesConfig {
     this.reminderWebhookUrl = config.get('REMINDER_WEBHOOK_URL') || null;
     this.reminderWebhookToken = config.get('REMINDER_WEBHOOK_TOKEN') || null;
     this.salonName = config.get('SALON_NAME', 'Atelier Luxury Haircare');
-    this.hotline = config.get('SALON_HOTLINE', '[SỐ HOTLINE]');
-    this.address = config.get('SALON_ADDRESS', '[ĐỊA CHỈ SALON]');
+    this.hotline = config.get('SALON_HOTLINE', '028 3822 1111');
+    this.address = config.get('SALON_ADDRESS', '12 Nguyễn Huệ, Quận 1, TP.HCM');
     this.allowNegativeStock = String(config.get('ALLOW_NEGATIVE_STOCK', 'false')) === 'true';
     this.discountApprovalThreshold = num('DISCOUNT_APPROVAL_THRESHOLD', 200_000, { min: 0 });
     this.discountApprovalPercent = num('DISCOUNT_APPROVAL_PERCENT', 0.2, { min: 0 });
