@@ -61,25 +61,30 @@ export class WalkInQueueService {
 
   /** Gọi khách vào: khóa/chiếm nguyên tử để tránh bấm 2 lần tạo 2 phiên; lỗi khả dụng thì trả lại WAITING. */
   async call(id: number, user: AuthUser) {
-    const [claimed]: {
-      id: number;
-      name: string;
-      phone: string | null;
-      serviceIds: string;
-      stylistId: number | null;
-      branchId: number | null;
-    }[] = await this.ds.query(
+    // TypeORM + pg driver trả [rows, rowCount] cho câu UPDATE ... RETURNING.
+    const [rows]: [
+      {
+        id: number;
+        name: string;
+        phone: string | null;
+        serviceIds: string | number[];
+        stylistId: number | null;
+        branchId: number | null;
+      }[],
+      number,
+    ] = await this.ds.query(
       `UPDATE walk_in_queue SET status = 'SERVED', "updatedAt" = now()
        WHERE id = $1 AND status = 'WAITING'
        RETURNING id, name, phone, "serviceIds", "stylistId", "branchId"`,
       [id],
     );
+    const claimed = rows[0];
     if (!claimed) throw new NotFoundException('Khách không còn trong hàng chờ');
     try {
       assertBranch(user, claimed.branchId);
-      const serviceIds: number[] = Array.isArray(claimed.serviceIds)
-        ? claimed.serviceIds.map(Number)
-        : String(claimed.serviceIds).split(',').filter(Boolean).map(Number);
+      const parsed: unknown =
+        typeof claimed.serviceIds === 'string' ? JSON.parse(claimed.serviceIds) : claimed.serviceIds;
+      const serviceIds: number[] = Array.isArray(parsed) ? parsed.map(Number) : [];
       const session = await this.appointments.walkIn(
         {
           serviceIds,
@@ -102,11 +107,12 @@ export class WalkInQueueService {
     const e = await this.ds.manager.findOneBy(WalkInQueueEntry, { id });
     if (!e || e.status !== QueueStatus.WAITING) throw new NotFoundException('Khách không còn trong hàng chờ');
     assertBranch(user, e.branch?.id);
-    const [updated] = await this.ds.query(
+    // TypeORM + pg driver trả [rows, rowCount] cho câu UPDATE ... RETURNING.
+    const [updatedRows]: [{ id: number }[], number] = await this.ds.query(
       `UPDATE walk_in_queue SET status = 'CANCELLED', "updatedAt" = now() WHERE id = $1 AND status = 'WAITING' RETURNING id`,
       [id],
     );
-    if (!updated) throw new NotFoundException('Khách không còn trong hàng chờ');
+    if (!updatedRows.length) throw new NotFoundException('Khách không còn trong hàng chờ');
     await this.audit.log(user, 'QUEUE_CANCEL', 'WalkInQueueEntry', e.id, `Bỏ khỏi hàng chờ: ${e.name}`);
   }
 }
