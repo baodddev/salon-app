@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Global, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
-import { ApiTags, PartialType } from '@nestjs/swagger';
+import { ApiTags } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { DataSource, EntityManager } from 'typeorm';
 import { Branch, BranchStatus } from './branch.entity';

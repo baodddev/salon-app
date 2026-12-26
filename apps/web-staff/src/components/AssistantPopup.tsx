@@ -318,7 +318,7 @@ export function AssistantPopup({ branchId, branchName }: { branchId?: number | n
       setMessages((prev) => [
         ...prev.map((m) =>
           m.id === msgId
-            ? { ...m, doneMap: { ...(m.doneMap ?? {}), [eKey]: { actionType, label: doneLabelFor(actionType) } } }
+            ? { ...m, doneMap: { ...m.doneMap, [eKey]: { actionType, label: doneLabelFor(actionType) } } }
             : m,
         ),
         { id: `c-${Date.now()}`, role: 'assistant', text: res.reply, response: res },

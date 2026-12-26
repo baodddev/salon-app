@@ -24,7 +24,6 @@ import {
   isValidVnDate,
   mergeBookingDraft,
   parseCustomerMessage,
-  scoreServicesForConsultation,
 } from './customer-assistant.engine';
 import {
   CustomerAssistantLimiter,
@@ -48,7 +47,6 @@ import {
   CustomerAssistantConfirmDto,
   CustomerAssistantQueryDto,
   CustomerAssistantResponse,
-  CustomerCardRow,
   CustomerSseEvent,
 } from './customer-assistant.types';
 
@@ -83,7 +81,6 @@ const APPT_STATUS_LABEL: Record<ChatLanguage, Record<string, string>> = {
 
 @Injectable()
 export class CustomerAssistantService {
-  private readonly logger = new Logger('CustomerAssistant');
   private readonly limiter: CustomerAssistantLimiter;
   private readonly tokens: CustomerActionTokenService;
   private readonly intentRegistry = new CustomerIntentRegistry();

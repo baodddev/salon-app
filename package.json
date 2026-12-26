@@ -9,6 +9,7 @@
     "stop": "bash scripts/stop.sh",
     "build": "npm --prefix apps/api run build && npm --prefix apps/web-customer run build && npm --prefix apps/web-staff run build",
     "test": "npm --prefix apps/api test",
+    "test:e2e": "e2e run tests/customer.e2e.ts --target customer && e2e run tests/staff.e2e.ts --target staff",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose stop",
     "db:seed": "npm --prefix apps/api run seed",

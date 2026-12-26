@@ -3,7 +3,7 @@ import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { ArrayNotEmpty, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min, NotEquals, ValidateIf, ValidateNested } from 'class-validator';
-import { DataSource, Like } from 'typeorm';
+import { DataSource } from 'typeorm';
 import { InventoryTransaction, Product, Supplier } from './inventory.entities';
 import { applyTransfer } from './transfer';
 import { weightedAverageCost } from '../billing/accounting-helpers';

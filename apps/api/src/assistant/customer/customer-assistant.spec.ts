@@ -444,7 +444,7 @@ describe('CustomerAssistant red-team & unit suite', () => {
       },
     ]);
     expect(safeCards?.[0].rows[0]).toEqual({ label: 'Cắt tóc', value: '100.000 ₫', tone: 'info' });
-    expect((safeCards?.[0].rows[0] as any).actions).toBeUndefined();
+    expect((safeCards?.[0]?.rows[0] as any).actions).toBeUndefined();
 
     const rules = {
       cancelLockHours: 2,
