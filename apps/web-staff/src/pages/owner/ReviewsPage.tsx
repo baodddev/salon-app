@@ -16,8 +16,10 @@ export function ReviewsPage() {
   const act = useAction();
   const rows = list.data ?? [];
 
-  async function hideReview(id: number) {
-    const ok = await act.run(() => api(`/reviews/${id}/hide`, { method: 'PATCH' }), 'Đã ẩn đánh giá.');
+  async function setHidden(id: number, hidden: boolean) {
+    const endpoint = hidden ? 'hide' : 'unhide';
+    const message = hidden ? 'Đã ẩn đánh giá.' : 'Đã hiển thị lại đánh giá.';
+    const ok = await act.run(() => api(`/reviews/${id}/${endpoint}`, { method: 'PATCH' }), message);
     if (ok !== undefined) await list.reload();
   }
 
@@ -60,12 +62,21 @@ export function ReviewsPage() {
                     </span>
                   </td>
                   <td>
-                    {!r.hidden && (
+                    {r.hidden ? (
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
                         disabled={act.busy}
-                        onClick={() => void hideReview(r.id)}
+                        onClick={() => void setHidden(r.id, false)}
+                      >
+                        Hiển thị lại
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn btn-outline btn-sm"
+                        disabled={act.busy}
+                        onClick={() => void setHidden(r.id, true)}
                       >
                         Ẩn
                       </button>

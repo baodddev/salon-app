@@ -1,12 +1,33 @@
 import { FormEvent, useState } from 'react';
 import { api } from '@salon/shared/api';
-import { date, vnd } from '@salon/shared/format';
+import { date, todayVN, vnd } from '@salon/shared/format';
 import { useAction, useLoad } from '../../lib/util';
+import { useServices } from '../../lib/data';
 import { useStaffBranch } from '../../layout/StaffLayout';
-import type { Promotion } from '../../lib/types';
+import type { Promotion, Service } from '../../lib/types';
 import { Modal } from '../../components/Overlay';
-import { ErrorAlert, Field, Loading, PageHead } from '../../components/ui';
+import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead, Section } from '../../components/ui';
 import { DatePicker } from '../../components/DatePicker';
+
+interface PackageRow {
+  id: number;
+  name: string;
+  service: Service;
+  sessions: number;
+  price: number;
+  validDays: number;
+  active: boolean;
+}
+
+interface VoucherRow {
+  id: number;
+  code: string;
+  value: number;
+  expiresOn: string;
+  note: string | null;
+  active: boolean;
+  invoiceId: number | null;
+}
 
 export function PromotionsPage() {
   const list = useLoad(() => api<Promotion[]>('/promotions'));
@@ -37,7 +58,146 @@ export function PromotionsPage() {
         </div>
       )}
       {editing && <PromoForm p={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onDone={() => { setEditing(null); list.reload(); }} />}
+      <PackagesSection />
+      <VouchersSection />
     </div>
+  );
+}
+
+function PackagesSection() {
+  const list = useLoad(() => api<PackageRow[]>('/packages'));
+  const services = useServices(true);
+  const [editing, setEditing] = useState<PackageRow | 'new' | null>(null);
+  return (
+    <Section title="Gói dịch vụ trả trước" actions={<button type="button" className="btn btn-gold btn-sm" onClick={() => setEditing('new')}>+ Thêm gói</button>}>
+      <ErrorAlert error={list.error} />
+      {list.loading && !list.data ? <Loading /> : !(list.data ?? []).length ? <Empty>Chưa có gói dịch vụ nào.</Empty> : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Tên gói</th><th>Dịch vụ</th><th className="num">Số lần</th><th className="num">Giá</th><th className="num">Hạn (ngày)</th><th>Trạng thái</th><th><span className="sr-only">Sửa</span></th></tr></thead>
+            <tbody>
+              {(list.data ?? []).map((p) => (
+                <tr key={p.id}>
+                  <td>{p.name}</td>
+                  <td className="small">{p.service?.name ?? '—'}</td>
+                  <td className="num">{p.sessions}</td>
+                  <td className="num">{vnd(p.price)}</td>
+                  <td className="num">{p.validDays}</td>
+                  <td>{p.active ? <span className="badge ok">Đang bán</span> : <span className="badge neutral">Ngừng bán</span>}</td>
+                  <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(p)}>Sửa</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {editing && <PackageForm p={editing === 'new' ? null : editing} services={services.data ?? []} onClose={() => setEditing(null)} onDone={() => { setEditing(null); list.reload(); }} />}
+    </Section>
+  );
+}
+
+function PackageForm({ p, services, onClose, onDone }: { p: PackageRow | null; services: Service[]; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({
+    name: p?.name ?? '',
+    serviceId: p?.service?.id ?? services[0]?.id ?? 0,
+    sessions: p?.sessions ?? 5,
+    price: p?.price ?? 0,
+    validDays: p?.validDays ?? 180,
+    active: p?.active ?? true,
+  });
+  const act = useAction();
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!f.name.trim()) return act.setError('Nhập tên gói dịch vụ');
+    if (!f.serviceId) return act.setError('Chọn dịch vụ áp dụng');
+    const r = await act.run(() => (p ? api(`/packages/${p.id}`, { method: 'PATCH', body: f }) : api('/packages', { body: f })));
+    if (r) onDone();
+  }
+  return (
+    <Modal title={p ? `Sửa gói "${p.name}"` : 'Thêm gói dịch vụ'} onClose={onClose} footer={<><button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button><button type="submit" form="pkg-form" className="btn btn-gold" disabled={act.busy}>Lưu</button></>}>
+      <form id="pkg-form" className="stack" onSubmit={submit}>
+        <Field label="Tên gói"><input className="input" required maxLength={120} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+        <div className="form-grid">
+          <Field label="Dịch vụ">
+            <select className="input" value={f.serviceId} onChange={(e) => setF({ ...f, serviceId: Number(e.target.value) })}>
+              <option value={0}>Chọn dịch vụ</option>
+              {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Số lần"><input className="input" type="number" min={1} value={f.sessions} onChange={(e) => setF({ ...f, sessions: Number(e.target.value) })} /></Field>
+          <Field label="Giá bán (₫)"><input className="input" type="number" min={0} step={1000} value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} /></Field>
+          <Field label="Hạn dùng (ngày)"><input className="input" type="number" min={1} max={3650} value={f.validDays} onChange={(e) => setF({ ...f, validDays: Number(e.target.value) })} /></Field>
+        </div>
+        <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Đang bán</span></label>
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
+  );
+}
+
+function VouchersSection() {
+  const list = useLoad(() => api<VoucherRow[]>('/vouchers'));
+  const [creating, setCreating] = useState(false);
+  const [value, setValue] = useState(100000);
+  const [expiresOn, setExpiresOn] = useState(todayVN());
+  const [note, setNote] = useState('');
+  const act = useAction();
+
+  async function issue(e: FormEvent) {
+    e.preventDefault();
+    if (value < 1000) return act.setError('Mệnh giá tối thiểu 1.000 ₫');
+    const r = await act.run(() => api<VoucherRow>('/vouchers', { body: { value, expiresOn, note: note.trim() || undefined } }), (v) => `Đã phát hành voucher ${v.code}.`);
+    if (r) { setCreating(false); setNote(''); list.reload(); }
+  }
+
+  async function cancelVoucher(v: VoucherRow) {
+    if (!window.confirm(`Vô hiệu hóa voucher ${v.code}?`)) return;
+    const r = await act.run(() => api(`/vouchers/${v.id}/cancel`, { method: 'PATCH' }), `Đã vô hiệu hóa voucher ${v.code}.`);
+    if (r) list.reload();
+  }
+
+  return (
+    <Section title="Voucher quà tặng" actions={<button type="button" className="btn btn-gold btn-sm" onClick={() => setCreating(true)}>+ Phát hành voucher</button>}>
+      <ErrorAlert error={act.error ?? list.error} />
+      <OkAlert message={act.message} />
+      {list.loading && !list.data ? <Loading /> : !(list.data ?? []).length ? <Empty>Chưa có voucher nào.</Empty> : (
+        <div className="table-wrap">
+          <table className="table">
+            <thead><tr><th>Mã</th><th className="num">Mệnh giá</th><th>Hạn dùng</th><th>Ghi chú</th><th>Trạng thái</th><th><span className="sr-only">Thao tác</span></th></tr></thead>
+            <tbody>
+              {(list.data ?? []).map((v) => (
+                <tr key={v.id}>
+                  <td className="small"><strong>{v.code}</strong></td>
+                  <td className="num">{vnd(v.value)}</td>
+                  <td className="small">{date(v.expiresOn)}</td>
+                  <td className="small muted">{v.note ?? '—'}</td>
+                  <td>
+                    {v.invoiceId ? <span className="badge info">Đã dùng</span> : !v.active ? <span className="badge neutral">Đã hủy</span> : <span className="badge ok">Còn hiệu lực</span>}
+                  </td>
+                  <td>
+                    {v.active && !v.invoiceId && (
+                      <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => void cancelVoucher(v)}>Hủy</button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {creating && (
+        <Modal title="Phát hành voucher" onClose={() => setCreating(false)} footer={<><button type="button" className="btn btn-outline" onClick={() => setCreating(false)}>Hủy bỏ</button><button type="submit" form="voucher-form" className="btn btn-gold" disabled={act.busy}>Phát hành</button></>}>
+          <form id="voucher-form" className="stack" onSubmit={issue}>
+            <div className="form-grid">
+              <Field label="Mệnh giá (₫)"><input className="input" type="number" min={1000} step={1000} required value={value} onChange={(e) => setValue(Number(e.target.value))} /></Field>
+              <Field label="Hạn dùng"><DatePicker min={todayVN()} value={expiresOn} onChange={setExpiresOn} /></Field>
+            </div>
+            <Field label="Ghi chú"><input className="input" maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} /></Field>
+            <ErrorAlert error={act.error} />
+          </form>
+        </Modal>
+      )}
+    </Section>
   );
 }
 

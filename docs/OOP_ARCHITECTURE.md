@@ -253,8 +253,8 @@ sequenceDiagram
 
 1. **ADR-01 — Composition thay vì Inheritance cho `UserAccount`:**
    `UserAccount` giữ liên kết `customer` hoặc `employee` thay vì ép phân cấp SQL `Person -> Customer/Employee` để tránh join nặng và đa bảng phức tạp trong TypeORM. Bất biến XOR được cưỡng chế bằng `UserAccount.assertValidLink()` tại mọi điểm tạo tài khoản trong `AuthService`.
-2. **ADR-02 — Strategy + Decorator + Specification cho Billing:**
-   Tách `CommissionStrategy` (`FixedTask`, `PercentSplit`) + `applyPersonalRateOverlay` và `PromotionSpecification` + `DiscountStrategy` để thêm chính sách hoa hồng / khuyến mãi mới mà không sửa engine lõi (OCP).
+2. **ADR-02 — Strategy + Post-processing Overlay + Specification cho Billing:**
+   Tách `CommissionStrategy` (`FixedTask`, `PercentSplit`) + hàm overlay tỷ lệ cá nhân `applyPersonalRateOverlay` và `PromotionSpecification` + `DiscountStrategy` để thêm chính sách hoa hồng / khuyến mãi mới mà không sửa engine lõi (OCP).
 3. **ADR-03 — Least-Privilege DI cho `CustomerAssistantModule`:**
    Trợ lý khách hàng chỉ import `Appointments`, `Catalog`, `Branches`, `Loyalty`, `Customers` — tuyệt đối không import `Reports`, `Inventory`, `Employees`, `Billing`, `Payroll`, `Operations`. `CustomerAssistantLimiter` và `CustomerActionTokenService` được cấp qua `useFactory` provider của Nest DI.
 4. **ADR-04 — Single Source of Truth + Contract Tests (BE ↔ FE):**
@@ -266,10 +266,10 @@ sequenceDiagram
 |---|---|
 | Value Object | `Money` (`Invoice`, `CommissionCalculator`), `TimeRange` (`AvailabilityEngine`), `PhoneNumber` (`AuthService`) |
 | Strategy | `CommissionStrategy`, `DiscountStrategy`, `NotificationChannel` |
-| Decorator / Overlay | `applyPersonalRateOverlay` (`commission.strategies.ts`) |
+| Rate Overlay (Helper Function) | `applyPersonalRateOverlay` (`commission.strategies.ts`) |
 | Specification | `AllOfPromotionSpec`, `ActiveDateSpec`, `MemberOnlySpec`, `FirstVisitSpec` |
 | Command / Handler Registry | `CustomerIntentRegistry` (`ServiceInfo`, `BranchInfo`, `PolicyInfo`, `StylistInfo`, `Consult`) |
-| State Transition Table | `Appointment`, `Invoice`, `ServiceSession`, `Complaint`, `Equipment` |
+| State Transition Table | `Invoice.transitionTo()`, `ServiceSession.transitionTo()`, `Complaint.transitionTo()`, `Equipment.transitionTo()`, `Appointment.transitionTo()` (một số nhánh hoàn tác/đổi lịch đặc biệt xử lý riêng: hủy hóa đơn đã thanh toán hoàn `COMPLETED → IN_SERVICE`, khách tự đổi lịch về `BOOKED`, dời giờ muộn về `CONFIRMED`) |
 | Observer / Pub-Sub | `DeskEvents` (Socket.IO `desk.changed`, `desk.handoff`) |
 | State Machine (Frontend) | `booking-machine.ts`, `invoice-detail-state.ts` |
-| Chain of Responsibility | `AuthGuard`, `CustomerStrictAuthGuard` |
+| NestJS Auth Guards | `AuthGuard`, `CustomerStrictAuthGuard` |

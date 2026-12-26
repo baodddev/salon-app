@@ -280,8 +280,11 @@ export class CatalogController {
   }
 
   @Public() @Get('closed-days')
-  closedDays(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
-    return this.catalog.listClosedDays(true, branchId ?? null);
+  closedDays(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+    @Query('includePast') includePast?: string,
+  ) {
+    return this.catalog.listClosedDays(includePast !== 'true', branchId ?? null);
   }
 
   @Roles(Role.OWNER) @Post('closed-days')

@@ -292,6 +292,16 @@ export class BillingController {
   issueVoucher(@Body() dto: VoucherDto, @CurrentUser() u: AuthUser) {
     return this.prepaid.issueVoucher(dto, u);
   }
+
+  @Roles(Role.OWNER) @Patch('vouchers/:id/cancel')
+  cancelVoucher(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
+    return this.prepaid.cancelVoucher(id, u);
+  }
+
+  @Roles(...DESK) @Get('customers/:customerId/packages')
+  customerPackages(@Param('customerId', ParseIntPipe) customerId: number) {
+    return this.prepaid.listCustomerPackages(customerId);
+  }
 }
 
 @Module({

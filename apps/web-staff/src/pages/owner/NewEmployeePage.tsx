@@ -5,6 +5,7 @@ import { todayVN } from '@salon/shared/format';
 import { PASSWORD_HINT, passwordError } from '../../lib/password';
 import { addDays, errMsg } from '../../lib/util';
 import { useServices } from '../../lib/data';
+import { useStaffBranch } from '../../layout/StaffLayout';
 import type { Employee, Position } from '../../lib/types';
 import { CredentialBox } from '../../components/CredentialsDialog';
 import { PasswordInput } from '../../components/PasswordInput';
@@ -27,6 +28,7 @@ interface Result {
 
 /** Thêm nhân viên & tạo tài khoản (2 bước). */
 export function NewEmployeePage() {
+  const { selectedBranch } = useStaffBranch();
   const services = useServices(true);
   const [step, setStep] = useState<1 | 2>(1);
   const [f, setF] = useState({ fullName: '', phone: '', position: 'STYLIST' as Position, level: '', bio: '', baseSalary: 0, publicProfile: true, skillIds: [] as number[] });
@@ -65,7 +67,7 @@ export function NewEmployeePage() {
     let emp: Employee;
     try {
       emp = await api<Employee>('/employees', {
-        body: { fullName: f.fullName.trim(), phone: f.phone.trim() || undefined, position: f.position, level: f.level || undefined, bio: f.bio || undefined, baseSalary: f.baseSalary, publicProfile: f.publicProfile, skillIds: craft ? f.skillIds : [] },
+        body: { fullName: f.fullName.trim(), phone: f.phone.trim() || undefined, position: f.position, level: f.level || undefined, bio: f.bio || undefined, baseSalary: f.baseSalary, publicProfile: f.publicProfile, skillIds: craft ? f.skillIds : [], branchId: selectedBranch?.id },
       });
     } catch (err) {
       setError(errMsg(err));

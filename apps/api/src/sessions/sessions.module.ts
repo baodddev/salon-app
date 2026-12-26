@@ -172,7 +172,7 @@ export class SessionsService {
       const s = await this.get(id, m);
       this.assertParticipant(s, user);
       if (s.status !== SessionStatus.OPEN) throw new BusinessRuleError('LIFECYCLE', 'Phiên đã bắt đầu hoặc đã kết thúc');
-      s.status = SessionStatus.IN_SERVICE;
+      s.transitionTo(SessionStatus.IN_SERVICE);
       s.startedAt = new Date();
       await m.save(s);
       await this.setAppointmentStatus(m, s, AppointmentStatus.IN_SERVICE);
@@ -331,7 +331,7 @@ export class SessionsService {
       if (!s.isEditable()) throw new BusinessRuleError('LIFECYCLE', 'Chỉ hủy được phiên chưa hoàn tất');
       const [inv]: { code: string }[] = await m.query(`SELECT code FROM invoices WHERE "sessionId" = $1 AND status <> 'CANCELLED' LIMIT 1`, [id]);
       if (inv) throw new BusinessRuleError('LIFECYCLE', `Phiên đã có hóa đơn ${inv.code} — hủy hóa đơn trước`);
-      s.status = SessionStatus.CANCELLED;
+      s.transitionTo(SessionStatus.CANCELLED);
       await m.save(s);
       let note = '';
       if (s.appointment) {
@@ -363,7 +363,7 @@ export class SessionsService {
         i.status = SessionItemStatus.CONFIRMED;
         i.assignments.forEach((a) => (a.performedAt = null));
       }
-      s.status = SessionStatus.IN_SERVICE;
+      s.transitionTo(SessionStatus.IN_SERVICE);
       s.finishedAt = null;
       await m.save(s);
       await this.audit.log(user, 'SESSION_REOPEN', 'ServiceSession', id, `Mở lại phiên ${s.code} để chỉnh sửa`, null, null, m);
@@ -415,7 +415,7 @@ export class SessionsService {
         i.status = SessionItemStatus.DONE;
         i.assignments.forEach((a) => (a.performedAt = now));
       }
-      s.status = SessionStatus.AWAITING_PAYMENT;
+      s.transitionTo(SessionStatus.AWAITING_PAYMENT);
       s.finishedAt = now;
       await m.save(s);
       return this.get(id, m);

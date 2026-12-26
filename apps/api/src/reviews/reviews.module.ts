@@ -5,6 +5,7 @@ import { IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validato
 import { BaseEntity } from '../common/base.entity';
 import { AuthUser, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { InvoiceItemType, InvoiceStatus, Role } from '../common/enums';
+import { AuditService } from '../common/shared.services';
 import { Invoice } from '../billing/billing.entities';
 import { Employee } from '../employees/employee.entities';
 
@@ -28,7 +29,7 @@ function billedAssignments(invoice: Invoice) {
 }
 @Injectable()
 export class ReviewsService {
-  constructor(@InjectDataSource() private readonly ds: DataSource) {}
+  constructor(@InjectDataSource() private readonly ds: DataSource, private readonly audit: AuditService) {}
   async eligible(customerId: number) {
     if (!customerId) return [];
     const invoices = await this.ds.getRepository(Invoice).find({ where: { customer: { id: customerId }, status: InvoiceStatus.PAID }, order: { id: 'DESC' } });
@@ -64,9 +65,16 @@ export class ReviewsService {
     const reviews = await this.ds.getRepository(Review).find({ relations: { invoice: true }, order: { id: 'DESC' } });
     return reviews.map(r => ({ id: r.id, stylist: r.stylist.fullName, invoice: r.invoice.code, rating: r.rating, comment: r.comment, hidden: r.hidden, createdAt: r.createdAt }));
   }
-  async hide(id: number) {
+  async hide(id: number, user?: AuthUser) {
     const result = await this.ds.getRepository(Review).update(id, { hidden: true });
     if (!result.affected) throw new NotFoundException('Không tìm thấy đánh giá');
+    if (user) await this.audit.log(user, 'REVIEW_HIDE', 'Review', id, `Ẩn đánh giá #${id}`, null, { hidden: true });
+    return { ok: true };
+  }
+  async unhide(id: number, user?: AuthUser) {
+    const result = await this.ds.getRepository(Review).update(id, { hidden: false });
+    if (!result.affected) throw new NotFoundException('Không tìm thấy đánh giá');
+    if (user) await this.audit.log(user, 'REVIEW_UNHIDE', 'Review', id, `Hiển thị lại đánh giá #${id}`, null, { hidden: false });
     return { ok: true };
   }
 }
@@ -76,7 +84,8 @@ export class ReviewsController {
   @Roles(Role.CUSTOMER) @Get('eligible') eligible(@CurrentUser() u: AuthUser) { return this.service.eligible(u.customerId!); }
   @Roles(Role.CUSTOMER) @Post() create(@CurrentUser() u: AuthUser, @Body() dto: CreateReviewDto) { return this.service.create(u.customerId!, dto); }
   @Roles(Role.OWNER) @Get('manage') all() { return this.service.all(); }
-  @Roles(Role.OWNER) @Patch(':id/hide') hide(@Param('id', ParseIntPipe) id: number) { return this.service.hide(id); }
+  @Roles(Role.OWNER) @Patch(':id/hide') hide(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) { return this.service.hide(id, u); }
+  @Roles(Role.OWNER) @Patch(':id/unhide') unhide(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) { return this.service.unhide(id, u); }
   @Public() @Get('stylist/:id') publicFor(@Param('id', ParseIntPipe) id: number) { return this.service.publicFor(id); }
 }
 @Module({ imports: [TypeOrmModule.forFeature([Review])], providers: [ReviewsService], controllers: [ReviewsController] })

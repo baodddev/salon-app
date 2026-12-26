@@ -102,8 +102,15 @@ export function MyShifts() {
   const mon = mondayOf(todayVN());
   const shifts = useLoad(() => api<Shift[]>('/shifts/mine', { query: { from: mon, to: addDays(mon, 13) } }));
   const leaves = useLoad(() => api<LeaveRequest[]>('/leave-requests/mine'));
+  const leaveAct = useAction();
   const list = shifts.data ?? [];
   const hours = list.filter((s) => s.status === 'SCHEDULED').reduce((t, s) => t + (Number(s.endTime.slice(0, 2)) * 60 + Number(s.endTime.slice(3)) - Number(s.startTime.slice(0, 2)) * 60 - Number(s.startTime.slice(3))) / 60, 0);
+
+  async function cancelLeave(id: number) {
+    if (!window.confirm('Hủy đơn xin nghỉ đang chờ duyệt này?')) return;
+    const r = await leaveAct.run(() => api(`/leave-requests/${id}`, { method: 'DELETE' }), 'Đã hủy đơn xin nghỉ.');
+    if (r !== undefined) leaves.reload();
+  }
   return (
     <div className="page stack">
       <PageHead eyebrow={`${list.filter((s) => s.status === 'SCHEDULED').length} ca · ${hours} giờ trong 2 tuần`} title="Ca làm việc" />
@@ -121,11 +128,18 @@ export function MyShifts() {
       {(leaves.data ?? []).length > 0 && (
         <section className="card stack">
           <h2 className="section-title">Yêu cầu nghỉ của tôi</h2>
-          <ul className="small" style={{ margin: 0 }}>
+          <ErrorAlert error={leaveAct.error} />
+          <OkAlert message={leaveAct.message} />
+          <ul className="small stack" style={{ margin: 0, paddingLeft: 18 }}>
             {(leaves.data ?? []).slice(0, 10).map((r) => (
               <li key={r.id}>
                 {shortDay(r.date)} {r.fromTime}–{r.toTime} <StatusBadge map={LEAVE_STATUS} value={r.status} />
-                {r.handledNote && <span className="muted"> — {r.handledNote}</span>}
+                {r.handledNote && <span className="muted"> — {r.handledNote}</span>}{' '}
+                {r.status === 'PENDING' && (
+                  <button type="button" className="btn btn-outline btn-sm" disabled={leaveAct.busy} onClick={() => void cancelLeave(r.id)}>
+                    Hủy đơn
+                  </button>
+                )}
               </li>
             ))}
           </ul>
