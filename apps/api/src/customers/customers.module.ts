@@ -320,7 +320,7 @@ export class CustomersController {
 
   @Roles(Role.CUSTOMER) @Patch('me')
   updateMe(@CurrentUser() u: AuthUser, @Body() dto: UpdateMeDto) {
-    return this.svc.update(u.customerId!, dto);
+    return this.svc.update(u.customerId!, dto, u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST, Role.ASSISTANT) @Get()

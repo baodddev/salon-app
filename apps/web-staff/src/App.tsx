@@ -161,6 +161,7 @@ export function App() {
         <Route path="/quen-mat-khau" element={<ForgotPasswordPage theme={theme} onToggleTheme={toggle} />} />
         <Route path="/man-hinh-quay" element={<Guard roles={DESK}><DeskTabletPage /></Guard>} />
         <Route element={user ? <StaffLayout theme={theme} onToggleTheme={toggle} /> : <Navigate to="/dang-nhap" replace />}>
+          <Route path="/" element={user ? <Navigate to={homeOf(user.role)} replace /> : <Navigate to="/dang-nhap" replace />} />
           {ROUTES.map((r) => (
             <Route key={r.path} path={r.path} element={<Guard roles={r.roles}>{r.el}</Guard>} />
           ))}

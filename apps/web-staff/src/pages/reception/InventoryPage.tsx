@@ -22,6 +22,7 @@ interface TransferLine {
 type Supplier = { id: number; name: string; active: boolean };
 type StockBranch = { id: number; name: string; status: string };
 type Suggestion = { productId: number; consumed30d: number; suggestedQty: number };
+type TransferTx = InventoryTx & { fromBranch?: StockBranch | null; toBranch?: StockBranch | null };
 
 function SupplierEditor({ suppliers, onDone }: { suppliers: Supplier[]; onDone: () => Promise<unknown> }) {
   const [editing, setEditing] = useState<Supplier | null>(null);
@@ -101,16 +102,19 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
   const query = { branchId };
   const products = useLoad(() => api<Product[]>('/inventory/products', { query }));
   const txs = useLoad(() => api<(InventoryTx & { supplier?: Supplier | null })[]>('/inventory/transactions', { query }));
+  const transfers = useLoad(() => api<TransferTx[]>('/inventory/transfers', { query }));
   const suggestions = useLoad(() => api<{ items: Suggestion[] }>('/inventory/replenishment', { query }));
   const suppliers = useLoad(() => api<Supplier[]>('/inventory/suppliers', { query: { includeInactive: owner } }));
   const [transferOpen, setTransferOpen] = useState(false);
   const [transferMessage, setTransferMessage] = useState<string | null>(null);
+  const [editingProduct, setEditingProduct] = useState<Product | 'new' | null>(null);
   const byProduct = new Map(suggestions.data?.items.map((item) => [item.productId, item]));
   const list = products.data ?? [];
   const low = list.filter((p) => p.active && p.stock <= p.minStock);
   const refresh = () => {
     products.reload();
     txs.reload();
+    transfers.reload();
     suggestions.reload();
   };
 
@@ -118,11 +122,14 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
     <div className="stack">
       <div className="spread">
         <p style={{ margin: 0 }}>{list.length} mặt hàng · {low.length} sắp hết</p>
-        {branch.status === 'ACTIVE' && targetBranches.length > 0 && list.length > 0 && (
-          <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTransferMessage(null); setTransferOpen(true); }}>
-            ⇄ Chuyển kho chi nhánh
-          </button>
-        )}
+        <div className="btn-row">
+          {branch.status === 'ACTIVE' && targetBranches.length > 0 && list.length > 0 && (
+            <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTransferMessage(null); setTransferOpen(true); }}>
+              ⇄ Chuyển kho chi nhánh
+            </button>
+          )}
+          {owner && <button type="button" className="btn btn-gold btn-sm" onClick={() => setEditingProduct('new')}>+ Thêm sản phẩm</button>}
+        </div>
       </div>
       <OkAlert message={transferMessage} />
       <ErrorAlert error={products.error} />
@@ -134,7 +141,7 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
           <table className="table">
             <thead>
               <tr>
-                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Giá vốn BQ</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th><th>Tiêu thụ 30 ngày</th><th>Gợi ý nhập</th>
+                <th>SKU</th><th>Tên</th><th>Loại</th><th className="num">Giá bán</th><th className="num">Giá vốn BQ</th><th className="num">Tồn</th><th className="num">Tối thiểu</th><th>Tình trạng</th><th>Tiêu thụ 30 ngày</th><th>Gợi ý nhập</th>{owner && <th><span className="sr-only">Sửa</span></th>}
               </tr>
             </thead>
             <tbody>
@@ -150,6 +157,7 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
                   <td>{!p.active ? <span className="badge neutral">Ngừng dùng</span> : p.stock <= p.minStock ? <span className="badge warn">Sắp hết</span> : <span className="badge ok">Đủ hàng</span>}</td>
                   <td>{byProduct.has(p.id) ? `${byProduct.get(p.id)!.consumed30d} ${p.unit}` : '—'}</td>
                   <td>{byProduct.has(p.id) ? `${byProduct.get(p.id)!.suggestedQty} ${p.unit}` : '—'}</td>
+                  {owner && <td><button type="button" className="btn btn-outline btn-sm" onClick={() => setEditingProduct(p)}>Sửa</button></td>}
                 </tr>
               ))}
             </tbody>
@@ -192,6 +200,32 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
           </div>
         )}
       </Section>
+      <Section title="Lịch sử chuyển kho">
+        <ErrorAlert error={transfers.error} />
+        {transfers.loading && !transfers.data ? (
+          <Loading />
+        ) : (transfers.data ?? []).length === 0 ? (
+          <p className="muted small">Chưa có phiếu chuyển kho nào.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Thời gian</th><th>Sản phẩm</th><th className="num">SL</th><th>Mã / Ghi chú</th></tr>
+              </thead>
+              <tbody>
+                {(transfers.data ?? []).slice(0, 30).map((t) => (
+                  <tr key={t.id}>
+                    <td className="small">{dateTime(t.createdAt)}</td>
+                    <td>{t.product.name}</td>
+                    <td className="num">{t.quantity > 0 ? `+${t.quantity}` : t.quantity}</td>
+                    <td className="small muted">{[t.reference, t.note].filter(Boolean).join(' · ')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Section>
       {transferOpen && (
         <TransferModal
           fromBranch={branch}
@@ -205,7 +239,59 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
           }}
         />
       )}
+      {editingProduct && (
+        <ProductModal
+          product={editingProduct === 'new' ? null : editingProduct}
+          branchId={branchId}
+          onClose={() => setEditingProduct(null)}
+          onDone={() => { setEditingProduct(null); refresh(); }}
+        />
+      )}
     </div>
+  );
+}
+
+function ProductModal({ product, branchId, onClose, onDone }: { product: Product | null; branchId: number; onClose: () => void; onDone: () => void }) {
+  const [f, setF] = useState({
+    sku: product?.sku ?? '',
+    name: product?.name ?? '',
+    kind: product?.kind ?? 'RETAIL',
+    unit: product?.unit ?? 'chai',
+    price: product?.price ?? 0,
+    minStock: product?.minStock ?? 5,
+    active: product?.active ?? true,
+  });
+  const act = useAction();
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!f.name.trim() || (!product && !f.sku.trim())) return act.setError('Nhập đầy đủ SKU và tên sản phẩm.');
+    const r = await act.run(() => (product
+      ? api(`/inventory/products/${product.id}`, { method: 'PATCH', body: { name: f.name.trim(), unit: f.unit.trim(), price: f.price, minStock: f.minStock, active: f.active } })
+      : api('/inventory/products', { body: { sku: f.sku.trim(), name: f.name.trim(), kind: f.kind, unit: f.unit.trim(), price: f.price, minStock: f.minStock, active: f.active, branchId } })));
+    if (r) onDone();
+  }
+
+  return (
+    <Modal title={product ? `Sửa "${product.name}"` : 'Thêm sản phẩm'} onClose={onClose} footer={<><button type="button" className="btn btn-outline" onClick={onClose}>Hủy bỏ</button><button type="submit" form="product-form" className="btn btn-gold" disabled={act.busy}>Lưu</button></>}>
+      <form id="product-form" className="stack" onSubmit={submit}>
+        <div className="form-grid">
+          <Field label="SKU"><input className="input" required disabled={!!product} maxLength={30} value={f.sku} onChange={(e) => setF({ ...f, sku: e.target.value })} /></Field>
+          <Field label="Tên sản phẩm"><input className="input" required maxLength={160} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+          <Field label="Loại">
+            <select className="input" disabled={!!product} value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value as Product['kind'] })}>
+              <option value="RETAIL">Bán lẻ</option>
+              <option value="MATERIAL">Nguyên liệu</option>
+            </select>
+          </Field>
+          <Field label="Đơn vị"><input className="input" required maxLength={20} value={f.unit} onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
+          <Field label="Giá bán (₫)"><input className="input" type="number" min={0} step={1000} value={f.price} onChange={(e) => setF({ ...f, price: Number(e.target.value) })} /></Field>
+          <Field label="Tồn tối thiểu"><input className="input" type="number" min={0} value={f.minStock} onChange={(e) => setF({ ...f, minStock: Number(e.target.value) })} /></Field>
+        </div>
+        <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /><span>Đang sử dụng</span></label>
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
   );
 }
 

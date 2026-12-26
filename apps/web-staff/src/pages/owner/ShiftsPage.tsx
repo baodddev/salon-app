@@ -20,7 +20,12 @@ function LeaveRequests({ onDone }: { onDone: () => void }) {
   const pending = list.data ?? [];
   if (pending.length === 0) return null;
   async function decide(r: LeaveRequest, verb: 'approve' | 'reject') {
-    const note = verb === 'reject' ? window.prompt('Lý do từ chối (không bắt buộc)') ?? undefined : undefined;
+    let note: string | undefined;
+    if (verb === 'reject') {
+      const input = window.prompt('Lý do từ chối (không bắt buộc)');
+      if (input === null) return;
+      note = input;
+    }
     const res = await act.run(
       () => api<{ rearranged?: unknown[] }>(`/leave-requests/${r.id}/${verb}`, { body: { note: note?.trim() || undefined } }),
       (x) => (verb === 'approve' ? `Đã duyệt nghỉ. ${x.rearranged?.length ?? 0} lịch khách được xếp lại.` : 'Đã từ chối.'),
