@@ -32,11 +32,11 @@ export function BranchCalendarPage() {
     <div className="page stack">
       <PageHead title={branch ? `Lịch theo thợ · ${branchLabel(branch)}` : 'Lịch theo thợ'} sub={shortDay(day)} />
       <div className="toolbar" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'end' }}>
-        <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, -1))}>Ngày trước</button>
+        <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, -1))} aria-label="Ngày trước">‹ Trước</button>
         <Field label="Ngày xem lịch">
           <DatePicker className="date-input" value={day} onChange={(v) => { if (v) setDay(v); }} />
         </Field>
-        <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, 1))}>Ngày sau</button>
+        <button type="button" className="btn btn-outline" onClick={() => setDay(addDays(day, 1))} aria-label="Ngày sau">Sau ›</button>
         <button type="button" className="btn btn-outline" onClick={() => setDay(todayVN())}>Hôm nay</button>
       </div>
       {(!branch || scope.error) && <BranchStatus {...scope} />}

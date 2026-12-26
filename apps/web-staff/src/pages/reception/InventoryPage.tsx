@@ -5,12 +5,18 @@ import { dateTime, vnd } from '@salon/shared/format';
 import { TX_TYPE } from '../../lib/labels';
 import { useAction, useLoad } from '../../lib/util';
 import type { InventoryTx, Product } from '../../lib/types';
+import { Modal } from '../../components/Overlay';
 import { ErrorAlert, Field, Loading, OkAlert, PageHead, Section } from '../../components/ui';
 
 interface Line {
   productId: number | '';
   quantity: number;
   unitCost: number;
+}
+
+interface TransferLine {
+  productId: number | '';
+  quantity: number;
 }
 
 type Supplier = { id: number; name: string; active: boolean };
@@ -64,14 +70,20 @@ export function InventoryPage() {
 
 function InventoryScope({ owner }: { owner: boolean }) {
   const scope = useLoad(async () => {
-    const profile = await api<{ branch?: StockBranch }>('/employees/me');
-    const branches = owner ? await api<StockBranch[]>('/branches/all') : profile.branch ? [profile.branch] : [];
-    return { branches, defaultId: profile.branch?.id };
+    const [profile, activeBranches, ownerBranches] = await Promise.all([
+      api<{ branch?: StockBranch }>('/employees/me'),
+      api<StockBranch[]>('/branches'),
+      owner ? api<StockBranch[]>('/branches/all') : Promise.resolve([] as StockBranch[]),
+    ]);
+    const branches = owner ? ownerBranches : profile.branch ? [profile.branch] : [];
+    return { branches, activeBranches, defaultId: profile.branch?.id };
   });
   const [id, setId] = useState<number>();
   const branches = scope.data?.branches ?? [];
+  const activeBranches = scope.data?.activeBranches ?? [];
   const branch = branches.find((item) => item.id === (id ?? scope.data?.defaultId))
     ?? branches.find((item) => item.status === 'ACTIVE') ?? branches[0];
+  const targetBranches = branch ? activeBranches.filter((item) => item.id !== branch.id && item.status === 'ACTIVE') : [];
   return <div className="page stack">
     <PageHead title="Kho" sub={branch?.name} />
     <ErrorAlert error={scope.error ?? (!scope.loading && !branch ? 'Chưa xác định được chi nhánh kho' : null)} />
@@ -80,17 +92,19 @@ function InventoryScope({ owner }: { owner: boolean }) {
     {owner && branch && <Field label="Chi nhánh kho"><select className="input" value={branch.id} onChange={(e) => setId(Number(e.target.value))}>
       {branches.map((item) => <option key={item.id} value={item.id}>{item.name}{item.status !== 'ACTIVE' ? ' (Ngừng hoạt động)' : ''}</option>)}
     </select></Field>}
-    {branch && <BranchInventory key={branch.id} branch={branch} owner={owner} />}
+    {branch && <BranchInventory key={branch.id} branch={branch} targetBranches={targetBranches} owner={owner} />}
   </div>;
 }
 
-function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolean }) {
+function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranch; targetBranches: StockBranch[]; owner: boolean }) {
   const branchId = branch.id;
   const query = { branchId };
   const products = useLoad(() => api<Product[]>('/inventory/products', { query }));
   const txs = useLoad(() => api<(InventoryTx & { supplier?: Supplier | null })[]>('/inventory/transactions', { query }));
   const suggestions = useLoad(() => api<{ items: Suggestion[] }>('/inventory/replenishment', { query }));
   const suppliers = useLoad(() => api<Supplier[]>('/inventory/suppliers', { query: { includeInactive: owner } }));
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [transferMessage, setTransferMessage] = useState<string | null>(null);
   const byProduct = new Map(suggestions.data?.items.map((item) => [item.productId, item]));
   const list = products.data ?? [];
   const low = list.filter((p) => p.active && p.stock <= p.minStock);
@@ -102,7 +116,15 @@ function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolea
 
   return (
     <div className="stack">
-      <p>{list.length} mặt hàng · {low.length} sắp hết</p>
+      <div className="spread">
+        <p style={{ margin: 0 }}>{list.length} mặt hàng · {low.length} sắp hết</p>
+        {branch.status === 'ACTIVE' && targetBranches.length > 0 && list.length > 0 && (
+          <button type="button" className="btn btn-outline btn-sm" onClick={() => { setTransferMessage(null); setTransferOpen(true); }}>
+            ⇄ Chuyển kho chi nhánh
+          </button>
+        )}
+      </div>
+      <OkAlert message={transferMessage} />
       <ErrorAlert error={products.error} />
       <ErrorAlert error={suggestions.error} />
       {suggestions.error && <button className="btn btn-outline" onClick={suggestions.reload}>Tải lại gợi ý nhập</button>}
@@ -170,6 +192,19 @@ function BranchInventory({ branch, owner }: { branch: StockBranch; owner: boolea
           </div>
         )}
       </Section>
+      {transferOpen && (
+        <TransferModal
+          fromBranch={branch}
+          targetBranches={targetBranches}
+          products={list.filter((p) => p.active)}
+          onClose={() => setTransferOpen(false)}
+          onDone={(ref, toName) => {
+            setTransferOpen(false);
+            setTransferMessage(`Đã tạo phiếu chuyển kho ${ref} sang ${toName}.`);
+            refresh();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -274,5 +309,94 @@ function MovementForm({ products, branchId, onDone }: { products: Product[]; bra
         <div><button type="submit" className="btn btn-gold btn-sm" disabled={act.busy}>Ghi nhận</button></div>
       </form>
     </Section>
+  );
+}
+
+function TransferModal({
+  fromBranch,
+  targetBranches,
+  products,
+  onClose,
+  onDone,
+}: {
+  fromBranch: StockBranch;
+  targetBranches: StockBranch[];
+  products: Product[];
+  onClose: () => void;
+  onDone: (reference: string, toBranchName: string) => void;
+}) {
+  const [toBranchId, setToBranchId] = useState<number>(targetBranches[0]?.id ?? 0);
+  const [lines, setLines] = useState<TransferLine[]>([{ productId: '', quantity: 1 }]);
+  const [note, setNote] = useState('');
+  const act = useAction();
+  const set = (i: number, patch: Partial<TransferLine>) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!toBranchId) return act.setError('Chọn chi nhánh nhận hàng');
+    const valid = lines.filter((l) => l.productId && Number.isInteger(l.quantity) && l.quantity > 0);
+    if (!valid.length) return act.setError('Thêm ít nhất một mặt hàng với số lượng nguyên dương');
+    const r = await act.run(() => api<{ reference: string; to: { name: string } }>('/inventory/transfers', {
+      body: {
+        fromBranchId: fromBranch.id,
+        toBranchId,
+        lines: valid.map((l) => ({ productId: Number(l.productId), quantity: l.quantity })),
+        note: note.trim() || undefined,
+      },
+    }));
+    if (r) {
+      const targetName = r.to?.name ?? targetBranches.find((b) => b.id === toBranchId)?.name ?? 'chi nhánh nhận';
+      onDone(r.reference, targetName);
+    }
+  }
+
+  return (
+    <Modal
+      title={`Chuyển kho từ ${fromBranch.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn-outline" onClick={onClose}>Đóng</button>
+          <button type="submit" form="transfer-form" className="btn btn-gold" disabled={act.busy}>Xác nhận chuyển kho</button>
+        </>
+      }
+    >
+      <form id="transfer-form" className="stack" onSubmit={submit}>
+        <Field label="Chi nhánh nhận">
+          <select className="input" value={toBranchId} onChange={(e) => setToBranchId(Number(e.target.value))}>
+            {targetBranches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+          </select>
+        </Field>
+        {lines.map((l, i) => (
+          <div key={i} className="transfer-line">
+            <Field label={`Sản phẩm dòng ${i + 1}`}>
+              <select className="input" value={l.productId} onChange={(e) => set(i, { productId: e.target.value ? Number(e.target.value) : '' })}>
+                <option value="">— Chọn —</option>
+                {products.map((p) => (
+                  <option key={p.id} value={p.id} disabled={p.stock <= 0}>
+                    {p.name} (còn {p.stock} {p.unit})
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Số lượng">
+              <input className="input" type="number" min={1} value={l.quantity} onChange={(e) => set(i, { quantity: Number(e.target.value) })} />
+            </Field>
+            {lines.length > 1 && (
+              <button type="button" className="btn btn-ghost btn-sm icon-btn" aria-label={`Xóa dòng ${i + 1}`} onClick={() => setLines(lines.filter((_, j) => j !== i))}>
+                <span aria-hidden="true">✕</span>
+              </button>
+            )}
+          </div>
+        ))}
+        <div>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLines([...lines, { productId: '', quantity: 1 }])}>+ Thêm dòng</button>
+        </div>
+        <Field label="Ghi chú">
+          <input className="input" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} placeholder="VD: Bổ sung vật tư cuối tuần" />
+        </Field>
+        <ErrorAlert error={act.error} />
+      </form>
+    </Modal>
   );
 }
