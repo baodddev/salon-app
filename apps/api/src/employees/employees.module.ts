@@ -398,6 +398,18 @@ export class EmployeesService {
     });
   }
 
+  async cancelLeave(id: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      const r = await this.pendingRequest(m, id);
+      if (user.role !== Role.OWNER && r.employee.id !== user.employeeId) {
+        throw new BusinessRuleError('LEAVE', 'Bạn chỉ có thể hủy đơn xin nghỉ của chính mình');
+      }
+      await m.delete(LeaveRequest, id);
+      await this.audit.log(user, 'LEAVE_CANCEL', 'LeaveRequest', id, `Hủy đơn xin nghỉ của ${r.employee.fullName} ${r.date} ${r.fromTime}–${r.toTime}`, r, null, m);
+      return { ok: true };
+    });
+  }
+
   /** Duyệt: áp dụng nghỉ vào ca và xếp lại lịch khách trong khoảng nghỉ (thợ nghỉ cả ca thì ca chuyển ABSENT). */
   async approveLeave(id: number, dto: LeaveDecisionDto, user: AuthUser) {
     return this.ds.transaction(async (m) => {
@@ -434,6 +446,8 @@ export class EmployeesService {
     return this.ds.transaction(async (m) => {
       const s = await m.findOne(WorkShift, { where: { id } });
       if (!s) throw new NotFoundException('Không tìm thấy ca');
+      const attendanceCount = await m.count(AttendanceRecord, { where: { workShiftId: id } });
+      if (attendanceCount > 0) throw new BusinessRuleError('SHIFT', 'Không xóa được ca đã có dữ liệu chấm công');
       await m.delete(WorkShift, id);
       const rearranged = await this.reconcileDay(m, s.employee, s.date);
       await this.audit.log(user, 'SHIFT_DELETE', 'WorkShift', id, `Xóa ca ${s.employee.fullName} ngày ${s.date} ${s.startTime}–${s.endTime}${rearranged.length ? `, xếp lại ${rearranged.length} lịch` : ''}`, null, null, m);
@@ -520,12 +534,12 @@ export class EmployeesController {
     return this.svc.listShifts(from, to, u.employeeId ?? -1);
   }
 
-  @Roles(Role.STYLIST, Role.ASSISTANT) @Post('shifts/mine/leave')
+  @Roles(Role.STYLIST, Role.ASSISTANT, Role.RECEPTIONIST) @Post('shifts/mine/leave')
   leave(@CurrentUser() u: AuthUser, @Body() dto: LeaveDto) {
     return this.svc.requestLeave(u.employeeId!, dto, u);
   }
 
-  @Roles(Role.STYLIST, Role.ASSISTANT) @Get('leave-requests/mine')
+  @Roles(Role.STYLIST, Role.ASSISTANT, Role.RECEPTIONIST) @Get('leave-requests/mine')
   myLeaves(@CurrentUser() u: AuthUser) {
     return this.svc.listLeaveRequests(undefined, u.employeeId!);
   }
@@ -543,6 +557,11 @@ export class EmployeesController {
   @Roles(Role.OWNER) @Post('leave-requests/:id/reject')
   rejectLeave(@Param('id', ParseIntPipe) id: number, @Body() dto: LeaveDecisionDto, @CurrentUser() u: AuthUser) {
     return this.svc.rejectLeave(id, dto, u);
+  }
+
+  @Roles(Role.OWNER, Role.STYLIST, Role.ASSISTANT, Role.RECEPTIONIST) @Delete('leave-requests/:id')
+  cancelLeave(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
+    return this.svc.cancelLeave(id, u);
   }
 
   @Roles(Role.OWNER) @Post('shifts')

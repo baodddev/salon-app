@@ -4,6 +4,7 @@ import { DataSource } from 'typeorm';
 import { CashDrawerShift, CashDrawerStatus } from './cash-drawer.entity';
 import { DiscountApprovalRequest, DiscountApprovalStatus } from './discount-approval.entity';
 import { Invoice } from './billing.entities';
+import { BillingService } from './billing.service';
 import { Branch } from '../branches/branch.entity';
 import { Employee } from '../employees/employee.entities';
 import { BranchesService } from '../branches/branches.module';
@@ -20,6 +21,7 @@ export class FinanceControlsService {
     @InjectDataSource() private readonly ds: DataSource,
     private readonly branches: BranchesService,
     private readonly audit: AuditService,
+    private readonly billing: BillingService,
   ) {}
 
   // ---------------------------------------------------------------- Chốt két tiền mặt đầu/cuối ca
@@ -150,9 +152,7 @@ export class FinanceControlsService {
         invoice.addAdjustment(req.description, -req.amount);
         await m.save(invoice);
         if (invoice.status === InvoiceStatus.PENDING && invoice.paidAmount() >= invoice.total) {
-          invoice.status = InvoiceStatus.PAID;
-          invoice.paidAt = new Date();
-          await m.update(Invoice, invoice.id, { status: InvoiceStatus.PAID, paidAt: invoice.paidAt });
+          invoice = await this.billing.finalizeIfPaid(invoice.id, m);
         }
       }
       await this.audit.log(
