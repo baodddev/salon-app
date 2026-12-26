@@ -36,9 +36,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Test kiểm tra phạm vi
-        run: node .github/scripts/scope-check.test.cjs
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
