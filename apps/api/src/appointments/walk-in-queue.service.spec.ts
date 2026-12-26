@@ -1,53 +1,121 @@
 import { NotFoundException } from '@nestjs/common';
-import { WalkInQueueService } from './walk-in-queue.service';
+import { DataSource } from 'typeorm';
+import { BranchesService } from '../branches/branches.module';
+import { AuthUser } from '../common/auth.decorators';
 import { QueueStatus, Role } from '../common/enums';
+import { AuditService } from '../common/shared.services';
+import { WalkInQueueEntry } from './appointment.entities';
+import { AppointmentsService } from './appointments.service';
+import { WalkInQueueService } from './walk-in-queue.service';
+
+const deskUser: AuthUser = {
+  accountId: 2,
+  name: 'Lễ tân',
+  role: Role.RECEPTIONIST,
+  employeeId: 2,
+  customerId: null,
+  branchId: 1,
+};
+
+function makeService(overrides: {
+  query?: jest.Mock;
+  update?: jest.Mock;
+  findOneBy?: jest.Mock;
+  walkIn?: jest.Mock;
+  log?: jest.Mock;
+}) {
+  const query = overrides.query ?? jest.fn();
+  const update = overrides.update ?? jest.fn().mockResolvedValue(undefined);
+  const findOneBy = overrides.findOneBy ?? jest.fn();
+  const walkIn = overrides.walkIn ?? jest.fn();
+  const log = overrides.log ?? jest.fn().mockResolvedValue(undefined);
+
+  const ds = { query, manager: { update, findOneBy } } as unknown as DataSource;
+  const branches = {} as unknown as BranchesService;
+  const audit = { log } as unknown as AuditService;
+  const appointments = { walkIn } as unknown as AppointmentsService;
+
+  return {
+    svc: new WalkInQueueService(ds, branches, audit, appointments),
+    query,
+    update,
+    findOneBy,
+    walkIn,
+    log,
+  };
+}
 
 describe('WalkInQueueService', () => {
-  const user = { id: 1, employeeId: 2, branchId: 1, role: Role.RECEPTIONIST, username: 'letan' } as any;
+  it('call() parses TypeORM pg [rows, count] tuple and simple-json serviceIds', async () => {
+    const query = jest.fn().mockResolvedValue([
+      [{ id: 7, name: 'Khách A', phone: null, serviceIds: '[1, 2]', stylistId: null, branchId: 1 }],
+      1,
+    ]);
+    const walkIn = jest.fn().mockResolvedValue({ id: 42, code: 'PP-00042' });
+    const { svc, update } = makeService({ query, walkIn });
 
-  function makeService(queryImpl: jest.Mock, walkInImpl = jest.fn()) {
-    const update = jest.fn().mockResolvedValue({});
-    const findOneBy = jest.fn().mockResolvedValue({ id: 7, name: 'Khách A', status: QueueStatus.WAITING, branch: { id: 1 } });
-    const ds = { query: queryImpl, manager: { update, findOneBy } } as any;
-    const appointments = { walkIn: walkInImpl } as any;
-    const branches = { resolve: jest.fn() } as any;
-    const audit = { log: jest.fn().mockResolvedValue(undefined) } as any;
-    return { svc: new WalkInQueueService(ds, branches, audit, appointments), update, walkIn: walkInImpl, audit };
-  }
+    const session = await svc.call(7, deskUser);
 
-  it('call() unwraps TypeORM [rows, affectedCount] tuple and updates sessionId', async () => {
-    const row = { id: 7, name: 'Khách A', phone: null, serviceIds: '1,2', stylistId: null, branchId: 1 };
-    const { svc, update, walkIn } = makeService(
-      jest.fn().mockResolvedValue([[row], 1]),
-      jest.fn().mockResolvedValue({ id: 99, code: 'PH-001' }),
+    expect(session).toEqual({ id: 42, code: 'PP-00042' });
+    expect(walkIn).toHaveBeenCalledWith(
+      {
+        serviceIds: [1, 2],
+        stylistId: null,
+        branchId: 1,
+        customer: undefined,
+        walkInName: 'Khách A',
+      },
+      deskUser,
     );
-
-    const session = await svc.call(7, user);
-    expect(session).toEqual({ id: 99, code: 'PH-001' });
-    expect(walkIn).toHaveBeenCalledWith(expect.objectContaining({ serviceIds: [1, 2], branchId: 1, walkInName: 'Khách A' }), user);
-    expect(update).toHaveBeenCalledWith(expect.anything(), 7, { sessionId: 99 });
+    expect(update).toHaveBeenCalledWith(WalkInQueueEntry, 7, { sessionId: 42 });
   });
 
-  it('call() throws NotFoundException when no WAITING row matched', async () => {
-    const { svc, update } = makeService(jest.fn().mockResolvedValue([[], 0]));
-    await expect(svc.call(7, user)).rejects.toThrow(NotFoundException);
+  it('call() throws NotFoundException when UPDATE RETURNING returns [[], 0]', async () => {
+    const query = jest.fn().mockResolvedValue([[], 0]);
+    const { svc, walkIn, update } = makeService({ query });
+
+    await expect(svc.call(99, deskUser)).rejects.toThrow(NotFoundException);
+    expect(walkIn).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('call() rolls back row to WAITING using claimed.id when walkIn throws', async () => {
-    const row = { id: 7, name: 'Khách A', phone: null, serviceIds: [1], stylistId: null, branchId: 1 };
-    const { svc, update } = makeService(
-      jest.fn().mockResolvedValue([[row], 1]),
-      jest.fn().mockRejectedValue(new Error('Ngoài giờ')),
-    );
+  it('call() reverts entry back to WAITING using claimed.id when walkIn fails', async () => {
+    const query = jest.fn().mockResolvedValue([
+      [{ id: 12, name: 'Khách B', phone: '0909000111', serviceIds: '[3]', stylistId: 5, branchId: 1 }],
+      1,
+    ]);
+    const walkIn = jest.fn().mockRejectedValue(new Error('Không đủ ghế trống'));
+    const { svc, update } = makeService({ query, walkIn });
 
-    await expect(svc.call(7, user)).rejects.toThrow('Ngoài giờ');
-    expect(update).toHaveBeenCalledWith(expect.anything(), 7, { status: QueueStatus.WAITING });
+    await expect(svc.call(12, deskUser)).rejects.toThrow('Không đủ ghế trống');
+    expect(update).toHaveBeenCalledWith(WalkInQueueEntry, 12, { status: QueueStatus.WAITING });
   });
 
-  it('cancel() throws NotFoundException when concurrent call already claimed the row', async () => {
-    const { svc, audit } = makeService(jest.fn().mockResolvedValue([[], 0]));
-    await expect(svc.cancel(7, user)).rejects.toThrow(NotFoundException);
-    expect(audit.log).not.toHaveBeenCalled();
+  it('cancel() throws NotFoundException when concurrent update returns [[], 0]', async () => {
+    const findOneBy = jest.fn().mockResolvedValue({
+      id: 5,
+      name: 'Khách C',
+      status: QueueStatus.WAITING,
+      branch: { id: 1 },
+    });
+    const query = jest.fn().mockResolvedValue([[], 0]);
+    const { svc, log } = makeService({ findOneBy, query });
+
+    await expect(svc.cancel(5, deskUser)).rejects.toThrow(NotFoundException);
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('cancel() logs audit when UPDATE RETURNING affects a row', async () => {
+    const findOneBy = jest.fn().mockResolvedValue({
+      id: 5,
+      name: 'Khách C',
+      status: QueueStatus.WAITING,
+      branch: { id: 1 },
+    });
+    const query = jest.fn().mockResolvedValue([[{ id: 5 }], 1]);
+    const { svc, log } = makeService({ findOneBy, query });
+
+    await svc.cancel(5, deskUser);
+    expect(log).toHaveBeenCalledWith(deskUser, 'QUEUE_CANCEL', 'WalkInQueueEntry', 5, 'Bỏ khỏi hàng chờ: Khách C');
   });
 });
