@@ -22,7 +22,11 @@ interface TransferLine {
 type Supplier = { id: number; name: string; active: boolean };
 type StockBranch = { id: number; name: string; status: string };
 type Suggestion = { productId: number; consumed30d: number; suggestedQty: number };
-type TransferTx = InventoryTx & { fromBranch?: StockBranch | null; toBranch?: StockBranch | null };
+type TransferGroup = {
+  reference: string;
+  createdAt: string;
+  lines: (InventoryTx & { product: Product & { branch?: StockBranch | null } })[];
+};
 
 function SupplierEditor({ suppliers, onDone }: { suppliers: Supplier[]; onDone: () => Promise<unknown> }) {
   const [editing, setEditing] = useState<Supplier | null>(null);
@@ -102,7 +106,7 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
   const query = { branchId };
   const products = useLoad(() => api<Product[]>('/inventory/products', { query }));
   const txs = useLoad(() => api<(InventoryTx & { supplier?: Supplier | null })[]>('/inventory/transactions', { query }));
-  const transfers = useLoad(() => api<TransferTx[]>('/inventory/transfers', { query }));
+  const transfers = useLoad(() => api<TransferGroup[]>('/inventory/transfers', { query }));
   const suggestions = useLoad(() => api<{ items: Suggestion[] }>('/inventory/replenishment', { query }));
   const suppliers = useLoad(() => api<Supplier[]>('/inventory/suppliers', { query: { includeInactive: owner } }));
   const [transferOpen, setTransferOpen] = useState(false);
@@ -210,17 +214,21 @@ function BranchInventory({ branch, targetBranches, owner }: { branch: StockBranc
           <div className="table-wrap">
             <table className="table">
               <thead>
-                <tr><th>Thời gian</th><th>Sản phẩm</th><th className="num">SL</th><th>Mã / Ghi chú</th></tr>
+                <tr><th>Mã phiếu</th><th>Thời gian</th><th>Sản phẩm</th><th>Chi nhánh</th><th className="num">SL</th><th>Ghi chú</th></tr>
               </thead>
               <tbody>
-                {(transfers.data ?? []).slice(0, 30).map((t) => (
-                  <tr key={t.id}>
-                    <td className="small">{dateTime(t.createdAt)}</td>
-                    <td>{t.product.name}</td>
-                    <td className="num">{t.quantity > 0 ? `+${t.quantity}` : t.quantity}</td>
-                    <td className="small muted">{[t.reference, t.note].filter(Boolean).join(' · ')}</td>
-                  </tr>
-                ))}
+                {(transfers.data ?? []).slice(0, 30).flatMap((group) =>
+                  (group.lines ?? []).map((line) => (
+                    <tr key={`${group.reference}-${line.id}`}>
+                      <td className="small">{group.reference}</td>
+                      <td className="small">{dateTime(line.createdAt ?? group.createdAt)}</td>
+                      <td>{line.product?.name ?? '—'}</td>
+                      <td className="small">{line.product?.branch?.name ?? '—'}</td>
+                      <td className="num">{line.quantity > 0 ? `+${line.quantity}` : line.quantity}</td>
+                      <td className="small muted">{line.note ?? '—'}</td>
+                    </tr>
+                  )),
+                )}
               </tbody>
             </table>
           </div>

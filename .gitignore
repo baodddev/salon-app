@@ -49,3 +49,6 @@ _apalache-out/
 
 # npx e2e generated artifacts
 .e2e/
+
+# Local report workspace, backups, generated ERDs/diagrams & screenshots
+report_workspace/
