@@ -220,7 +220,7 @@ export function AppointmentDrawer({ appt, employees, onClose, onChanged, branchI
                 <span>Ngày mới</span>
                 <DatePicker min={todayVN()} value={rDate} onChange={(v) => { setRDate(v); setRTime(null); }} />
               </label>
-              <StylistSelect value={rStylist} onChange={(v) => { setRStylist(v); setRTime(null); }} />
+              <StylistSelect branchId={branchId} value={rStylist} onChange={(v) => { setRStylist(v); setRTime(null); }} />
             </div>
             <SlotPicker date={rDate} branchId={branchId} serviceIds={appt.items.map((i) => i.service.id)} stylistId={rStylist} value={rTime} onChange={setRTime} excludeAppointmentId={appt.id} />
             <label className="field">

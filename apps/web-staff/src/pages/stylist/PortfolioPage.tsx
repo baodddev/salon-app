@@ -44,6 +44,12 @@ export function PortfolioPage() {
     }
   }
 
+  async function removePhoto(id: number) {
+    if (!window.confirm('Xóa cặp ảnh tác phẩm này?')) return;
+    const res = await act.run(() => api(`/portfolio/${id}`, { method: 'DELETE' }), 'Đã xóa ảnh tác phẩm.');
+    if (res !== undefined) await gallery.reload();
+  }
+
   return (
     <div className="page stack">
       <PageHead
@@ -87,9 +93,16 @@ export function PortfolioPage() {
       {photos.length > 0 && (
         <div className="grid" style={{ ['--min' as string]: '20rem' }}>
           {photos.map((p) => (
-            <div key={p.id} className="card portfolio-pair">
-              <img src={`/api/portfolio/${p.id}/before`} alt="Trước" />
-              <img src={`/api/portfolio/${p.id}/after`} alt="Sau" />
+            <div key={p.id} className="card stack">
+              <div className="portfolio-pair">
+                <img src={`/api/portfolio/${p.id}/before`} alt="Trước" />
+                <img src={`/api/portfolio/${p.id}/after`} alt="Sau" />
+              </div>
+              <div className="row" style={{ justifyContent: 'flex-end' }}>
+                <button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => void removePhoto(p.id)}>
+                  Xóa
+                </button>
+              </div>
             </div>
           ))}
         </div>

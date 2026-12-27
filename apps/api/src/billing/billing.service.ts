@@ -216,7 +216,8 @@ export class BillingService {
       await m.query('SELECT id FROM invoices WHERE id = $1 FOR UPDATE', [invoiceId]);
       const inv = await this.get(invoiceId, m);
       if (inv.status !== InvoiceStatus.DRAFT) throw new BusinessRuleError('LIFECYCLE', 'Chỉ chốt được hóa đơn nháp');
-      await m.update(Invoice, inv.id, { status: InvoiceStatus.PENDING });
+      inv.transitionTo(InvoiceStatus.PENDING);
+      await m.update(Invoice, inv.id, { status: inv.status });
       return this.finalizeIfPaid(inv.id, m);
     });
   }
@@ -245,8 +246,10 @@ export class BillingService {
       if (wasPaid) await this.reversePaid(inv, user, m);
       // Điểm khách đã đổi trên hóa đơn này được trả lại dù hóa đơn đã thu tiền hay chưa (SL-16).
       await this.loyalty.refundRedeemed(m, inv);
-      await m.update(Invoice, inv.id, { status: InvoiceStatus.CANCELLED, cancelReason: reason });
-      await this.audit.log(user, 'INVOICE_CANCEL', 'Invoice', invoiceId, `Hủy hóa đơn ${inv.code}${money > 0 ? `, hoàn ${money}` : ''}${wasPaid ? ' (đã thanh toán, đảo hoa hồng/kho)' : ''}: ${reason}`, { total: inv.total, status: inv.status }, null, m);
+      const previousStatus = inv.status;
+      inv.transitionTo(InvoiceStatus.CANCELLED);
+      await m.update(Invoice, inv.id, { status: inv.status, cancelReason: reason });
+      await this.audit.log(user, 'INVOICE_CANCEL', 'Invoice', invoiceId, `Hủy hóa đơn ${inv.code}${money > 0 ? `, hoàn ${money}` : ''}${wasPaid ? ' (đã thanh toán, đảo hoa hồng/kho)' : ''}: ${reason}`, { total: inv.total, status: previousStatus }, null, m);
       return this.get(invoiceId, m);
     });
   }
@@ -283,7 +286,8 @@ export class BillingService {
       // Phiên về chờ thanh toán, lịch hẹn thôi COMPLETED: mở lại phiên / lập hóa đơn mới được, thanh toán lại thì hoàn thành lần nữa.
       const s = await m.findOneByOrFail(ServiceSession, { id: inv.session.id });
       const next = InvoiceRules.statusAfterCancelPaid(s.appointment?.status ?? null);
-      await m.update(ServiceSession, s.id, { status: next.session });
+      s.transitionTo(next.session);
+      await m.update(ServiceSession, s.id, { status: s.status });
       if (s.appointment && next.appointment && next.appointment !== s.appointment.status) {
         await m.update(Appointment, s.appointment.id, { status: next.appointment });
       }
@@ -445,7 +449,10 @@ export class BillingService {
         }),
       );
       // Không save(inv): quan hệ payments không cascade, save sẽ gỡ khóa ngoại của giao dịch mới
-      if (inv.status === InvoiceStatus.DRAFT) await m.update(Invoice, inv.id, { status: InvoiceStatus.PENDING });
+      if (inv.status === InvoiceStatus.DRAFT) {
+        inv.transitionTo(InvoiceStatus.PENDING);
+        await m.update(Invoice, inv.id, { status: inv.status });
+      }
       const fresh = await this.finalizeIfPaid(inv.id, m);
       return { invoice: fresh, payment, duplicate: false };
     });
@@ -480,19 +487,19 @@ export class BillingService {
    * Khi đã nhận đủ tiền: hóa đơn PAID, phiên & lịch hoàn thành, cập nhật lịch sử khách,
    * trừ kho sản phẩm bán và vật tư theo định mức, chốt dòng hoa hồng bất biến — tất cả trong một giao dịch (NFR-12).
    */
-  private async finalizeIfPaid(invoiceId: number, m: EntityManager) {
+  async finalizeIfPaid(invoiceId: number, m: EntityManager) {
     const inv = await this.get(invoiceId, m);
     if (inv.status === InvoiceStatus.PAID || inv.status === InvoiceStatus.CANCELLED || inv.paidAmount() < inv.total) return inv;
     const now = new Date();
-    inv.status = InvoiceStatus.PAID;
+    inv.transitionTo(InvoiceStatus.PAID);
     inv.paidAt = now;
-    await m.update(Invoice, inv.id, { status: InvoiceStatus.PAID, paidAt: now });
+    await m.update(Invoice, inv.id, { status: inv.status, paidAt: now });
     // Chuyển khoản còn treo của hóa đơn đã thu đủ: hủy để lễ tân không xác nhận nhầm thành thu thừa.
     await m.query(`UPDATE payments SET status = 'CANCELLED' WHERE "invoiceId" = $1 AND status IN ('PROCESSING', 'INITIATED')`, [inv.id]);
 
     if (inv.session) {
       const s = await m.findOneByOrFail(ServiceSession, { id: inv.session.id });
-      s.status = SessionStatus.COMPLETED;
+      s.transitionTo(SessionStatus.COMPLETED);
       await m.save(s);
       if (s.appointment) {
         const a = await m.findOneByOrFail(Appointment, { id: s.appointment.id });

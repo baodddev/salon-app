@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, HttpStatus, F
 import { InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { JwtService } from '@nestjs/jwt';
 import { ApiTags } from '@nestjs/swagger';
-import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Matches, MaxLength } from 'class-validator';
 import * as bcrypt from 'bcryptjs';
 import { randomBytes, randomInt } from 'crypto';
 import { DataSource, In, IsNull, Not, Repository } from 'typeorm';
@@ -133,7 +133,7 @@ export class AuthService {
 
   private issue(acc: UserAccount) {
     const user = this.toAuthUser(acc);
-    const { username, mustChangePassword, googleLinked, ...claims } = user;
+    const { username: _u, mustChangePassword: _m, googleLinked: _g, ...claims } = user;
     return { accessToken: this.jwt.sign({ ...claims, tokenVersion: acc.tokenVersion ?? 0 }), user };
   }
 
@@ -383,7 +383,7 @@ export class AuthService {
       r.handledBy = user.name;
       r.handledAt = new Date();
       await m.save(r);
-      return { request: r, ...(result ?? {}) };
+      return { request: r, ...result };
     });
   }
 }

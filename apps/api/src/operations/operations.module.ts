@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Injectable, Module, NotFoundException, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { InjectDataSource, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, PartialType } from '@nestjs/swagger';
 import { IsDateString, IsEnum, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
@@ -229,13 +229,24 @@ export class OperationsService {
   }
 
   // ---- Chi phí
-  listExpenses(from?: string, to?: string) {
+  listExpenses(from?: string, to?: string, branchId?: number | null) {
     if (from && !isValidVnDate(from)) throw new BadRequestException('Ngày bắt đầu không hợp lệ (YYYY-MM-DD)');
     if (to && !isValidVnDate(to)) throw new BadRequestException('Ngày kết thúc không hợp lệ (YYYY-MM-DD)');
-    const qb = this.ds.manager.createQueryBuilder(ExpenseRecord, 'x').leftJoinAndSelect('x.recordedBy', 'e').orderBy('x.date', 'DESC');
+    const qb = this.ds.manager.createQueryBuilder(ExpenseRecord, 'x').leftJoinAndSelect('x.recordedBy', 'e').leftJoinAndSelect('x.branch', 'b').orderBy('x.date', 'DESC');
     if (from) qb.andWhere('x.date >= :from', { from });
     if (to) qb.andWhere('x.date <= :to', { to });
+    if (branchId) qb.andWhere('x."branchId" = :branchId', { branchId });
     return qb.getMany();
+  }
+
+  async deleteExpense(id: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      const x = await m.findOneBy(ExpenseRecord, { id });
+      if (!x) throw new NotFoundException('Không tìm thấy khoản chi');
+      await m.delete(ExpenseRecord, id);
+      await this.audit.log(user, 'EXPENSE_DELETE', 'ExpenseRecord', id, `Xóa khoản chi ${x.content} (${x.amount}đ)`, x, null, m);
+      return { ok: true };
+    });
   }
 
   async saveExpense(dto: Partial<ExpenseDto>, user: AuthUser, id?: number) {
@@ -425,8 +436,8 @@ export class OperationsController {
   }
 
   @Roles(Role.OWNER) @Get('expenses')
-  expenses(@Query('from') from?: string, @Query('to') to?: string) {
-    return this.svc.listExpenses(from, to);
+  expenses(@Query('from') from?: string, @Query('to') to?: string, @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
+    return this.svc.listExpenses(from, to, branchId ?? null);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST) @Post('expenses')
@@ -438,6 +449,11 @@ export class OperationsController {
   @Roles(Role.OWNER) @Patch('expenses/:id')
   updateExpense(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateExpenseDto, @CurrentUser() u: AuthUser) {
     return this.svc.saveExpense(dto, u, id);
+  }
+
+  @Roles(Role.OWNER) @Delete('expenses/:id')
+  deleteExpense(@Param('id', ParseIntPipe) id: number, @CurrentUser() u: AuthUser) {
+    return this.svc.deleteExpense(id, u);
   }
 
   @Roles(Role.OWNER, Role.RECEPTIONIST, Role.STYLIST) @Get('consultations')
@@ -453,7 +469,7 @@ export class OperationsController {
   async myConsultations(@CurrentUser() u: AuthUser) {
     if (!u.customerId) return [];
     const list = await this.svc.listConsultations(u.customerId);
-    return list.map(({ customer, consultant, ...c }) => ({ ...c, consultant: { fullName: consultant?.fullName ?? '—' } }));
+    return list.map(({ customer: _customer, consultant, ...c }) => ({ ...c, consultant: { fullName: consultant?.fullName ?? '—' } }));
   }
 
   @Roles(...STAFF_ROLES, Role.CUSTOMER) @Get('notifications')

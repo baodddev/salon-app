@@ -27,10 +27,11 @@ function BranchEmployees({ branch }: { branch: Branch }) {
   const emps = useLoad(() => api<EmployeeWithBranch[]>('/employees'));
   const services = useServices(true);
   const [editing, setEditing] = useState<Employee | null>(null);
-  const [moving, setMoving] = useState<Employee | null>(null);
+  const [moving, setMoving] = useState<EmployeeWithBranch | null>(null);
   const [rotating, setRotating] = useState<Employee | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const rows = emps.data?.filter((employee) => employee.branch?.id === branch.id);
+  const unassigned = emps.data?.filter((employee) => employee.branch === null) ?? [];
 
   return (
     <div className="page stack">
@@ -71,7 +72,33 @@ function BranchEmployees({ branch }: { branch: Branch }) {
           </table>
         </div>
       )}
-      {moving && <TransferEmployee employee={moving} source={branch} onClose={() => setMoving(null)} onDone={(target) => {
+      {!!unassigned.length && (
+        <div className="card stack">
+          <div className="small muted">Nhân viên chưa gán chi nhánh ({unassigned.length}) — bấm Điều chuyển để gán về chi nhánh phù hợp:</div>
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr><th>Mã</th><th>Họ tên</th><th>Chức danh</th><th>Trạng thái</th><th>Thao tác</th></tr>
+              </thead>
+              <tbody>
+                {unassigned.map((e) => (
+                  <tr key={e.id}>
+                    <td className="small">{e.code}</td>
+                    <td>{e.fullName}<div className="muted small">{e.phone ?? ''}</div></td>
+                    <td>{POSITION_LABEL[e.position]}</td>
+                    <td><StatusBadge map={EMPLOYEE_STATUS} value={e.status} /></td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Sửa</button>{' '}
+                      <button type="button" className="btn btn-outline btn-sm" disabled={emps.loading || !!emps.error} onClick={() => { setMoving(e); setMessage(null); }}>Điều chuyển</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+      {moving && <TransferEmployee employee={moving} source={moving.branch} onClose={() => setMoving(null)} onDone={(target) => {
         setMoving(null);
         setMessage(`Đã điều chuyển ${moving.fullName} đến ${target.name}.`);
         emps.setData((current) => current?.filter((employee) => employee.id !== moving.id) ?? null);
@@ -94,10 +121,10 @@ function BranchEmployees({ branch }: { branch: Branch }) {
 }
 
 function TransferEmployee({ employee, source, onClose, onDone }: {
-  employee: Employee; source: Branch; onClose: () => void; onDone: (branch: Branch) => void;
+  employee: Employee; source: Branch | null; onClose: () => void; onDone: (branch: Branch) => void;
 }) {
   const { branches, loading, error, reloadBranches } = useStaffBranch();
-  const targets = branches.filter((branch) => branch.status === 'ACTIVE' && branch.id !== source.id);
+  const targets = branches.filter((branch) => branch.status === 'ACTIVE' && branch.id !== source?.id);
   const [targetId, setTargetId] = useState<number | null>(null);
   const target = targets.find((branch) => branch.id === targetId);
   const act = useAction();
@@ -118,7 +145,7 @@ function TransferEmployee({ employee, source, onClose, onDone }: {
       <button type="submit" form="transfer-form" className="btn btn-gold" disabled={!target || loading || !!error || act.busy}>Xác nhận</button>
     </>}>
       <form id="transfer-form" className="stack" onSubmit={submit}>
-        <p>{employee.code} · {employee.fullName} · {branchLabel(source)}</p>
+        <p>{employee.code} · {employee.fullName} · {source ? branchLabel(source) : 'Chưa gán chi nhánh'}</p>
         <Field label="Chi nhánh đích">
           <select className="input" value={target?.id ?? ''} disabled={!targets.length || act.busy} onChange={(e) => setTargetId(Number(e.target.value))}>
             <option value="">Chọn chi nhánh</option>

@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, Injectable, Module, N
 import { InjectDataSource, InjectRepository, TypeOrmModule } from '@nestjs/typeorm';
 import { ApiTags, OmitType, PartialType } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator';
+import { ArrayUnique, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator';
 import { DataSource, In, MoreThanOrEqual, Repository } from 'typeorm';
 import { ClosedDay } from '../appointments/appointment.entities';
 import { BranchesService } from '../branches/branches.module';
@@ -280,8 +280,11 @@ export class CatalogController {
   }
 
   @Public() @Get('closed-days')
-  closedDays(@Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number) {
-    return this.catalog.listClosedDays(true, branchId ?? null);
+  closedDays(
+    @Query('branchId', new ParseIntPipe({ optional: true })) branchId?: number,
+    @Query('includePast') includePast?: string,
+  ) {
+    return this.catalog.listClosedDays(includePast !== 'true', branchId ?? null);
   }
 
   @Roles(Role.OWNER) @Post('closed-days')

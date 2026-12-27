@@ -1,8 +1,7 @@
 import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { Between, DataSource, EntityManager, In, LessThan, MoreThan, Not } from 'typeorm';
-import { Appointment, AppointmentItem, ClosedDay, WalkInQueueEntry } from './appointment.entities';
-import { Branch } from '../branches/branch.entity';
+import { Appointment, AppointmentItem, ClosedDay } from './appointment.entities';
 import { DeskEvents } from '../realtime/realtime.module';
 import { BranchesService } from '../branches/branches.module';
 import { AvailabilityEngine, EngineEmployee } from './availability.engine';
@@ -19,10 +18,9 @@ import { freeChairs } from '../sessions/chairs';
 import { ServiceAssignment, ServiceSession, ServiceSessionItem } from '../sessions/session.entities';
 import {
   AppointmentSource, AppointmentStatus, AssignmentRole, BLOCKING_STATUSES, DepositStatus,
-  DESK_ROLES, EmployeePosition, EmployeeStatus, EQUIPMENT_KINDS, EquipmentStatus, QueueStatus, Role, SessionItemStatus, SessionStatus, ShiftStatus,
+  DESK_ROLES, EmployeePosition, EmployeeStatus, EQUIPMENT_KINDS, EquipmentStatus, Role, SessionItemStatus, SessionStatus, ShiftStatus,
 } from '../common/enums';
 import { AuthUser } from '../common/auth.decorators';
-import { assertBranch } from '../common/branch-scope';
 import { BusinessRuleError } from '../common/business.error';
 import { BusinessRulesConfig } from '../common/business-rules.config';
 import { AuditService, CodeService } from '../common/shared.services';
@@ -188,7 +186,7 @@ export class AppointmentsService {
       totalDuration,
       totalPrice: services.reduce((s, x) => s + servicePrice(x), 0),
       depositRequired: this.depositByServices(services),
-      slots: engine.slots().map(({ plan, ...rest }) => rest),
+      slots: engine.slots().map(({ plan: _plan, ...rest }) => rest),
     };
   }
 

@@ -5,10 +5,20 @@ import { useLoad } from '../../lib/util';
 import type { AuditLog } from '../../lib/types';
 import { ErrorAlert, Loading, PageHead } from '../../components/ui';
 
-const ENTITIES = ['', 'Appointment', 'Invoice', 'Payment', 'SalonService', 'Employee', 'WorkShift', 'ServiceSessionItem', 'ServiceSession', 'Promotion', 'ExpenseRecord', 'Product'];
+const ENTITIES = [
+  '', 'Appointment', 'Branch', 'ClosedDay', 'Customer', 'Employee', 'WorkShift', 'LeaveRequest',
+  'ServiceSession', 'ServiceSessionItem', 'SalonService', 'Invoice', 'Payment',
+  'CashDrawerShift', 'DiscountApprovalRequest', 'Promotion', 'ServicePackage', 'Voucher',
+  'Product', 'Supplier', 'Equipment', 'Complaint', 'ExpenseRecord', 'Review',
+];
 const ENTITY_LABEL: Record<string, string> = {
-  '': 'Tất cả', Appointment: 'Lịch hẹn', Invoice: 'Hóa đơn', Payment: 'Thanh toán', SalonService: 'Dịch vụ', Employee: 'Nhân viên', WorkShift: 'Ca làm',
-  ServiceSessionItem: 'Dịch vụ trong phiên', ServiceSession: 'Phiên phục vụ', Promotion: 'Khuyến mãi', ExpenseRecord: 'Chi phí', Product: 'Kho',
+  '': 'Tất cả', Appointment: 'Lịch hẹn', Branch: 'Chi nhánh', ClosedDay: 'Ngày nghỉ lễ', Customer: 'Khách hàng',
+  Employee: 'Nhân viên', WorkShift: 'Ca làm', LeaveRequest: 'Xin nghỉ phép',
+  ServiceSession: 'Phiên phục vụ', ServiceSessionItem: 'Dịch vụ trong phiên', SalonService: 'Dịch vụ',
+  Invoice: 'Hóa đơn', Payment: 'Thanh toán', CashDrawerShift: 'Ca két tiền mặt',
+  DiscountApprovalRequest: 'Duyệt giảm giá', Promotion: 'Khuyến mãi', ServicePackage: 'Gói dịch vụ',
+  Voucher: 'Voucher', Product: 'Kho / Sản phẩm', Supplier: 'Nhà cung cấp',
+  Equipment: 'Thiết bị', Complaint: 'Khiếu nại', ExpenseRecord: 'Chi phí', Review: 'Đánh giá',
 };
 
 export function AuditPage() {

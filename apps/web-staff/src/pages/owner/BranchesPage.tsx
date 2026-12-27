@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react';
 import { api } from '@salon/shared/api';
-import { vnd } from '@salon/shared/format';
+import { date, todayVN, vnd } from '@salon/shared/format';
 import { Modal } from '../../components/Overlay';
+import { DatePicker } from '../../components/DatePicker';
 import { Empty, ErrorAlert, Field, Loading, OkAlert, PageHead } from '../../components/ui';
 import { BranchStatus, useStaffBranch, type Branch } from '../../layout/StaffLayout';
 import { useServices } from '../../lib/data';
 import type { BranchServiceOverride, Service } from '../../lib/types';
 import { useAction, useLoad } from '../../lib/util';
 
-type Editor = { mode: 'create' } | { mode: 'view' | 'edit' | 'deactivate'; branch: Branch };
+type Editor = { mode: 'create' } | { mode: 'view' | 'edit' | 'deactivate' | 'reactivate'; branch: Branch };
 
 export function BranchesPage() {
   const catalog = useStaffBranch();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [pricingBranch, setPricingBranch] = useState<Branch | null>(null);
+  const [closedBranch, setClosedBranch] = useState<Branch | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
   function saved(branch: Branch) {
@@ -40,9 +42,14 @@ export function BranchesPage() {
                   <td>{branch.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setPricingBranch(branch)}>Giá dịch vụ</button>{' '}
+                    <button type="button" className="btn btn-outline btn-sm" onClick={() => setClosedBranch(branch)}>Ngày nghỉ</button>{' '}
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => setEditor({ mode: 'view', branch })}>Xem</button>{' '}
                     <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'edit', branch })}>Sửa</button>{' '}
-                    {branch.status === 'ACTIVE' && <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'deactivate', branch })}>Ngừng hoạt động</button>}
+                    {branch.status === 'ACTIVE' ? (
+                      <button type="button" className="btn btn-outline btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'deactivate', branch })}>Ngừng hoạt động</button>
+                    ) : (
+                      <button type="button" className="btn btn-gold btn-sm" disabled={catalog.loading || !!catalog.error} onClick={() => setEditor({ mode: 'reactivate', branch })}>Kích hoạt lại</button>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -52,7 +59,73 @@ export function BranchesPage() {
       )}
       {editor && <BranchEditor editor={editor} onClose={() => setEditor(null)} onSaved={saved} />}
       {pricingBranch && <BranchPricesModal branch={pricingBranch} onClose={() => setPricingBranch(null)} />}
+      {closedBranch && <ClosedDaysModal branch={closedBranch} onClose={() => setClosedBranch(null)} />}
     </div>
+  );
+}
+
+interface ClosedDayRow {
+  id: number;
+  date: string;
+  reason: string;
+}
+
+function ClosedDaysModal({ branch, onClose }: { branch: Branch; onClose: () => void }) {
+  const [includePast, setIncludePast] = useState(false);
+  const [dayDate, setDayDate] = useState(todayVN());
+  const [reason, setReason] = useState('');
+  const days = useLoad(() => api<ClosedDayRow[]>('/closed-days', { query: { branchId: branch.id, includePast } }), [branch.id, includePast]);
+  const act = useAction();
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (!dayDate || !reason.trim()) return act.setError('Chọn ngày và nhập lý do nghỉ.');
+    const res = await act.run(
+      () => api<{ affectedAppointments?: unknown[] }>('/closed-days', { body: { date: dayDate, reason: reason.trim(), branchId: branch.id } }),
+      (r) => `Đã thêm ngày nghỉ ${date(dayDate)}${r.affectedAppointments?.length ? ` (${r.affectedAppointments.length} lịch đã đặt bị ảnh hưởng)` : ''}.`,
+    );
+    if (res) { setReason(''); await days.reload(); }
+  }
+
+  async function remove(row: ClosedDayRow) {
+    if (!window.confirm(`Bỏ ngày nghỉ ${date(row.date)} (${row.reason})?`)) return;
+    const res = await act.run(() => api(`/closed-days/${row.id}`, { method: 'DELETE' }), `Đã bỏ ngày nghỉ ${date(row.date)}.`);
+    if (res !== undefined) await days.reload();
+  }
+
+  return (
+    <Modal title={`Ngày nghỉ · ${branch.name}`} onClose={onClose} footer={<button type="button" className="btn btn-outline" onClick={onClose}>Đóng</button>}>
+      <div className="stack">
+        <form className="stack" onSubmit={add}>
+          <div className="form-grid">
+            <Field label="Ngày nghỉ"><DatePicker value={dayDate} onChange={setDayDate} /></Field>
+            <Field label="Lý do"><input className="input" required maxLength={200} placeholder="VD: Nghỉ Tết, bảo trì" value={reason} onChange={(e) => setReason(e.target.value)} /></Field>
+          </div>
+          <div className="row" style={{ justifyContent: 'space-between' }}>
+            <label className="check"><input type="checkbox" checked={includePast} onChange={(e) => setIncludePast(e.target.checked)} /><span>Hiện cả ngày đã qua</span></label>
+            <button type="submit" className="btn btn-gold btn-sm" disabled={act.busy}>+ Thêm ngày nghỉ</button>
+          </div>
+        </form>
+        <ErrorAlert error={act.error ?? days.error} />
+        <OkAlert message={act.message} />
+        {days.loading && !days.data ? <Loading /> : !(days.data ?? []).length ? <Empty>Chưa có ngày nghỉ nào.</Empty> : (
+          <div className="table-wrap">
+            <table className="table">
+              <thead><tr><th>Ngày</th><th>Lý do</th><th><span className="sr-only">Xóa</span></th></tr></thead>
+              <tbody>
+                {(days.data ?? []).map((row) => (
+                  <tr key={row.id}>
+                    <td className="small" style={{ whiteSpace: 'nowrap' }}>{date(row.date)}</td>
+                    <td>{row.reason}</td>
+                    <td><button type="button" className="btn btn-outline btn-sm" disabled={act.busy} onClick={() => void remove(row)}>Xóa</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -68,6 +141,8 @@ function BranchEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
   const act = useAction();
   const view = editor.mode === 'view';
   const deactivate = editor.mode === 'deactivate';
+  const reactivate = editor.mode === 'reactivate';
+  const statusOnly = deactivate || reactivate;
   const close = () => { if (!act.busy) onClose(); };
 
   async function submit(event: FormEvent) {
@@ -78,8 +153,8 @@ function BranchEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
     const phone = form.phone.trim();
     const { openTime, closeTime } = form;
     let body: Partial<Branch>;
-    if (deactivate) {
-      body = { status: 'INACTIVE' };
+    if (statusOnly) {
+      body = { status: reactivate ? 'ACTIVE' : 'INACTIVE' };
     } else {
       if (!name || name.length > 120) return act.setError('Nhập tên chi nhánh tối đa 120 ký tự.');
       if (!address || address.length > 200) return act.setError('Nhập địa chỉ tối đa 200 ký tự.');
@@ -102,14 +177,14 @@ function BranchEditor({ editor, onClose, onSaved }: { editor: Editor; onClose: (
   }
 
   return (
-    <Modal title={deactivate ? 'Ngừng hoạt động' : view ? 'Chi tiết chi nhánh' : branch ? 'Sửa chi nhánh' : 'Thêm chi nhánh'} onClose={close}
+    <Modal title={reactivate ? 'Kích hoạt lại chi nhánh' : deactivate ? 'Ngừng hoạt động' : view ? 'Chi tiết chi nhánh' : branch ? 'Sửa chi nhánh' : 'Thêm chi nhánh'} onClose={close}
       footer={<>
         <button type="button" className="btn btn-outline" disabled={act.busy} onClick={close}>{view ? 'Đóng' : 'Hủy'}</button>
-        {!view && <button type="submit" form="branch-form" className="btn btn-gold" disabled={act.busy}>{deactivate ? 'Ngừng hoạt động' : 'Lưu'}</button>}
+        {!view && <button type="submit" form="branch-form" className="btn btn-gold" disabled={act.busy}>{reactivate ? 'Kích hoạt lại' : deactivate ? 'Ngừng hoạt động' : 'Lưu'}</button>}
       </>}>
       <form id="branch-form" className="stack" onSubmit={submit}>
         {branch && <p>{branch.code} · {branch.name} · {branch.status === 'ACTIVE' ? 'Hoạt động' : 'Ngừng hoạt động'}</p>}
-        {deactivate ? <p>Xác nhận ngừng hoạt động chi nhánh này?</p> : (
+        {reactivate ? <p>Xác nhận kích hoạt lại chi nhánh này để nhận lịch và hiển thị trên trang đặt lịch?</p> : deactivate ? <p>Xác nhận ngừng hoạt động chi nhánh này?</p> : (
           <div className="form-grid">
             <Field label="Tên"><input className="input" required maxLength={120} readOnly={view} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></Field>
             <Field label="Địa chỉ"><input className="input" required maxLength={200} readOnly={view} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} /></Field>

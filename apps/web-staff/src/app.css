@@ -640,6 +640,8 @@ select.input option {
 .timeline li::before { content: ''; position: absolute; left: -21px; top: 8px; width: 9px; height: 9px; border-radius: 9999px; background: var(--card); border: 2px solid var(--gold); }
 .receipt-line { display: grid; gap: 8px 12px; grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) minmax(110px, 1fr) auto; align-items: end; }
 @media (width < 37.5em) { .receipt-line { grid-template-columns: 1fr 1fr; } .receipt-line > :first-child { grid-column: 1 / -1; } }
+.transfer-line { display: grid; gap: 8px 12px; grid-template-columns: minmax(0, 2fr) minmax(80px, 1fr) auto; align-items: end; }
+@media (width < 37.5em) { .transfer-line { grid-template-columns: 1fr auto; } .transfer-line > :first-child { grid-column: 1 / -1; } }
 .add-product { align-items: flex-end; padding-top: 4px; }
 .pay-panel { position: sticky; top: 16px; }
 @media (width < 68.75em) { .pay-panel { position: static; } }

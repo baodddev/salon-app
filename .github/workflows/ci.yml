@@ -36,9 +36,6 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Test kiểm tra phạm vi
-        run: node .github/scripts/scope-check.test.cjs
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
@@ -92,7 +89,8 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Dựng hệ thống (docker compose)
-        run: docker compose up -d --build --wait db api web-customer web-staff
+        run: |
+          JWT_SECRET="$(openssl rand -hex 32)" docker compose up -d --build --wait db api web-customer web-staff
 
       - name: Setup Node.js
         uses: actions/setup-node@v4

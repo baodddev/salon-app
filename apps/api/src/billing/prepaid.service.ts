@@ -61,6 +61,27 @@ export class PrepaidService {
     return v;
   }
 
+  async cancelVoucher(id: number, user: AuthUser) {
+    return this.ds.transaction(async (m) => {
+      await m.query('SELECT id FROM vouchers WHERE id = $1 FOR UPDATE', [id]);
+      const v = await m.findOneBy(Voucher, { id });
+      if (!v) throw new NotFoundException('Không tìm thấy voucher');
+      if (v.invoiceId) throw new BusinessRuleError('VOUCHER', 'Voucher đã được dùng trên hóa đơn — không thể hủy');
+      if (!v.active) return v;
+      v.active = false;
+      const saved = await m.save(v);
+      await this.audit.log(user, 'VOUCHER_CANCEL', 'Voucher', v.id, `Vô hiệu hóa voucher ${v.code}`, { active: true }, { active: false }, m);
+      return saved;
+    });
+  }
+
+  listCustomerPackages(customerId: number) {
+    return this.ds.manager.find(CustomerPackage, {
+      where: { customer: { id: customerId } },
+      order: { createdAt: 'DESC' },
+    });
+  }
+
   // ---------------------------------------------------------------- Voucher trên hóa đơn
 
   /** Áp voucher vào hóa đơn chưa chốt: giảm tối đa bằng phần còn phải thu; phần mệnh giá dư không bảo lưu. */
@@ -89,7 +110,9 @@ export class PrepaidService {
     if (!inv.customer || inv.customer.isAnonymous) throw new BusinessRuleError('PACKAGE', 'Hóa đơn cần gắn khách hàng thành viên để bán gói');
     const p = await m.findOneBy(ServicePackage, { id: packageId });
     if (!p || !p.active || !p.service.isBookable()) throw new BusinessRuleError('PACKAGE', 'Gói dịch vụ không tồn tại hoặc đã ngừng bán');
-    inv.items = [...inv.items, m.create(InvoiceItem, { type: InvoiceItemType.PACKAGE, refId: p.id, description: `Gói ${p.name} (${p.sessions} lần)`, unitPrice: p.price, quantity: 1, discount: 0 })];
+    const pkgName = p.name.trim();
+    const pkgLabel = /^gói\s+/i.test(pkgName) ? pkgName : `Gói ${pkgName}`;
+    inv.items = [...inv.items, m.create(InvoiceItem, { type: InvoiceItemType.PACKAGE, refId: p.id, description: `${pkgLabel} (${p.sessions} lần)`, unitPrice: p.price, quantity: 1, discount: 0 })];
     inv.recalculate();
     await m.save(inv);
     return p;

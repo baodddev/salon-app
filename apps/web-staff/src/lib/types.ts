@@ -1,5 +1,5 @@
 /** Kiểu dữ liệu trả về từ API (rút gọn theo docs/API.md và mã nguồn backend). */
-export type Position = 'OWNER' | 'DEV' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
+export type Position = 'OWNER' | 'DEV' | 'BRANCH_MANAGER' | 'RECEPTIONIST' | 'STYLIST' | 'ASSISTANT';
 
 export interface Service {
   id: number;
@@ -73,6 +73,7 @@ export interface Customer {
   birthDate: string | null;
   hairNotes?: string | null;
   isMember: boolean;
+  isAnonymous?: boolean;
   noShowCount: number;
   visitCount: number;
   lastVisitAt: string | null;
@@ -216,6 +217,8 @@ export interface Invoice {
   tipAmount?: number;
   tipRecipientId?: number | null;
   promotionName: string | null;
+  pointsRedeemed?: number;
+  pointsAdjustmentItemId?: number | null;
   paidAt: string | null;
   cancelReason: string | null;
   createdAt: string;
@@ -235,6 +238,18 @@ export interface ServicePackage {
   price: number;
   validDays: number;
   active: boolean;
+}
+
+export interface LoyaltySummary {
+  customerId: number;
+  customerCode: string;
+  fullName: string;
+  points: number;
+  debt: number;
+  totalSpend: number;
+  tier: 'MEMBER' | 'SILVER' | 'GOLD' | 'DIAMOND';
+  tierLabel: string;
+  nextTier: { tier: string; label: string; missing: number } | null;
 }
 
 export interface Product {
