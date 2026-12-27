@@ -7,7 +7,7 @@ import { errMsg } from '../lib/util';
 import { PasswordInput } from '../components/PasswordInput';
 import { ErrorAlert } from '../components/ui';
 
-const ROLE_NAMES = ['Chủ salon', 'Dev', 'Lễ tân', 'Stylist', 'Thợ phụ'];
+const ROLE_NAMES = ['Chủ salon', 'Quản lý chi nhánh', 'Dev', 'Lễ tân', 'Stylist', 'Thợ phụ'];
 
 export function LoginPage({ theme, onToggleTheme }: { theme: 'light' | 'dark'; onToggleTheme: () => void }) {
   const { user, login, logout } = useAuth();
@@ -116,7 +116,7 @@ export function LoginPage({ theme, onToggleTheme }: { theme: 'light' | 'dark'; o
         </main>
 
         <footer className="login-foot">
-          Atelier · 2 chi nhánh tại TP.HCM
+          Atelier Luxury Haircare · TP.HCM
         </footer>
       </section>
 

@@ -1,4 +1,4 @@
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { KeyboardEvent, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@salon/shared/api';
 import { useAuth } from '@salon/shared/auth';
 import { shortDay, todayVN } from '@salon/shared/format';
@@ -348,6 +348,11 @@ function WaitlistInlineForm({
   const [err, setErr] = useState<string | null>(null);
   const [done, setDone] = useState(false);
 
+  useEffect(() => {
+    setDone(false);
+    setErr(null);
+  }, [desiredDate]);
+
   if (done) {
     return (
       <div className="alert alert--ok" role="status">
@@ -368,8 +373,8 @@ function WaitlistInlineForm({
     );
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function submit() {
+    if (busy) return;
     if (!name.trim() || !phone.trim()) {
       setErr(vi ? 'Vui lòng nhập họ tên và số điện thoại.' : 'Please enter your name and phone number.');
       return;
@@ -397,36 +402,49 @@ function WaitlistInlineForm({
     }
   }
 
+  function handleKeyDown(e: KeyboardEvent) {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      e.stopPropagation();
+      void submit();
+    }
+  }
+
   return (
-    <form className="surface-panel stack-sm" onSubmit={submit}>
+    <div
+      className="surface-panel stack-sm"
+      role="region"
+      aria-label={vi ? `Danh sách chờ ngày ${shortDay(desiredDate)}` : `Waitlist for ${desiredDate}`}
+      onKeyDown={handleKeyDown}
+    >
       <strong className="text-sm">{vi ? `Danh sách chờ ngày ${shortDay(desiredDate)}` : `Waitlist for ${desiredDate}`}</strong>
-      <div className="form-grid">
+      <div className="form-grid-2">
         <label className="field">
-          <span>{vi ? 'Họ tên' : 'Full name'}</span>
-          <input className="input" required value={name} onChange={(e) => setName(e.target.value)} />
+          <span className="field__label">{vi ? 'Họ tên' : 'Full name'}</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <label className="field">
-          <span>{vi ? 'Số điện thoại' : 'Phone number'}</span>
-          <input className="input" required inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <span className="field__label">{vi ? 'Số điện thoại' : 'Phone number'}</span>
+          <input className="input" type="tel" inputMode="tel" placeholder="09xx xxx xxx" value={phone} onChange={(e) => setPhone(e.target.value)} />
         </label>
         <label className="field">
-          <span>{vi ? 'Giờ ưu tiên (tùy chọn)' : 'Preferred time (optional)'}</span>
+          <span className="field__label">{vi ? 'Giờ ưu tiên (tùy chọn)' : 'Preferred time (optional)'}</span>
           <input className="input" type="time" value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} />
         </label>
         <label className="field">
-          <span>{vi ? 'Ghi chú (tùy chọn)' : 'Note (optional)'}</span>
+          <span className="field__label">{vi ? 'Ghi chú (tùy chọn)' : 'Note (optional)'}</span>
           <input className="input" value={note} onChange={(e) => setNote(e.target.value)} />
         </label>
       </div>
       {err && <p className="field__error" role="alert">{err}</p>}
       <div className="cluster">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={busy}>
+        <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void submit()}>
           {busy ? (vi ? 'Đang gửi…' : 'Submitting…') : vi ? 'Gửi đăng ký' : 'Join waitlist'}
         </button>
         <button type="button" className="btn btn-secondary btn-sm" onClick={() => setOpen(false)}>
           {vi ? 'Hủy' : 'Cancel'}
         </button>
       </div>
-    </form>
+    </div>
   );
 }

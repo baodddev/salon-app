@@ -685,13 +685,24 @@ select.input option {
 .dp-value { flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dp-caret { display: inline-flex; color: var(--muted); flex: none; transition: transform 150ms ease-out; }
 .dp-trigger.is-open .dp-caret { transform: rotate(180deg); color: var(--accent-ink); }
+.dp-wrap.has-clear .dp-trigger { padding-right: 32px; }
 .dp-clear {
+  position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
   display: inline-flex; align-items: center; justify-content: center;
-  width: 20px; height: 20px; border-radius: 9999px; flex: none;
-  color: var(--muted); font-size: 15px; line-height: 1;
+  width: 22px; height: 22px; padding: 0; border: 0; border-radius: 9999px; flex: none;
+  background: transparent; color: var(--muted); font-size: 15px; line-height: 1; cursor: pointer;
   transition: background-color 120ms ease-out, color 120ms ease-out;
 }
 .dp-clear:hover { background: var(--line); color: var(--text); }
+.dp-clear:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+.dp-ym { display: inline-flex; align-items: center; gap: 4px; }
+.dp-select {
+  height: 28px; padding: 0 6px; border-radius: 7px; border: 1px solid var(--line);
+  background: var(--raised); color: var(--text);
+  font: 600 13px/1 'Plus Jakarta Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; cursor: pointer;
+}
+.dp-select:hover, .dp-select:focus-visible { border-color: var(--gold); outline: none; }
 
 /* Popover calendar (portal) */
 .dp-pop {

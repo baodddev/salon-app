@@ -90,24 +90,27 @@ export default function ProfileCard({ customer, onSaved }: { customer: Customer;
           </div>
           <div className="summary-row">
             <dt className="muted">{t('text078')}</dt>
-            <dd>{customer.visitCount}</dd>
+            <dd className="tabular">{customer.visitCount}</dd>
           </div>
           {typeof customer.loyaltyPoints === 'number' && (
             <div className="summary-row">
               <dt className="muted">{language === 'vi' ? 'Điểm tích lũy' : 'Loyalty points'}</dt>
-              <dd>{customer.loyaltyPoints}</dd>
+              <dd className="tabular">
+                {customer.loyaltyPoints.toLocaleString(language === 'vi' ? 'vi-VN' : 'en-US')}{' '}
+                {language === 'vi' ? 'điểm' : 'pts'}
+              </dd>
             </div>
           )}
           {typeof customer.annualSpend === 'number' && (
             <div className="summary-row">
               <dt className="muted">{language === 'vi' ? 'Chi tiêu năm nay' : 'Annual spend'}</dt>
-              <dd>{vnd(customer.annualSpend)}</dd>
+              <dd className="tabular">{vnd(customer.annualSpend)}</dd>
             </div>
           )}
           {customer.pointsExpireAt && (
             <div className="summary-row">
               <dt className="muted">{language === 'vi' ? 'Hạn điểm' : 'Points expire'}</dt>
-              <dd>{date(customer.pointsExpireAt)}</dd>
+              <dd className="tabular">{date(customer.pointsExpireAt)}</dd>
             </div>
           )}
         </dl>
