@@ -181,9 +181,20 @@ export function DatePicker({
 
   const todayDisabled = isDisabled(today);
   const display = formatVi(value);
+  const showClear = Boolean(allowClear && display && !disabled);
+
+  const currentYear = Number(today.slice(0, 4));
+  const minYear = min && isValidYmd(min) ? Number(min.slice(0, 4)) : 1930;
+  const maxYear = max && isValidYmd(max) ? Number(max.slice(0, 4)) : currentYear + 5;
+  const startYear = Math.min(minYear, view.year);
+  const endYear = Math.max(maxYear, view.year);
+  const years = useMemo(
+    () => Array.from({ length: endYear - startYear + 1 }, (_, i) => endYear - i),
+    [startYear, endYear],
+  );
 
   return (
-    <span className={`dp-wrap${variant === 'inline' ? ' dp-inline' : ''} ${className}`.trim()}>
+    <span className={`dp-wrap${variant === 'inline' ? ' dp-inline' : ''}${showClear ? ' has-clear' : ''} ${className}`.trim()}>
       <button
         ref={triggerRef}
         id={id}
@@ -197,30 +208,21 @@ export function DatePicker({
       >
         {variant === 'default' && <CalendarIcon />}
         <span className="dp-value">{display || placeholder}</span>
-        {allowClear && display && !disabled ? (
-          <span
-            role="button"
-            tabIndex={0}
-            className="dp-clear"
-            aria-label="Xóa ngày"
-            onClick={(e) => {
-              e.stopPropagation();
-              onChange('');
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                onChange('');
-              }
-            }}
-          >
-            ×
-          </span>
-        ) : (
-          <span className="dp-caret"><ChevronIcon dir="down" /></span>
-        )}
+        {!showClear && <span className="dp-caret"><ChevronIcon dir="down" /></span>}
       </button>
+      {showClear && (
+        <button
+          type="button"
+          className="dp-clear"
+          aria-label="Xóa ngày"
+          onClick={() => {
+            onChange('');
+            triggerRef.current?.focus();
+          }}
+        >
+          ×
+        </button>
+      )}
 
       {open && pos && createPortal(
         <div
@@ -239,7 +241,28 @@ export function DatePicker({
             >
               <ChevronIcon dir="left" />
             </button>
-            <span className="dp-title">Tháng {view.month + 1}, {view.year}</span>
+            <div className="dp-ym">
+              <select
+                className="dp-select"
+                aria-label="Chọn tháng"
+                value={view.month}
+                onChange={(e) => setView((v) => ({ ...v, month: Number(e.target.value) }))}
+              >
+                {Array.from({ length: 12 }, (_, m) => (
+                  <option key={m} value={m}>Tháng {m + 1}</option>
+                ))}
+              </select>
+              <select
+                className="dp-select"
+                aria-label="Chọn năm"
+                value={view.year}
+                onChange={(e) => setView((v) => ({ ...v, year: Number(e.target.value) }))}
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
             <button
               type="button"
               className="dp-nav"

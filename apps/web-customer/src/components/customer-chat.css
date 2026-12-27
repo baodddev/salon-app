@@ -593,16 +593,16 @@ body.has-customer-chat .site-footer {
 /* Mobile /dat-lich: nâng FAB & panel lên trên .mobile-booking-bar */
 @media (max-width: 980px) {
   body.on-booking-page .cc-fab {
-    bottom: 86px;
+    bottom: calc(88px + env(safe-area-inset-bottom));
   }
 
   body.on-booking-page .cc-panel {
-    bottom: 144px;
-    height: min(560px, calc(100dvh - 165px));
+    bottom: calc(146px + env(safe-area-inset-bottom));
+    height: min(560px, calc(100dvh - 170px - env(safe-area-inset-bottom)));
   }
 
   body.on-booking-page.has-customer-chat .toast-stack {
-    bottom: 146px;
+    bottom: calc(148px + env(safe-area-inset-bottom));
   }
 }
 

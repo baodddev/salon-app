@@ -238,11 +238,16 @@ function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSele
 
   useEffect(() => {
     if (!moreOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') setMoreOpen(false);
     }
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [moreOpen]);
 
   if (!user) return null;
@@ -489,10 +494,12 @@ function StaffShell({ theme, onToggleTheme, branchContext, owner = false, onSele
             : null
       )}
 
-      <AssistantPopup
-        branchId={branchContext?.selectedBranch?.id ?? null}
-        branchName={branchContext?.selectedBranch?.name ?? null}
-      />
+      {!user.mustChangePassword && (
+        <AssistantPopup
+          branchId={branchContext?.selectedBranch?.id ?? null}
+          branchName={branchContext?.selectedBranch?.name ?? null}
+        />
+      )}
     </div>
   );
 }
