@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4.0 -12.0 1694 1385" width="1694" height="1385">
+  <defs>
+    <style type="text/css">
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 500; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 600; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf'); }
+    </style>
+    <marker id="mh_arrow_000000" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="mh_solid_triangle_000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1 L 9.5 5 L 0.5 9 Z" fill="#000000"/></marker>
+  </defs>
+  <rect x="-4.0" y="-12.0" width="1694" height="1385" fill="#ffffff"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="24.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="40.0" y="55.6">Booking to Checkout Sequence</tspan></text>
+  <rect x="40.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="122.0" y="120.4">Customer</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="122.0" y="138.6">web-customer</tspan></text>
+  <path d="M 122.0 154.0 L 122.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="246.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="328.0" y="120.4">Reception</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="328.0" y="138.6">web-staff</tspan></text>
+  <path d="M 328.0 154.0 L 328.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="452.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="534.0" y="120.4">Appointments</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="534.0" y="138.6">service / engine</tspan></text>
+  <path d="M 534.0 154.0 L 534.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="658.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="740.0" y="120.4">DeskEvents</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="740.0" y="138.6">Socket.IO WS</tspan></text>
+  <path d="M 740.0 154.0 L 740.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="864.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="946.0" y="120.4">Sessions</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="946.0" y="138.6">sessions.module</tspan></text>
+  <path d="M 946.0 154.0 L 946.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1070.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1152.0" y="120.4">Billing</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1152.0" y="138.6">billing.service</tspan></text>
+  <path d="M 1152.0 154.0 L 1152.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1276.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1358.0" y="120.4">Domain Engines</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1358.0" y="138.6">Loyalty/BOM/Strat</tspan></text>
+  <path d="M 1358.0 154.0 L 1358.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1482.0" y="100.0" width="164.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1564.0" y="120.4">PostgreSQL 16</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1564.0" y="138.6">TypeORM</tspan></text>
+  <path d="M 1564.0 154.0 L 1564.0 1295.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="529.0" y="212.0" width="10.0" height="106.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="529.0" y="348.0" width="10.0" height="82.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1147.0" y="476.0" width="10.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="529.0" y="596.0" width="10.0" height="142.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="941.0" y="758.0" width="10.0" height="80.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1147.0" y="898.0" width="10.0" height="324.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1559.0" y="1170.0" width="10.0" height="30.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1084.0" y="998.0" width="522.0" height="212.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="1084.0" y="998.0" width="31.2" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1090.0" y="1010.0">tx</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1121.2" y="1010.0">[finalizeIfPaid: atomic DB transaction]</tspan></text>
+  <rect x="1098.0" y="1132.0" width="500.0" height="66.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="1098.0" y="1132.0" width="36.8" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1104.0" y="1144.0">opt</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1140.8" y="1144.0">[invoice contains PACKAGE item]</tspan></text>
+  <rect x="32.0" y="168.0" width="1622.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="46.0" y="184.3">PHASE 1  ·  Online Availability, Booking &amp; VietQR Deposit</tspan></text>
+  <path d="M 122.0 218.0 L 534.0 218.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="227.5" y="198.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="328.0" y="207.9">1. GET /appointments/availability</tspan></text>
+  <path d="M 534.0 252.0 L 1564.0 252.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="940.2" y="232.0" width="217.6" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1049.0" y="241.9">2. Load shifts, equipment &amp; bookings</tspan></text>
+  <path d="M 1564.0 288.0 L 534.0 288.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="1028.9" y="268.0" width="40.2" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1049.0" y="277.9">rows</tspan></text>
+  <path d="M 534.0 312.0 L 122.0 312.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="222.0" y="292.0" width="212.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="328.0" y="301.9">3. return open slots (interleaving)</tspan></text>
+  <path d="M 122.0 352.0 L 534.0 352.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="227.5" y="332.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="328.0" y="341.9">4. POST /appointments -&gt; create()</tspan></text>
+  <path d="M 534.0 388.0 L 1564.0 388.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="929.1" y="368.0" width="239.8" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1049.0" y="377.9">5. TX: insert Appointment + Items (LH-*)</tspan></text>
+  <path d="M 534.0 424.0 L 740.0 424.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="536.5" y="404.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="637.0" y="413.9">6. publish(&#x27;appointment.created&#x27;)</tspan></text>
+  <path d="M 740.0 452.0 L 328.0 452.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="450.2" y="432.0" width="167.7" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="534.0" y="441.9">7. desk.changed -&gt; reload()</tspan></text>
+  <path d="M 122.0 482.0 L 1152.0 482.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="536.5" y="462.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="637.0" y="471.9">8a. GET /billing/deposit-qr/:code</tspan></text>
+  <path d="M 1152.0 516.0 L 122.0 516.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="539.3" y="496.0" width="195.4" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="637.0" y="505.9">8b. return vietQrPayload (CRC16)</tspan></text>
+  <rect x="32.0" y="552.0" width="1622.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="46.0" y="568.3">PHASE 2  ·  Deposit Confirmation, Check-In &amp; Service Session</tspan></text>
+  <path d="M 328.0 602.0 L 534.0 602.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="338.8" y="582.0" width="184.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="431.0" y="591.9">9. markDepositPaid(id) -&gt; PAID</tspan></text>
+  <path d="M 328.0 638.0 L 534.0 638.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="344.4" y="618.0" width="173.2" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="431.0" y="627.9">10a. checkIn(id, stylistId?)</tspan></text>
+  <path d="M 534.0 672.0 L 1564.0 672.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="943.0" y="652.0" width="212.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1049.0" y="661.9">11. TX: CHECKED_IN + insert Session</tspan></text>
+  <path d="M 534.0 704.0 L 328.0 704.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="349.9" y="684.0" width="162.1" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="430.9" y="693.9">10b. return ServiceSession</tspan></text>
+  <path d="M 534.0 732.0 L 740.0 732.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="525.4" y="712.0" width="223.1" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="636.9" y="721.9">12. publish(&#x27;appointment.checked_in&#x27;)</tspan></text>
+  <path d="M 328.0 764.0 L 946.0 764.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="528.2" y="744.0" width="217.6" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="637.0" y="753.9">13a. setChair(id, chair) / start(id)</tspan></text>
+  <path d="M 328.0 798.0 L 946.0 798.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="536.5" y="778.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="637.0" y="787.9">13b. addItem() / setAssignments()</tspan></text>
+  <path d="M 946.0 832.0 L 1564.0 832.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1165.6" y="812.0" width="178.8" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1255.0" y="821.9">14. Snapshot commissionConfig</tspan></text>
+  <rect x="32.0" y="858.0" width="1622.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="46.0" y="874.3">PHASE 3  ·  Invoice, Payment &amp; Atomic Finalization (finalizeIfPaid)</tspan></text>
+  <path d="M 328.0 904.0 L 1152.0 904.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="642.3" y="884.0" width="195.4" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="740.0" y="893.9">15. createFromSession(sessionId)</tspan></text>
+  <path d="M 1152.0 942.0 L 1358.0 942.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1157.3" y="922.0" width="195.4" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1255.0" y="931.9">16. PromoSpec + DiscountStrategy</tspan></text>
+  <path d="M 328.0 976.0 L 1152.0 976.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="625.7" y="956.0" width="228.7" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="740.1" y="965.9">17. pay(invoiceId, {method, amt, ref})</tspan></text>
+  <path d="M 1152.0 1038.0 L 1358.0 1038.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1132.3" y="1018.0" width="245.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1255.0" y="1027.9">18. CommissionStrategy -&gt; CommissionLines</tspan></text>
+  <path d="M 1152.0 1074.0 L 1358.0 1074.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1132.3" y="1054.0" width="245.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1255.0" y="1063.9">19. LoyaltyEngine.earn + applyLedgerDelta</tspan></text>
+  <path d="M 1152.0 1110.0 L 1358.0 1110.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1132.3" y="1090.0" width="245.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1255.0" y="1099.9">20. materialQuantityForHair() -&gt; stock tx</tspan></text>
+  <path d="M 1152.0 1182.0 L 1564.0 1182.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1240.9" y="1162.0" width="234.2" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1358.0" y="1171.9">21. insert CustomerPackage &amp; RecallTask</tspan></text>
+  <path d="M 1152.0 1224.0 L 740.0 1224.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="823.3" y="1204.0" width="245.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="945.9" y="1213.9">22. publish(&#x27;session.completed&#x27;)</tspan></text>
+  <path d="M 740.0 1258.0 L 328.0 1258.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="419.7" y="1238.0" width="228.7" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="534.0" y="1247.9">23. desk.changed -&gt; refresh TodayBoard</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.3" font-weight="400" fill="#333333" text-anchor="start"><tspan x="40.0" y="1320.3">Legend:   ──▶ Synchronous call   ·   ──&gt; Async event   ·   - - -&gt; Return value   ·   ▮ Activation bar   ·   UNIQUE index enforces idempotent payments.reference (BR-15) &amp; active chair uniqueness.</tspan></text>
+</svg>

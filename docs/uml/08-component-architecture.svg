@@ -1,0 +1,296 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.0 -12.0 1732 1319" width="1732" height="1319">
+  <defs>
+    <style type="text/css">
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 500; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 600; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf'); }
+    </style>
+    <marker id="mh_arrow_000000" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="mh_solid_triangle_000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1 L 9.5 5 L 0.5 9 Z" fill="#000000"/></marker>
+  </defs>
+  <rect x="4.0" y="-12.0" width="1732" height="1319" fill="#ffffff"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="26.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="40.0" y="57.4">Component Architecture</tspan></text>
+  <rect x="40.0" y="102.0" width="1660.0" height="104.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="52.0" y="110.0" width="181.6" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="59.0" y="123.3">ACTORS &amp; EXTERNAL DEVICES</tspan></text>
+  <rect x="70.0" y="144.0" width="310.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="start"><tspan x="82.0" y="161.4">Customer</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="82.0" y="177.0">Guest / Member browser</tspan></text>
+  <rect x="415.0" y="144.0" width="310.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="start"><tspan x="427.0" y="161.4">Reception / Branch Mgr</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="427.0" y="177.0">Desk &amp; branch ops</tspan></text>
+  <rect x="760.0" y="144.0" width="310.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="start"><tspan x="772.0" y="161.4">Owner / Dev Admin</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="772.0" y="177.0">Global admin &amp; analytics</tspan></text>
+  <rect x="1105.0" y="144.0" width="270.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1117.0" y="161.4">Stylist / Assistant</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1117.0" y="177.0">Mobile schedule &amp; QR scan</tspan></text>
+  <rect x="1410.0" y="144.0" width="260.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1422.0" y="161.4">Desk Tablet</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1422.0" y="177.0">Display &amp; rotating QR</tspan></text>
+  <rect x="40.0" y="238.0" width="1660.0" height="198.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="52.0" y="246.0" width="500.8" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="59.0" y="259.3">CLIENT LAYER  ·  Docker nginx (:5173 / :5174)  ·  React + Vite + TypeScript</tspan></text>
+  <rect x="70.0" y="282.0" width="460.0" height="134.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="282.0" width="460.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="296.3">«component»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="312.8">web-customer</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="336.8">apps/web-customer  (:5173)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="352.6">Pages: Home, Booking, Account, Login, Register, Policy</tspan><tspan x="80.0" y="365.3">State: booking-machine.ts (useReducer + pure derive)</tspan><tspan x="80.0" y="378.0">Widgets: CustomerChatWidget (SSE), SlotPicker,</tspan><tspan x="80.0" y="390.7">  StylistPortfolio, ReviewForm, GoogleSignIn</tspan><tspan x="80.0" y="403.3">Providers: SalonDataProvider · LanguageProvider (vi/en)</tspan></text>
+  <rect x="575.0" y="282.0" width="560.0" height="134.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="575.0" y="282.0" width="560.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="585.0" y="296.3">«component»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="585.0" y="312.8">web-staff</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="585.0" y="336.8">apps/web-staff  (:5174)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="585.0" y="352.6">Owner: Dashboard, Branches, Employees, Shifts, Services, Payroll</tspan><tspan x="585.0" y="365.3">Reception: TodayBoard, Sessions, Invoices, CashDrawer, Approvals,</tspan><tspan x="585.0" y="378.0">  WalkInQueue, Retention, Inventory, Complaints, Customers</tspan><tspan x="585.0" y="390.7">Stylist: MyDay, MyShifts, MyCommission, Portfolio, QuickScanCheckin</tspan><tspan x="585.0" y="403.3">Tablet &amp; AI: DeskTabletPage, TabletControlPage, AssistantPopup</tspan></text>
+  <rect x="1210.0" y="282.0" width="460.0" height="134.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1210.0" y="282.0" width="460.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1220.0" y="296.3">«library»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1220.0" y="312.8">@salon/shared</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1220.0" y="336.8">packages/shared/src/</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1220.0" y="352.6">api.ts       api, apiStream (SSE), apiUpload, ApiError</tspan><tspan x="1220.0" y="365.3">auth.tsx     AuthProvider, useAuth, Role union</tspan><tspan x="1220.0" y="378.0">format.ts    vnd, time, date, todayVN, status maps</tspan><tspan x="1220.0" y="390.7">validation   PHONE_RE, maskPhone</tspan><tspan x="1220.0" y="403.3">ui utils     theme.tsx, theme.css, useStickyScroll</tspan></text>
+  <path d="M 225.0 190.0 L 225.0 238.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 570.0 190.0 L 700.0 238.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 915.0 190.0 L 915.0 238.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1240.0 190.0 L 1080.0 238.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1540.0 190.0 L 1540.0 222.0 L 1105.0 222.0 L 1105.0 282.0 L 1135.0 282.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 530.0 396.0 L 548.0 424.0 L 1192.0 424.0 L 1210.0 396.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="838.8" y="413.0" width="62.3" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="869.9" y="424.7">imports</tspan></text>
+  <path d="M 1135.0 349.0 L 1210.0 349.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="1140.8" y="327.0" width="62.3" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1172.0" y="338.7">imports</tspan></text>
+  <rect x="40.0" y="476.0" width="1290.0" height="108.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="52.0" y="484.0" width="679.6" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="59.0" y="497.3">API GATEWAY &amp; REQUEST PIPELINE  ·  apps/api/src/main.ts + AppModule  ·  :3000/api  ·  Swagger /api/docs</tspan></text>
+  <rect x="70.0" y="518.0" width="165.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="152.5" y="535.2">1. trust proxy</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="152.5" y="551.9">uniquelocal IP</tspan></text>
+  <path d="M 235.0 542.0 L 268.0 542.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="268.0" y="518.0" width="155.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="345.5" y="535.2">2. CORS</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="345.5" y="551.9">5173 / 5174</tspan></text>
+  <path d="M 423.0 542.0 L 456.0 542.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="456.0" y="518.0" width="190.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="551.0" y="535.2">3. ValidationPipe</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="551.0" y="551.9">whitelist, transform</tspan></text>
+  <path d="M 646.0 542.0 L 679.0 542.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="679.0" y="518.0" width="175.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="766.5" y="535.2">4. RateLimitGuard</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="766.5" y="551.9">APP_GUARD</tspan></text>
+  <path d="M 854.0 542.0 L 887.0 542.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="887.0" y="518.0" width="255.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1014.5" y="535.2">5. AuthGuard (APP_GUARD)</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1014.5" y="551.9">JWT · tokenVersion 5s · @Roles/@BranchOf</tspan></text>
+  <path d="M 1142.0 542.0 L 1175.0 542.0" fill="none" stroke="#000000" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1175.0" y="518.0" width="130.0" height="48.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1240.0" y="535.2">6. DbErrorFilter</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1240.0" y="551.9">map PG errors</tspan></text>
+  <path d="M 300.0 436.0 L 300.0 476.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="232.5" y="447.0" width="134.9" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="299.9" y="458.7">REST + SSE (/api/*)</tspan></text>
+  <path d="M 855.0 436.0 L 855.0 476.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="769.4" y="447.0" width="171.2" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="855.0" y="458.7">REST + WS (/api/realtime)</tspan></text>
+  <rect x="40.0" y="622.0" width="1290.0" height="432.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="52.0" y="630.0" width="539.1" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="59.0" y="643.3">NESTJS DOMAIN MODULES  ·  apps/api/src/  ·  21 Feature Modules wired in AppModule</tspan></text>
+  <rect x="70.0" y="666.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="666.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="680.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="696.8">Branches</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="720.8">branches.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="736.6">Branch · openTime/closeTime</tspan></text>
+  <rect x="321.0" y="666.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="321.0" y="666.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="331.0" y="680.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="331.0" y="696.8">Catalog</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="331.0" y="720.8">catalog.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="331.0" y="736.6">SalonService</tspan><tspan x="331.0" y="749.3">BranchServiceOverride</tspan></text>
+  <rect x="572.0" y="666.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="572.0" y="666.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="582.0" y="680.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="582.0" y="696.8">Customers</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="582.0" y="720.8">customers.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="582.0" y="736.6">Customer · HairFormulaRecord</tspan></text>
+  <rect x="823.0" y="666.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="823.0" y="666.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="833.0" y="680.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="833.0" y="696.8">Employees</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="833.0" y="720.8">employees.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="833.0" y="736.6">Employee · WorkShift</tspan><tspan x="833.0" y="749.3">EmployeeBranchRotation</tspan></text>
+  <rect x="1074.0" y="666.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1074.0" y="666.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1084.0" y="680.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1084.0" y="696.8">Auth</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1084.0" y="720.8">auth.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1084.0" y="736.6">UserAccount · otp.ts</tspan><tspan x="1084.0" y="749.3">google.ts · PasswordReset</tspan></text>
+  <rect x="70.0" y="764.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="764.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="778.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="794.8">Sessions</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="818.8">sessions.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="834.6">ServiceSession · chairs.ts</tspan><tspan x="80.0" y="847.3">ServiceAssignment</tspan></text>
+  <rect x="321.0" y="764.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="321.0" y="764.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="331.0" y="778.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="331.0" y="794.8">Operations</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="331.0" y="818.8">operations.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="331.0" y="834.6">Complaint · Equipment</tspan><tspan x="331.0" y="847.3">Expense · AuditLog</tspan></text>
+  <rect x="572.0" y="764.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="572.0" y="764.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="582.0" y="778.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="582.0" y="794.8">Retention</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="582.0" y="818.8">retention.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="582.0" y="834.6">RecallTask · WaitlistEntry</tspan></text>
+  <rect x="823.0" y="764.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="823.0" y="764.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="833.0" y="778.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="833.0" y="794.8">Payroll</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="833.0" y="818.8">payroll.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="833.0" y="834.6">AttendanceRecord / Pin</tspan><tspan x="833.0" y="847.3">LeaveRequest · Adjustments</tspan></text>
+  <rect x="1074.0" y="764.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1074.0" y="764.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1084.0" y="778.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1084.0" y="794.8">Appointments</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1084.0" y="818.8">appointments.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1084.0" y="834.6">availability.engine.ts</tspan><tspan x="1084.0" y="847.3">walk-in-queue · reminder</tspan></text>
+  <rect x="70.0" y="862.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="862.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="876.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="892.8">Loyalty</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="916.8">loyalty.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="932.6">LoyaltyEngine (tiers, earn,</tspan><tspan x="80.0" y="945.3">redeem, debt ledger)</tspan></text>
+  <rect x="321.0" y="862.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="321.0" y="862.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="331.0" y="876.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="331.0" y="892.8">Inventory</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="331.0" y="916.8">inventory.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="331.0" y="932.6">Product · Supplier</tspan><tspan x="331.0" y="945.3">hair-bom.ts · transfer.ts</tspan></text>
+  <rect x="572.0" y="862.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="572.0" y="862.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="582.0" y="876.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="582.0" y="892.8">Tablet</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="582.0" y="916.8">tablet.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="582.0" y="932.6">/tablet/state</tspan><tspan x="582.0" y="945.3">/tablet/attendance-qr</tspan></text>
+  <rect x="823.0" y="862.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="823.0" y="862.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="833.0" y="876.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="833.0" y="892.8">Realtime (@Global)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="833.0" y="916.8">realtime.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="833.0" y="932.6">DeskGateway (/api/realtime)</tspan><tspan x="833.0" y="945.3">DeskEvents (WS push)</tspan></text>
+  <rect x="1074.0" y="862.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1074.0" y="862.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1084.0" y="876.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1084.0" y="892.8">Billing &amp; Prepaid</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1084.0" y="916.8">billing.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1084.0" y="932.6">Commission/Discount Strat.</tspan><tspan x="1084.0" y="945.3">CashDrawer · vietqr.ts</tspan></text>
+  <rect x="70.0" y="960.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="960.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="974.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="990.8">Reviews</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="1014.8">reviews.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="1030.6">Review (1 per invoice)</tspan></text>
+  <rect x="321.0" y="960.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="321.0" y="960.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="331.0" y="974.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="331.0" y="990.8">Portfolio</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="331.0" y="1014.8">portfolio.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="331.0" y="1030.6">PortfolioPhoto (sharp, bytea)</tspan></text>
+  <rect x="572.0" y="960.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="572.0" y="960.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="582.0" y="974.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="582.0" y="990.8">Reports</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="582.0" y="1014.8">reports.module</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="582.0" y="1030.6">Branch &amp; revenue analytics</tspan></text>
+  <rect x="823.0" y="960.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="823.0" y="960.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="833.0" y="974.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="833.0" y="990.8">Shared &amp; RateLimit</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="833.0" y="1014.8">common/</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="833.0" y="1030.6">AuditService · CodeSequence</tspan><tspan x="833.0" y="1043.3">RateLimitGuard</tspan></text>
+  <rect x="1074.0" y="960.0" width="236.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1074.0" y="960.0" width="236.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1084.0" y="974.3">«module»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1084.0" y="990.8">AI Assistants (×2)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1084.0" y="1014.8">assistant/ + customer/</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1084.0" y="1030.6">StaffAssistant + RAG</tspan><tspan x="1084.0" y="1043.3">CustomerAssistant (SSE)</tspan></text>
+  <path d="M 685.0 584.0 L 685.0 622.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="611.5" y="594.0" width="147.0" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="685.0" y="605.7">routes to controllers</tspan></text>
+  <rect x="1375.0" y="622.0" width="325.0" height="432.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="1387.0" y="630.0" width="156.1" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1394.0" y="643.3">EXTERNAL INTEGRATIONS</tspan></text>
+  <rect x="1400.0" y="666.0" width="275.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1400.0" y="666.0" width="275.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1410.0" y="680.3">«external»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1410.0" y="696.8">Google OAuth Identity</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1410.0" y="720.8">GOOGLE_CLIENT_ID</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1410.0" y="736.6">Verify Google ID token</tspan><tspan x="1410.0" y="749.3">Links UserAccount.googleSub</tspan></text>
+  <path d="M 1310.0 708.0 L 1400.0 708.0" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="1400.0" y="764.0" width="275.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1400.0" y="764.0" width="275.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1410.0" y="778.3">«external»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1410.0" y="794.8">SMTP / Webhook</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1410.0" y="818.8">NotificationChannel (DIP)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1410.0" y="834.6">EmailNotificationChannel</tspan><tspan x="1410.0" y="847.3">WebhookNotificationChannel</tspan></text>
+  <path d="M 1310.0 806.0 L 1400.0 806.0" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="1400.0" y="862.0" width="275.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1400.0" y="862.0" width="275.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1410.0" y="876.3">«external»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1410.0" y="892.8">VietQR (Pure EMVCo)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1410.0" y="916.8">billing/vietqr.ts</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1410.0" y="932.6">CRC16 payload (no network)</tspan><tspan x="1410.0" y="945.3">Bank app scans QR</tspan></text>
+  <path d="M 1310.0 904.0 L 1400.0 904.0" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="1400.0" y="960.0" width="275.0" height="84.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1400.0" y="960.0" width="275.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1410.0" y="974.3">«external»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1410.0" y="990.8">LLM Providers</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1410.0" y="1014.8">OpenKodo / OpenAI / Gemini</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1410.0" y="1030.6">deepseek-v4.1-flash-1214</tspan><tspan x="1410.0" y="1043.3">gpt-4o-mini · gemini-2.5-flash</tspan></text>
+  <path d="M 1310.0 1002.0 L 1400.0 1002.0" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="40.0" y="1094.0" width="830.0" height="134.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="52.0" y="1102.0" width="302.9" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="59.0" y="1115.3">RUNTIME DATA &amp; BACKUP  ·  docker-compose.yml</tspan></text>
+  <rect x="70.0" y="1134.0" width="415.0" height="78.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="70.0" y="1134.0" width="415.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="80.0" y="1148.3">«database»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="80.0" y="1164.8">PostgreSQL 16 (service: db)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="80.0" y="1188.8">localhost:5432  ·  salon-db volume</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="80.0" y="1204.6">TypeORM dbOptions · 50 ENTITIES · 19 migrations</tspan></text>
+  <rect x="565.0" y="1134.0" width="280.0" height="78.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="565.0" y="1134.0" width="280.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="575.0" y="1148.3">«executionEnv»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="575.0" y="1164.8">Backup Sidecar (service: backup)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="575.0" y="1188.8">scripts/backup.sh → ./backups</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="575.0" y="1204.6">pg_dump every 24h · retain 14 days</tspan></text>
+  <path d="M 565.0 1173.0 L 485.0 1173.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="493.8" y="1150.0" width="62.3" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="525.0" y="1161.7">pg_dump</tspan></text>
+  <path d="M 275.0 1054.0 L 275.0 1094.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="207.5" y="1065.0" width="134.9" height="17.2" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="274.9" y="1076.7">TypeORM / pg driver</tspan></text>
+  <rect x="905.0" y="1094.0" width="795.0" height="134.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="917.0" y="1102.0" width="373.1" height="19.7" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="0.9"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="924.0" y="1115.3">QUALITY, VERIFICATION &amp; TESTS (dev / CI)</tspan></text>
+  <rect x="935.0" y="1134.0" width="360.0" height="78.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="935.0" y="1134.0" width="360.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="945.0" y="1148.3">«spec»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="945.0" y="1164.8">Formal Verification</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="945.0" y="1188.8">verification/</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="945.0" y="1204.6">TLA+ · TLA-ts · Quint/Apalache · Z3 · Dafny · Lean 4</tspan></text>
+  <rect x="1320.0" y="1134.0" width="350.0" height="78.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1320.0" y="1134.0" width="350.0" height="40.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1330.0" y="1148.3">«test»</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="12.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1330.0" y="1164.8">Automated Test Suites</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.8" font-weight="600" fill="#000000" text-anchor="start"><tspan x="1330.0" y="1188.8">apps/api/ + tests/</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.6" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1330.0" y="1204.6">Jest unit/e2e (chaos, flow) · Playwright e2e</tspan></text>
+</svg>

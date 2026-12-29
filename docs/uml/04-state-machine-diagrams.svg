@@ -1,0 +1,202 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.0 -14.0 1732 1059" width="1732" height="1059">
+  <defs>
+    <style type="text/css">
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 500; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 600; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf'); }
+    </style>
+    <marker id="mh_solid_triangle_000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1 L 9.5 5 L 0.5 9 Z" fill="#000000"/></marker>
+  </defs>
+  <rect x="4.0" y="-14.0" width="1732" height="1059" fill="#ffffff"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="24.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="40.0" y="53.6">Entity State Machines</tspan></text>
+  <rect x="40.0" y="92.0" width="1660.0" height="290.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="40.0" y="92.0" width="1660.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.2" font-weight="700" fill="#000000" text-anchor="start"><tspan x="52.0" y="108.1">1.  AppointmentStatus  </tspan></text>
+  <ellipse cx="86.0" cy="210.0" rx="8.0" ry="8.0" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <rect x="128.0" y="184.0" width="152.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="204.0" y="201.5">BOOKED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="204.0" y="216.7">initial online/desk</tspan></text>
+  <rect x="355.0" y="184.0" width="152.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="431.0" y="201.5">CONFIRMED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="431.0" y="216.7">deposit/desk OK</tspan></text>
+  <rect x="355.0" y="292.0" width="152.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="431.0" y="309.5">LATE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="431.0" y="324.7">past start time</tspan></text>
+  <rect x="600.0" y="184.0" width="160.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="680.0" y="201.5">CHECKED_IN</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="680.0" y="216.7">creates Session</tspan></text>
+  <rect x="845.0" y="184.0" width="160.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="925.0" y="201.5">IN_SERVICE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="925.0" y="216.7">chair active</tspan></text>
+  <rect x="1110.0" y="146.0" width="165.0" height="52.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1192.5" y="163.5">COMPLETED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1192.5" y="178.7">final</tspan></text>
+  <rect x="1110.0" y="232.0" width="165.0" height="52.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1192.5" y="249.5">CANCELLED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1192.5" y="264.7">final + settleDeposit</tspan></text>
+  <rect x="1110.0" y="314.0" width="165.0" height="52.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1192.5" y="331.5">NO_SHOW</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1192.5" y="346.7">final + forfeit</tspan></text>
+  <ellipse cx="1345.0" cy="172.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="1345.0" cy="172.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <ellipse cx="1345.0" cy="258.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="1345.0" cy="258.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <ellipse cx="1345.0" cy="340.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="1345.0" cy="340.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 94.0 210.0 L 128.0 210.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 280.0 210.0 L 355.0 210.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 507.0 210.0 L 600.0 210.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 760.0 210.0 L 845.0 210.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1005.0 198.0 L 1110.0 172.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 204.0 184.0 L 204.0 142.0 L 680.0 142.0 L 680.0 184.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="392.6" y="130.0" width="98.8" height="14.7" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="442.0" y="139.9">direct checkIn()</tspan></text>
+  <path d="M 204.0 236.0 L 204.0 318.0 L 355.0 318.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 431.0 236.0 L 431.0 292.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 507.0 306.0 L 680.0 306.0 L 680.0 236.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 720.0 184.0 L 720.0 146.0 L 1110.0 146.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1005.0 224.0 L 1110.0 252.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 680.0 236.0 L 680.0 266.0 L 1110.0 266.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 507.0 336.0 L 1110.0 336.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="start"><tspan x="725.0" y="348.7">noShow() (from BOOKED / CONFIRMED / LATE)</tspan></text>
+  <path d="M 1275.0 172.0 L 1334.0 172.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1275.0 258.0 L 1334.0 258.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1275.0 340.0 L 1334.0 340.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1400.0" y="138.0" width="276.0" height="162.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1414.0" y="156.8">DepositStatus (companion enum)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="8.8" font-weight="400" fill="#111111" text-anchor="start"><tspan x="1414.0" y="175.9">• NOT_REQUIRED</tspan><tspan x="1414.0" y="187.5">• REQUIRED  ──&gt;  PAID</tspan><tspan x="1414.0" y="199.2">• PAID  ──&gt;  REFUNDED  (if refund)</tspan><tspan x="1414.0" y="210.8">• PAID  ──&gt;  FORFEITED  (keep deposit)</tspan><tspan x="1414.0" y="222.4">   [sets forfeitedAt timestamp]</tspan><tspan x="1414.0" y="234.0">BLOCKING_STATUSES (BR-01):</tspan><tspan x="1414.0" y="245.6">BOOKED · CONFIRMED · LATE ·</tspan><tspan x="1414.0" y="257.2">CHECKED_IN · IN_SERVICE</tspan></text>
+  <rect x="40.0" y="404.0" width="820.0" height="250.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="40.0" y="404.0" width="820.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.2" font-weight="700" fill="#000000" text-anchor="start"><tspan x="52.0" y="420.1">2.  SessionStatus  </tspan></text>
+  <ellipse cx="84.0" cy="514.0" rx="8.0" ry="8.0" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <rect x="120.0" y="488.0" width="118.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="179.0" y="505.5">OPEN</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="179.0" y="520.7">walk-in / check-in</tspan></text>
+  <rect x="290.0" y="488.0" width="130.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="355.0" y="505.5">IN_SERVICE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="355.0" y="520.7">active chair</tspan></text>
+  <rect x="472.0" y="488.0" width="162.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="553.0" y="505.5">AWAITING_PAYMENT</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="553.0" y="520.7">invoice open</tspan></text>
+  <rect x="686.0" y="464.0" width="122.0" height="46.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="747.0" y="481.5">COMPLETED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="747.0" y="496.7">reopenable</tspan></text>
+  <rect x="686.0" y="558.0" width="122.0" height="46.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="747.0" y="575.5">CANCELLED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="747.0" y="590.7">final</tspan></text>
+  <ellipse cx="834.0" cy="487.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="834.0" cy="487.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <ellipse cx="834.0" cy="581.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="834.0" cy="581.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 92.0 514.0 L 120.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 238.0 514.0 L 290.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 420.0 514.0 L 472.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 634.0 502.0 L 686.0 487.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 808.0 487.0 L 823.0 487.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 808.0 581.0 L 823.0 581.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 179.0 488.0 L 179.0 456.0 L 553.0 456.0 L 553.0 488.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 510.0 540.0 L 510.0 566.0 L 355.0 566.0 L 355.0 540.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="start"><tspan x="388.0" y="577.7">reopen()</tspan></text>
+  <path d="M 747.0 510.0 L 747.0 532.0 L 610.0 532.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 179.0 540.0 L 179.0 594.0 L 686.0 594.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.4" font-weight="400" fill="#333333" text-anchor="start"><tspan x="280.0" y="605.6">cancel() from OPEN / IN_SERVICE / AWAITING_PAYMENT</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="8.8" font-weight="400" fill="#333333" text-anchor="start"><tspan x="62.0" y="633.9">UNIQUE chair index while status IN (&#x27;OPEN&#x27;,&#x27;IN_SERVICE&#x27;)</tspan></text>
+  <rect x="880.0" y="404.0" width="820.0" height="250.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="880.0" y="404.0" width="820.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.2" font-weight="700" fill="#000000" text-anchor="start"><tspan x="892.0" y="420.1">3.  InvoiceStatus  </tspan></text>
+  <ellipse cx="924.0" cy="514.0" rx="8.0" ry="8.0" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <rect x="964.0" y="488.0" width="126.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1027.0" y="505.5">DRAFT</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1027.0" y="520.7">editable items</tspan></text>
+  <rect x="1152.0" y="488.0" width="134.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1219.0" y="505.5">PENDING</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1219.0" y="520.7">awaiting pay</tspan></text>
+  <rect x="1352.0" y="488.0" width="126.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1415.0" y="505.5">PAID</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1415.0" y="520.7">finalized</tspan></text>
+  <rect x="1528.0" y="558.0" width="124.0" height="48.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1590.0" y="575.5">CANCELLED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1590.0" y="590.7">final</tspan></text>
+  <ellipse cx="1676.0" cy="582.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="1676.0" cy="582.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 932.0 514.0 L 964.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1090.0 514.0 L 1152.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1286.0 514.0 L 1352.0 514.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1652.0 582.0 L 1665.0 582.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.4" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1095.0" y="501.6">submit</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.4" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1292.0" y="501.6">paid</tspan></text>
+  <path d="M 1027.0 540.0 L 1027.0 594.0 L 1528.0 594.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1219.0 540.0 L 1219.0 580.0 L 1528.0 580.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1415.0 540.0 L 1415.0 568.0 L 1528.0 568.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.4" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1040.0" y="605.6">cancel(reason) (from DRAFT / PENDING / PAID)</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="8.8" font-weight="400" fill="#333333" text-anchor="start"><tspan x="904.0" y="633.9">PaymentStatus: INITIATED -&gt; PROCESSING -&gt; SUCCEEDED | FAILED | CANCELLED</tspan></text>
+  <rect x="40.0" y="676.0" width="980.0" height="224.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="40.0" y="676.0" width="980.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.2" font-weight="700" fill="#000000" text-anchor="start"><tspan x="52.0" y="692.1">4.  ComplaintStatus</tspan></text>
+  <ellipse cx="84.0" cy="780.0" rx="8.0" ry="8.0" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <rect x="120.0" y="754.0" width="132.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="186.0" y="771.5">RECEIVED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="186.0" y="786.7">logged</tspan></text>
+  <rect x="310.0" y="754.0" width="144.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="382.0" y="771.5">IN_PROGRESS</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="382.0" y="786.7">investigating</tspan></text>
+  <rect x="310.0" y="830.0" width="166.0" height="44.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="393.0" y="847.5">WAITING_CUSTOMER</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="393.0" y="862.7">need reply</tspan></text>
+  <rect x="558.0" y="754.0" width="150.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="633.0" y="771.5">RESOLVED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="633.0" y="786.7">resolution req&#x27;d</tspan></text>
+  <rect x="782.0" y="754.0" width="140.0" height="52.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="852.0" y="771.5">CLOSED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="852.0" y="786.7">final (immutable)</tspan></text>
+  <ellipse cx="962.0" cy="780.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="962.0" cy="780.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 92.0 780.0 L 120.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 252.0 780.0 L 310.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 454.0 780.0 L 558.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 708.0 780.0 L 782.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 922.0 780.0 L 951.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 186.0 754.0 L 186.0 722.0 L 633.0 722.0 L 633.0 754.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 590.0 806.0 L 590.0 824.0 L 430.0 824.0 L 430.0 806.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.4" font-weight="400" fill="#333333" text-anchor="start"><tspan x="476.0" y="834.6">reopen</tspan></text>
+  <path d="M 360.0 806.0 L 360.0 830.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 396.0 830.0 L 396.0 806.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 476.0 852.0 L 650.0 852.0 L 650.0 806.0" fill="none" stroke="#000000" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1040.0" y="676.0" width="660.0" height="224.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <rect x="1040.0" y="676.0" width="660.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.2" font-weight="700" fill="#000000" text-anchor="start"><tspan x="1052.0" y="692.1">5.  EquipmentStatus   (operations.entities.ts)</tspan></text>
+  <ellipse cx="1084.0" cy="780.0" rx="8.0" ry="8.0" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <rect x="1122.0" y="754.0" width="126.0" height="52.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1185.0" y="771.5">IN_USE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1185.0" y="786.7">available</tspan></text>
+  <rect x="1316.0" y="726.0" width="136.0" height="46.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1384.0" y="743.5">MAINTENANCE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1384.0" y="758.7">servicing</tspan></text>
+  <rect x="1316.0" y="796.0" width="136.0" height="46.0" rx="10" ry="10" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1384.0" y="813.5">BROKEN</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1384.0" y="828.7">out of order</tspan></text>
+  <rect x="1516.0" y="754.0" width="124.0" height="52.0" rx="10" ry="10" fill="#f2f2f2" stroke="#000000" stroke-width="1.4"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1578.0" y="771.5">RETIRED</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.6" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1578.0" y="786.7">final</tspan></text>
+  <ellipse cx="1666.0" cy="780.0" rx="11.0" ry="11.0" fill="#ffffff" stroke="#000000" stroke-width="1.3"/>
+  <ellipse cx="1666.0" cy="780.0" rx="5.5" ry="5.5" fill="#000000" stroke="#000000" stroke-width="1.0"/>
+  <path d="M 1092.0 780.0 L 1122.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1248.0 768.0 L 1316.0 749.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1248.0 792.0 L 1316.0 819.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1452.0 749.0 L 1516.0 768.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1452.0 819.0 L 1516.0 792.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <path d="M 1640.0 780.0 L 1655.0 780.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="8.8" font-weight="400" fill="#333333" text-anchor="start"><tspan x="1062.0" y="871.9">Rule: RETIRED cannot transition back to IN_USE.  (isAvailable() == IN_USE)</tspan></text>
+  <rect x="40.0" y="922.0" width="1660.0" height="62.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="700" fill="#000000" text-anchor="start"><tspan x="56.0" y="940.8">OTHER ENUM LIFECYCLES</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.2" font-weight="400" fill="#111111" text-anchor="start"><tspan x="56.0" y="958.3">SessionItemStatus: PROPOSED → CONFIRMED → DONE | REMOVED    ·    LeaveRequestStatus: PENDING → APPROVED | REJECTED    ·    QueueStatus: WAITING → SERVED | CANCELLED    ·    PasswordResetStatus: PENDING → DONE | REJECTED    ·    EmployeeStatus: ACTIVE | ON_LEAVE | INACTIVE</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="40.0" y="1005.0">Notation:   ● Initial state   ·   ◉ Final state   ·   Rounded box = State   ·   Gray box = Terminal state   ·   Solid/dashed arrow = Allowed transition.</tspan></text>
+</svg>

@@ -1,0 +1,179 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4.0 -14.0 1452 1105" width="1452" height="1105">
+  <defs>
+    <style type="text/css">
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 500; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 600; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf'); }
+    </style>
+    <marker id="mh_arrow_000000" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="mh_solid_triangle_000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1 L 9.5 5 L 0.5 9 Z" fill="#000000"/></marker>
+  </defs>
+  <rect x="4.0" y="-14.0" width="1452" height="1105" fill="#ffffff"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="24.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="40.0" y="53.6">Operations and Inventory Sequence</tspan></text>
+  <rect x="40.0" y="92.0" width="1380.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.1"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="50.0" y="107.9">FLOW A  ·  Dynamic Hair BOM Deduction, Replenishment &amp; Inter-Branch Stock Transfer</tspan></text>
+  <rect x="40.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="135.0" y="143.9">Reception / Owner</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="135.0" y="160.3">web-staff</tspan></text>
+  <path d="M 135.0 172.0 L 135.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="278.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="373.0" y="143.9">BillingService</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="373.0" y="160.3">finalizeIfPaid</tspan></text>
+  <path d="M 373.0 172.0 L 373.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="516.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="611.0" y="143.9">hair-bom.ts</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="611.0" y="160.3">materialQuantityForHair</tspan></text>
+  <path d="M 611.0 172.0 L 611.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="754.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="849.0" y="143.9">InventoryService</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="849.0" y="160.3">/api/inventory</tspan></text>
+  <path d="M 849.0 172.0 L 849.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="992.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1087.0" y="143.9">PostgreSQL 16</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1087.0" y="160.3">InventoryTx / Transfer</tspan></text>
+  <path d="M 1087.0 172.0 L 1087.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1230.0" y="126.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1325.0" y="143.9">ReportsService</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1325.0" y="160.3">stock-forecast</tspan></text>
+  <path d="M 1325.0 172.0 L 1325.0 400.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="368.0" y="190.0" width="10.0" height="60.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="844.0" y="240.0" width="10.0" height="40.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="844.0" y="298.0" width="10.0" height="42.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1082.0" y="262.0" width="10.0" height="18.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1082.0" y="324.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <path d="M 373.0 198.0 L 611.0 198.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="403.3" y="179.0" width="177.4" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="492.0" y="188.4">1. calc qty(hairLen, thickness)</tspan></text>
+  <path d="M 611.0 224.0 L 373.0 224.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="413.7" y="205.0" width="156.6" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="492.0" y="214.4">2. scaled material grams/ml</tspan></text>
+  <path d="M 373.0 246.0 L 849.0 246.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="540.5" y="227.0" width="141.0" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="611.0" y="236.4">3. record USAGE movement</tspan></text>
+  <path d="M 849.0 272.0 L 1087.0 272.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="848.0" y="253.0" width="239.9" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="968.0" y="262.4">4. TX: insert InventoryTx + decrement stock</tspan></text>
+  <path d="M 135.0 304.0 L 849.0 304.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="385.0" y="285.0" width="213.9" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="491.9" y="294.4">5. POST /inventory/transfers (src→dst)</tspan></text>
+  <path d="M 849.0 332.0 L 1087.0 332.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="858.4" y="313.0" width="219.1" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="967.9" y="322.4">6. TX: StockTransfer + paired movements</tspan></text>
+  <path d="M 135.0 362.0 L 1325.0 362.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="610.0" y="343.0" width="239.9" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="730.0" y="352.4">7. GET /reports/intelligence/stock-forecast</tspan></text>
+  <path d="M 1325.0 386.0 L 135.0 386.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="646.5" y="367.0" width="167.0" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="730.0" y="376.4">8. low-stock &amp; anomaly alerts</tspan></text>
+  <rect x="40.0" y="424.0" width="1380.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.1"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="50.0" y="439.9">FLOW B  ·  Discount Approval, Cash Drawer Reconciliation &amp; Payroll Period</tspan></text>
+  <rect x="40.0" y="458.0" width="220.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="150.0" y="475.9">Receptionist</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="150.0" y="492.3">Desk ops</tspan></text>
+  <path d="M 150.0 504.0 L 150.0 732.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="330.0" y="458.0" width="220.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="440.0" y="475.9">Owner / BranchMgr</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="440.0" y="492.3">Approval &amp; review</tspan></text>
+  <path d="M 440.0 504.0 L 440.0 732.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="620.0" y="458.0" width="220.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="730.0" y="475.9">BillingController</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="730.0" y="492.3">drawer / approvals</tspan></text>
+  <path d="M 730.0 504.0 L 730.0 732.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="910.0" y="458.0" width="220.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1020.0" y="475.9">PayrollService</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1020.0" y="492.3">/api/payroll</tspan></text>
+  <path d="M 1020.0 504.0 L 1020.0 732.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1200.0" y="458.0" width="220.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1310.0" y="475.9">PostgreSQL 16</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1310.0" y="492.3">Drawer / Payroll</tspan></text>
+  <path d="M 1310.0 504.0 L 1310.0 732.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="725.0" y="520.0" width="10.0" height="42.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="725.0" y="576.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="725.0" y="604.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="725.0" y="632.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1015.0" y="658.0" width="10.0" height="60.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1305.0" y="546.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1305.0" y="686.0" width="10.0" height="18.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <path d="M 150.0 526.0 L 730.0 526.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="301.8" y="507.0" width="276.4" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="440.0" y="516.4">1. POST /invoices/:id/adjustments (large discount)</tspan></text>
+  <path d="M 730.0 554.0 L 1310.0 554.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="918.3" y="535.0" width="203.5" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1020.0" y="544.4">2. create DiscountApproval (PENDING)</tspan></text>
+  <path d="M 440.0 582.0 L 730.0 582.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="478.0" y="563.0" width="213.9" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="585.0" y="572.4">3. POST /discount-approvals/:id/decide</tspan></text>
+  <path d="M 150.0 610.0 L 730.0 610.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="314.8" y="591.0" width="250.4" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="440.0" y="600.4">4. POST /cash-drawer/:id/close (counted cash)</tspan></text>
+  <path d="M 440.0 638.0 L 730.0 638.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="496.3" y="619.0" width="177.4" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="585.0" y="628.4">5. POST /cash-drawer/:id/review</tspan></text>
+  <path d="M 440.0 666.0 L 1020.0 666.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="625.7" y="647.0" width="208.7" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="730.1" y="656.4">6. GET /payroll (+ POST /adjustments)</tspan></text>
+  <path d="M 1020.0 694.0 L 1310.0 694.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1047.6" y="675.0" width="234.7" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1164.9" y="684.4">7. aggregate Attendance + Commission + Adj</tspan></text>
+  <path d="M 1020.0 718.0 L 440.0 718.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="633.5" y="699.0" width="193.1" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="730.0" y="708.4">8. return period payroll breakdown</tspan></text>
+  <rect x="40.0" y="756.0" width="1380.0" height="26.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.1"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="50.0" y="771.9">FLOW C  ·  Retention Recall, Waitlist Notify, Customer Reviews &amp; Stylist Portfolio</tspan></text>
+  <rect x="40.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="135.0" y="807.9">Reception / Owner</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="135.0" y="824.3">web-staff</tspan></text>
+  <path d="M 135.0 836.0 L 135.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="278.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="373.0" y="807.9">RetentionModule</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="373.0" y="824.3">recalls &amp; waitlist</tspan></text>
+  <path d="M 373.0 836.0 L 373.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="516.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="611.0" y="807.9">NotificationChannel</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="611.0" y="824.3">SMTP / Webhook</tspan></text>
+  <path d="M 611.0 836.0 L 611.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="754.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="849.0" y="807.9">Customer</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="849.0" y="824.3">web-customer</tspan></text>
+  <path d="M 849.0 836.0 L 849.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="992.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1087.0" y="807.9">Reviews / Portfolio</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1087.0" y="824.3">public + moderated</tspan></text>
+  <path d="M 1087.0 836.0 L 1087.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1230.0" y="790.0" width="190.0" height="46.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.0" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1325.0" y="807.9">Stylist</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.2" font-weight="400" fill="#333333" text-anchor="middle"><tspan x="1325.0" y="824.3">web-staff mobile</tspan></text>
+  <path d="M 1325.0 836.0 L 1325.0 1028.0" fill="none" stroke="#000000" stroke-width="1.0" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="368.0" y="858.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="368.0" y="886.0" width="10.0" height="40.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1082.0" y="938.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1082.0" y="966.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1082.0" y="996.0" width="10.0" height="16.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <path d="M 135.0 864.0 L 373.0 864.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="154.9" y="845.0" width="198.3" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="254.1" y="854.4">1. POST /retention/recalls/generate</tspan></text>
+  <path d="M 135.0 892.0 L 373.0 892.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="173.1" y="873.0" width="161.8" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="254.0" y="882.4">2. POST /waitlist/:id/notify</tspan></text>
+  <path d="M 373.0 918.0 L 611.0 918.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="400.7" y="899.0" width="182.7" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="492.0" y="908.4">3. send recall / open-slot alert</tspan></text>
+  <path d="M 849.0 944.0 L 1087.0 944.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="874.1" y="925.0" width="187.9" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="968.1" y="934.4">4. POST /reviews (eligible visit)</tspan></text>
+  <path d="M 135.0 972.0 L 1087.0 972.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="511.9" y="953.0" width="198.3" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="611.0" y="962.4">5. PATCH /reviews/:id/hide | unhide</tspan></text>
+  <path d="M 1325.0 1002.0 L 1087.0 1002.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1106.9" y="983.0" width="198.3" height="13.3" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.3" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1206.1" y="992.4">6. POST /portfolio (before / after)</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="400" fill="#333333" text-anchor="start"><tspan x="40.0" y="1051.0">Legend:   ──▶ Synchronous call   ·   - - -&gt; Return value   ·   ▮ Activation bar   ·   Pure B&amp;W draw.io UML style.</tspan></text>
+</svg>

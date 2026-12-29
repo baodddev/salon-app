@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4.0 -12.0 1488 1194" width="1488" height="1194">
+  <defs>
+    <style type="text/css">
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 500; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 600; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-Italic.ttf'); }
+    @font-face { font-family: 'SalonSans'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/liberation/LiberationSans-BoldItalic.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: normal; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 400; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-Oblique.ttf'); }
+    @font-face { font-family: 'SalonMono'; font-weight: 700; font-style: italic; src: url('file:///usr/share/fonts/truetype/dejavu/DejaVuSansMono-BoldOblique.ttf'); }
+    </style>
+    <marker id="mh_arrow_000000" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#000000" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></marker>
+    <marker id="mh_solid_triangle_000000" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0.5 1 L 9.5 5 L 0.5 9 Z" fill="#000000"/></marker>
+  </defs>
+  <rect x="-4.0" y="-12.0" width="1488" height="1194" fill="#ffffff"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="24.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="40.0" y="55.6">AI Assistant and Desk Tablet Sequence</tspan></text>
+  <rect x="32.0" y="96.0" width="1416.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="46.0" y="112.3">FLOW A  ·  Customer AI Assistant (SSE Streaming, Confirmation, Staff Handoff)</tspan></text>
+  <rect x="40.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="132.5" y="156.4">CustomerChatWidget</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="132.5" y="174.6">web-customer</tspan></text>
+  <path d="M 132.5 190.0 L 132.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="283.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="375.5" y="156.4">AssistantController</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="375.5" y="174.6">/customer-assistant</tspan></text>
+  <path d="M 375.5 190.0 L 375.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="526.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="618.5" y="156.4">AssistantService</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="618.5" y="174.6">guards · RAG · tokens</tspan></text>
+  <path d="M 618.5 190.0 L 618.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="769.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="861.5" y="156.4">LLM Provider</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="861.5" y="174.6">OpenKodo/OpenAI/Gemini</tspan></text>
+  <path d="M 861.5 190.0 L 861.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1012.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1104.5" y="156.4">ChatHistory DB</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1104.5" y="174.6">member only</tspan></text>
+  <path d="M 1104.5 190.0 L 1104.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1255.0" y="136.0" width="185.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1347.5" y="156.4">DeskEvents WS</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1347.5" y="174.6">web-staff</tspan></text>
+  <path d="M 1347.5 190.0 L 1347.5 686.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="370.5" y="208.0" width="10.0" height="204.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="370.5" y="538.0" width="10.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="613.5" y="242.0" width="10.0" height="412.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="856.5" y="326.0" width="10.0" height="46.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="554.5" y="416.0" width="588.0" height="62.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="554.5" y="416.0" width="36.8" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="560.5" y="428.0">opt</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="597.3" y="428.0">[authenticated Role.CUSTOMER]</tspan></text>
+  <rect x="108.5" y="486.0" width="548.0" height="114.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="108.5" y="486.0" width="36.8" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="114.5" y="498.0">opt</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="151.3" y="498.0">[booking or cancel intent]</tspan></text>
+  <rect x="554.5" y="610.0" width="831.0" height="58.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="554.5" y="610.0" width="36.8" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="560.5" y="622.0">opt</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="597.3" y="622.0">[customer asks for staff]</tspan></text>
+  <path d="M 132.5 214.0 L 375.5 214.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="127.0" y="194.0" width="254.0" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="254.0" y="203.8">1. POST /stream (Accept: text/event-stream)</tspan></text>
+  <path d="M 375.5 248.0 L 618.5 248.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="386.5" y="228.0" width="221.1" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="497.1" y="237.8">2. Auth (JWT optional / guest header)</tspan></text>
+  <path d="M 623.5 282.0 L 666.5 282.0 L 666.5 300.0 L 623.5 300.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="577.2" y="264.0" width="186.7" height="15.7" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.6" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="670.6" y="274.6">3. Limiter + intent parse + RAG</tspan></text>
+  <path d="M 618.5 332.0 L 861.5 332.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="621.2" y="312.0" width="237.5" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="740.0" y="321.8">4. Stream prompt + catalog / hair memory</tspan></text>
+  <path d="M 861.5 366.0 L 618.5 366.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="670.6" y="346.0" width="138.7" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="740.0" y="355.8">5a. token delta chunks</tspan></text>
+  <path d="M 618.5 388.0 L 375.5 388.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="444.1" y="368.0" width="105.8" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="497.0" y="377.8">5b. delta chunks</tspan></text>
+  <path d="M 375.5 404.0 L 132.5 404.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="173.7" y="384.0" width="160.7" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="254.0" y="393.8">5c. SSE status + onDelta()</tspan></text>
+  <path d="M 618.5 460.0 L 1104.5 460.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="734.5" y="440.0" width="254.0" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="861.5" y="449.8">6. save messages (no actionToken / raw PII)</tspan></text>
+  <path d="M 618.5 516.0 L 132.5 516.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="306.1" y="496.0" width="138.7" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="375.5" y="505.8">7a. return actionToken</tspan></text>
+  <path d="M 132.5 542.0 L 375.5 542.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="159.9" y="522.0" width="188.1" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="253.9" y="531.8">7b. POST /confirm (actionToken)</tspan></text>
+  <path d="M 375.5 562.0 L 618.5 562.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="452.3" y="542.0" width="89.3" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="496.9" y="551.8">7c. confirm()</tspan></text>
+  <path d="M 618.5 588.0 L 132.5 588.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="267.7" y="568.0" width="215.6" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="375.5" y="577.8">7d. 200 OK (confirmed action result)</tspan></text>
+  <path d="M 618.5 650.0 L 1347.5 650.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="867.0" y="630.0" width="232.0" height="14.0" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.8" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="983.0" y="639.8">8. publishHandoff(branchId, isLoggedIn)</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="40.0" y="707.2">Note: Guest conversations remain in browser memory only; member chat history strips actionToken and raw PII before persisting.</tspan></text>
+  <rect x="32.0" y="722.0" width="1416.0" height="28.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.2"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.4" font-weight="700" fill="#000000" text-anchor="start"><tspan x="46.0" y="738.3">FLOW B  ·  Desk Tablet Display Control &amp; Employee Quick-Scan Attendance QR</tspan></text>
+  <rect x="40.0" y="762.0" width="215.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="147.5" y="782.4">TabletControlPage</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="147.5" y="800.5">Reception</tspan></text>
+  <path d="M 147.5 816.0 L 147.5 1123.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="336.0" y="762.0" width="215.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="443.5" y="782.4">DeskTabletPage</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="443.5" y="800.5">web-staff display</tspan></text>
+  <path d="M 443.5 816.0 L 443.5 1123.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="632.0" y="762.0" width="215.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="739.5" y="782.4">QuickScanCheckin</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="739.5" y="800.5">Stylist mobile</tspan></text>
+  <path d="M 739.5 816.0 L 739.5 1123.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="928.0" y="762.0" width="215.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1035.5" y="782.4">TabletController</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1035.5" y="800.5">/api/tablet</tspan></text>
+  <path d="M 1035.5 816.0 L 1035.5 1123.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1224.0" y="762.0" width="215.0" height="54.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.5"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="11.6" font-weight="700" fill="#000000" text-anchor="middle"><tspan x="1331.5" y="782.4">PostgreSQL 16</tspan></text>
+  <text font-family="SalonMono, DejaVu Sans Mono, monospace" font-size="9.5" font-weight="400" fill="#111111" text-anchor="middle"><tspan x="1331.5" y="800.5">AttendanceRecord</tspan></text>
+  <path d="M 1331.5 816.0 L 1331.5 1123.0" fill="none" stroke="#000000" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4"/>
+  <rect x="1030.5" y="834.0" width="10.0" height="272.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="1326.5" y="1060.0" width="10.0" height="30.0" rx="0" ry="0" fill="#ffffff" stroke="#000000" stroke-width="1.1"/>
+  <rect x="419.5" y="876.0" width="654.0" height="134.0" rx="0" ry="0" fill="none" stroke="#000000" stroke-width="1.0" stroke-dasharray="6,4"/>
+  <rect x="419.5" y="876.0" width="42.4" height="18.0" rx="0" ry="0" fill="#f2f2f2" stroke="#000000" stroke-width="1.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="700" fill="#000000" text-anchor="start"><tspan x="425.5" y="888.0">loop</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.0" font-weight="600" fill="#000000" text-anchor="start"><tspan x="467.9" y="888.0">[poll tablet state &amp; rotate QR]</tspan></text>
+  <path d="M 147.5 842.0 L 1035.5 842.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="471.6" y="822.0" width="239.8" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="591.5" y="831.9">1. PATCH /api/tablet/state (mode / view)</tspan></text>
+  <path d="M 443.5 910.0 L 1035.5 910.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="661.2" y="890.0" width="156.6" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="739.5" y="899.9">2a. GET /api/tablet/state</tspan></text>
+  <path d="M 1035.5 940.0 L 443.5 940.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="664.0" y="920.0" width="151.1" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="739.5" y="929.9">2b. return display state</tspan></text>
+  <path d="M 443.5 970.0 L 1035.5 970.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="639.0" y="950.0" width="201.0" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="739.5" y="959.9">3a. GET /api/tablet/attendance-qr</tspan></text>
+  <path d="M 1035.5 996.0 L 443.5 996.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="647.3" y="976.0" width="184.3" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="739.4" y="985.9">3b. return rotating QR payload</tspan></text>
+  <path d="M 739.5 1032.0 L 1035.5 1032.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="773.2" y="1012.0" width="228.7" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="887.6" y="1021.9">4. POST /api/tablet/attendance-qr/scan</tspan></text>
+  <path d="M 1035.5 1066.0 L 1331.5 1066.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#mh_solid_triangle_000000)"/>
+  <rect x="1044.2" y="1046.0" width="278.6" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="1183.5" y="1055.9">5. Verify QR + shift -&gt; upsert AttendanceRecord</tspan></text>
+  <path d="M 1035.5 1100.0 L 739.5 1100.0" fill="none" stroke="#000000" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6,4" marker-end="url(#mh_arrow_000000)"/>
+  <rect x="767.6" y="1080.0" width="239.8" height="14.1" rx="0" ry="0" fill="#ffffff" stroke="none" stroke-width="0.0"/>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="9.9" font-weight="500" fill="#000000" text-anchor="middle"><tspan x="887.5" y="1089.9">6. 200 OK { checkedInAt / checkedOutAt }</tspan></text>
+  <text font-family="SalonSans, Liberation Sans, DejaVu Sans, sans-serif" font-size="10.2" font-weight="400" fill="#333333" text-anchor="start"><tspan x="40.0" y="1142.2">Legend:   ──▶ Synchronous call   ·   ──&gt; Async event   ·   - - -&gt; Return / SSE relay   ·   ▮ Activation bar   ·   opt / loop = UML combined fragments.</tspan></text>
+</svg>
